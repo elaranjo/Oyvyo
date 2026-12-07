@@ -86,13 +86,13 @@ let server, owner, contents, dispatcher; const originalDialog = dialog.showSaveD
       else if (kind === 'late-protected') { assert.notEqual(result.executionStatus, 'dispatched'); assert.equal(authorityCalls, 1); assert.equal(pickerCalls, 1); assert(!fs.existsSync(file)); }
       else { assert.equal(result.executionStatus, 'dispatched'); assert(authorityCalls > 0); assert.equal(pickerCalls, 1); assert(fs.statSync(file).size > 0); }
       report.cases.push({ tool, kind, status: result.executionStatus, policyCalls, authorityCalls, pickerCalls, fileCreated: fs.existsSync(file), clipboardFixtureWrites: writes - initialWrites, shareFixtureMenus: shareMenus.length - initialShares });
-      dispatcher.setAgentStatus(false, 'USER'); contents.close(); tabs.getBrowserTabs().clear(); owner.destroy(); registry.clear(); contents = owner = undefined;
+      dispatcher.setAgentStatus(false, 'USER'); contents.close(); tabs.resetBrowserTabsForTests(); owner.destroy(); registry.clear(); contents = owner = undefined;
     }
     report.passed = true;
   } catch (error) { report.error = String(error.stack || error); process.exitCode = 1; }
   finally {
     dialog.showSaveDialog = originalDialog; clipboard.writeText = originalWrite; clipboard.readText = originalRead; if (contents && !contents.isDestroyed()) contents.close(); if (owner && !owner.isDestroyed()) owner.destroy();
-    tabs.getBrowserTabs().clear(); registry.clear(); server?.closeAllConnections(); if (server?.listening) await new Promise(resolve => server.close(resolve));
+    tabs.resetBrowserTabsForTests(); registry.clear(); server?.closeAllConnections(); if (server?.listening) await new Promise(resolve => server.close(resolve));
     report.sourceSha256 = Object.fromEntries(['src/scripts/verify_encoded_export_dispatch.cjs','src/security/agent_context_privacy.ts','src/core/browser_task_runtime.ts','src/tools/page_tools_dispatcher.ts'].map(file => [file, crypto.createHash('sha256').update(fs.readFileSync(file)).digest('hex')]));
     fs.mkdirSync(path.dirname(reportPath), { recursive: true }); fs.writeFileSync(reportPath, JSON.stringify(report, null, 2) + '\n');
     fs.rmSync(root, { recursive: true, force: true }); console.log(JSON.stringify(report)); app.exit(process.exitCode || 0);

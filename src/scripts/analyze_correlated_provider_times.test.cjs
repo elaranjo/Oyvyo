@@ -1,6 +1,27 @@
 const test = require('node:test');
 const assert = require('node:assert/strict');
+const fs = require('node:fs');
+const os = require('node:os');
+const path = require('node:path');
+const { spawnSync } = require('node:child_process');
 const { correlate } = require('./analyze_correlated_provider_times.cjs');
+
+test('correlates the selected reports from the compact fixture outside the checkout', () => {
+  const script = path.join(__dirname, 'analyze_correlated_provider_times.cjs');
+  const cwd = fs.mkdtempSync(path.join(os.tmpdir(), 'oyvyo-correlated-summary-'));
+  try {
+    const result = spawnSync(process.execPath, [script], { cwd, encoding: 'utf8' });
+    assert.equal(result.status, 0, result.stderr);
+
+    const report = JSON.parse(result.stdout);
+    assert.equal(report.runs.length, 3);
+    assert.ok(report.runs.every(run => /^[a-f0-9]{64}$/.test(run.sha256)));
+    assert.ok(report.runs.every(run => run.matched.length > 0));
+    assert.equal(fs.readdirSync(cwd).length, 0);
+  } finally {
+    fs.rmSync(cwd, { recursive: true, force: true });
+  }
+});
 
 test('correlates one successful request and excludes ambiguous, rejected and impossible timings', () => {
   const report = { sidecarRequestMetrics: {

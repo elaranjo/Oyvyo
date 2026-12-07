@@ -2,7 +2,7 @@ import { ipcMain, type BrowserWindow, type IpcMainInvokeEvent } from 'electron';
 import { DownloadCoordinator } from './download_coordinator';
 import { DownloadCommand, DownloadQueryOptions, DownloadState } from './types';
 import { windowContextRegistry } from '../profiles/window_context_registry';
-import { resolveTrustedBrowserCaller } from '../security/trusted_browser_caller';
+import { isTrustedBrowserCallerCurrent, resolveTrustedBrowserCaller } from '../security/trusted_browser_caller';
 
 export interface DownloadIpcOptions {
   coordinator: DownloadCoordinator;
@@ -62,12 +62,13 @@ export function registerDownloadIpc(options: DownloadIpcOptions): () => void {
   });
 
   const handleQuery = async (event: IpcMainInvokeEvent, queryOpts?: unknown) => {
-    const context = resolveTrustedBrowserCaller(event)?.context;
-    if (!context) return { success: false, error: 'UNAUTHORIZED_CONTEXT' };
+    const caller = resolveTrustedBrowserCaller(event);
+    if (!caller) return { success: false, error: 'UNAUTHORIZED_CONTEXT' };
     const sanitizedOptions = parseDownloadQueryOptions(queryOpts);
     if (!sanitizedOptions) return { success: false, error: 'INVALID_ARGUMENT' };
 
-    const result = await coordinator.queryDownloads(context, sanitizedOptions);
+    const result = await coordinator.queryDownloads(caller.context, sanitizedOptions);
+    if (!isTrustedBrowserCallerCurrent(event, caller)) return { success: false, error: 'UNAUTHORIZED_CONTEXT' };
     return { success: true, result };
   };
 
@@ -81,9 +82,10 @@ export function registerDownloadIpc(options: DownloadIpcOptions): () => void {
       return { success: false, error: 'INVALID_ARGUMENT' };
     }
 
-    const context = resolveTrustedBrowserCaller(event)?.context;
-    if (!context) return { success: false, error: 'UNAUTHORIZED_CONTEXT' };
-    const result = await coordinator.executeCommand(payload.id, payload.command as DownloadCommand, context);
+    const caller = resolveTrustedBrowserCaller(event);
+    if (!caller) return { success: false, error: 'UNAUTHORIZED_CONTEXT' };
+    const result = await coordinator.executeCommand(payload.id, payload.command as DownloadCommand, caller.context);
+    if (!isTrustedBrowserCallerCurrent(event, caller)) return { success: false, error: 'UNAUTHORIZED_CONTEXT' };
     return result;
   };
 

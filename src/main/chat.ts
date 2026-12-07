@@ -40,7 +40,7 @@ import type { ModelClient } from '../ai/model_client';
 import {
   getActiveTab,
   getActiveTabIdForWindow,
-  getBrowserTabs,
+  getBrowserTab,
   getTabInteractionSnapshot,
   beginAgentTabAction,
   pinTabDebugger,
@@ -237,14 +237,14 @@ export async function handleTerminalChatContinuation(
   const extensions = chatRuntime.getExtensions(), store = chatRuntime.terminalContinuations;
   if (!store || !extensions || extensions.isBusy || agentShutdownBarrier.isDraining || !callerCurrent() || owner.isDestroyed()) return unavailable();
   const windowId = `window-${owner.id}`, activeId = getActiveTabIdForWindow(windowId);
-  const target = activeId ? getBrowserTabs().get(activeId) : undefined;
+  const target = activeId ? getBrowserTab(activeId) : undefined;
   if (!target) return unavailable();
   let lease: TerminalContinuationLease | undefined;
   const current = () => {
     const windowContext = windowContextRegistry.getContextForWindow(owner), lifecycle = windowContextRegistry.getWindowLifecycle(owner);
     const tabContext = windowContextRegistry.getContextForSender(target.view.webContents);
     return Boolean(callerCurrent() && !owner.isDestroyed() && context.status === 'active' && !target.closing &&
-      !target.view.webContents.isDestroyed() && getBrowserTabs().get(target.id) === target && getMainWindowRef(target.id) === owner &&
+      !target.view.webContents.isDestroyed() && getBrowserTab(target.id) === target && getMainWindowRef(target.id) === owner &&
       getActiveTabIdForWindow(windowId) === target.id && target.windowId === windowId && target.profileId === context.id && target.partition === context.partition &&
       windowContext?.id === context.id && windowContext.partition === context.partition && windowContext.status === 'active' &&
       tabContext?.id === context.id && tabContext.partition === context.partition && tabContext.status === 'active' &&
@@ -280,7 +280,7 @@ export async function handleChatInput(text: string, targetTabId?: string, termin
   if (operationalResume && (terminalResume || extensions.isBusy || !operationalResume.lease.current())) return { success:false,error:'operational_recovery_unavailable' };
   if (extensions.isBusy) {
     const control = activeCancellation;
-    const taskTab = control?.tabId ? getBrowserTabs().get(control.tabId) : undefined;
+    const taskTab = control?.tabId ? getBrowserTab(control.tabId) : undefined;
     if (targetTabId && taskTab && taskTab.id !== targetTabId) {
       return { success: false, error: t('error.agent_busy_other_tab', undefined, settingsCache.language as any) };
     }
@@ -302,7 +302,7 @@ export async function handleChatInput(text: string, targetTabId?: string, termin
     return { success: true, queued: true };
   }
 
-  const selectedTab = targetTabId ? getBrowserTabs().get(targetTabId) ?? null : getActiveTab();
+  const selectedTab = targetTabId ? getBrowserTab(targetTabId) ?? null : getActiveTab();
   const selectedCheckpoint = selectedTab ? suspendedTasksByTab.get(selectedTab.id) : undefined;
   let resumeCheckpoint: SuspendedTaskCheckpoint | undefined;
 
@@ -326,7 +326,7 @@ export async function handleChatInput(text: string, targetTabId?: string, termin
   };
   cancellationToken.readStatusProgress = (owner) => {
     const control = cancellationToken;
-    const tab = control.tabId ? getBrowserTabs().get(control.tabId) : undefined;
+    const tab = control.tabId ? getBrowserTab(control.tabId) : undefined;
     if (activeCancellation !== control || control.isCancelled || control.isFinishing || control.rendererRetired ||
         control.controller.signal.aborted || owner !== currentCleanupOwner() || !tab || tab.closing ||
         tab.view.webContents.isDestroyed() || getMainWindowRef(tab.id) !== owner ||
@@ -419,7 +419,7 @@ export async function handleChatInput(text: string, targetTabId?: string, termin
         ], { endpoint, signal: cancellationToken.controller.signal, metricPurpose: 'intent', schema: { type: 'object',
           properties: { resume: { type: 'boolean' } }, required: ['resume'], additionalProperties: false } });
         if (cancellationToken.isCancelled || cancellationToken.controller.signal.aborted ||
-            getBrowserTabs().get(tab.id) !== tab || tab.view.webContents.isDestroyed() ||
+            getBrowserTab(tab.id) !== tab || tab.view.webContents.isDestroyed() ||
             suspendedTasksByTab.get(tab.id) !== selectedCheckpoint || chatRuntime.getSidecar?.() !== sidecar ||
             settingsCache.provider !== provider || settingsCache.models.controller !== model ||
             (provider === 'ollama' && settingsCache.ollamaUrl !== endpoint)) {
@@ -592,7 +592,7 @@ export async function handleChatInput(text: string, targetTabId?: string, termin
             const readUrl = tab.url;
             const readContents = tab.view.webContents;
             const readIsCurrent = () => !cancellationToken.isCancelled && configurationIsCurrent() &&
-              getBrowserTabs().get(tab.id) === tab && !tab.closing && !readContents.isDestroyed() &&
+              getBrowserTab(tab.id) === tab && !tab.closing && !readContents.isDestroyed() &&
               tab.view.webContents === readContents && windowContextRegistry.getContextForSender(readContents)?.id === profileId &&
               windowContextRegistry.getContextForSender(readContents)?.status === 'active' &&
               manager.getCurrentTabId?.() === tab.id && manager.getCurrentProfileId?.() === profileId && tab.url === readUrl;
@@ -767,7 +767,7 @@ export async function handleChatInput(text: string, targetTabId?: string, termin
         const readUrl = tab.url;
         if (readingSources.some(source => source.url !== readUrl)) return failChat('A fonte escolhida mudou antes da leitura.');
         const readIsCurrent = () => !cancellationToken.isCancelled && configurationIsCurrent() &&
-          getBrowserTabs().get(tab.id) === tab && !tab.closing && !tab.view.webContents.isDestroyed() &&
+          getBrowserTab(tab.id) === tab && !tab.closing && !tab.view.webContents.isDestroyed() &&
           windowContextRegistry.getContextForSender(tab.view.webContents)?.id === profileId &&
           windowContextRegistry.getContextForSender(tab.view.webContents)?.status === 'active' &&
           manager.getCurrentTabId?.() === tab.id && manager.getCurrentProfileId?.() === profileId && tab.url === readUrl;
@@ -802,7 +802,7 @@ export async function handleChatInput(text: string, targetTabId?: string, termin
           const readRevision = tab.revision;
           const readInteractionSequence = getTabInteractionSnapshot(tab.id).sequence;
           const answerScopeIsCurrent = () => !cancellationToken.isCancelled && configurationIsCurrent() &&
-            getBrowserTabs().get(tab.id) === tab && !tab.closing && !readContents.isDestroyed() &&
+            getBrowserTab(tab.id) === tab && !tab.closing && !readContents.isDestroyed() &&
             tab.view.webContents === readContents && windowContextRegistry.getContextForSender(readContents)?.id === profileId &&
             windowContextRegistry.getContextForSender(readContents)?.status === 'active' && tab.url === readUrl &&
             tab.revision === readRevision && getTabInteractionSnapshot(tab.id).sequence === readInteractionSequence;
@@ -987,7 +987,7 @@ export async function handleChatInput(text: string, targetTabId?: string, termin
               items: { type: 'integer', enum: candidates.map(p => p.id) } } }, required: ['ids'], additionalProperties: false,
           } });
           if (!configurationIsCurrent() || cancellationToken.controller.signal.aborted ||
-              getBrowserTabs().get(tab.id) !== tab || tab.view.webContents.isDestroyed() ||
+              getBrowserTab(tab.id) !== tab || tab.view.webContents.isDestroyed() ||
               !tab.messages.some(message => message.id === assistantMessage.id)) throw new Error('Conversation scope changed');
           return JSON.parse(raw).ids;
         });
@@ -1206,7 +1206,7 @@ export async function handleChatInput(text: string, targetTabId?: string, termin
             if (scope.phase==='dispatch' || !prepared || !terminalOwner || !lease || lease.signal.aborted || prepared.scope.task_id!==scope.taskId ||
                 prepared.scope.profile_id!==scope.profileId || prepared.scope.tab_id!==scope.tabId || terminalOwner.profileId!==profileContext.id || terminalOwner.partition!==profileContext.partition) return false;
           } else {
-            const current=getBrowserTabs().get(tab.id),owner=getMainWindowRef(tab.id);
+            const current=getBrowserTab(tab.id),owner=getMainWindowRef(tab.id);
             const context=current&&windowContextRegistry.getContextForSender(current.view.webContents),lifecycle=owner&&windowContextRegistry.getWindowLifecycle(owner);
             if (current!==tab || !owner || owner!==mainWindow || owner.isDestroyed() || current.view.webContents!==checkpointContents || checkpointContents.isDestroyed() ||
                 current.closing || current.profileId!==profileContext.id || current.partition!==profileContext.partition || context?.id!==profileContext.id ||
@@ -1277,7 +1277,7 @@ export async function handleChatInput(text: string, targetTabId?: string, termin
             return cancellationToken.terminalPreparation.protection;
           }
           const assertPhysical = () => {
-            const current = getBrowserTabs().get(tab.id), owner = getMainWindowRef(tab.id);
+            const current = getBrowserTab(tab.id), owner = getMainWindowRef(tab.id);
             const context = current && windowContextRegistry.getContextForSender(current.view.webContents);
             const lifecycle = owner && windowContextRegistry.getWindowLifecycle(owner);
             if (activeCancellation !== cancellationToken || cancellationToken.isFinishing || cancellationToken.isCancelled || cancellationToken.guidance.length > 0 || current !== tab || !owner || owner !== mainWindow || owner.isDestroyed() || tab.view.webContents.isDestroyed() || tab.closing ||
@@ -1312,7 +1312,7 @@ export async function handleChatInput(text: string, targetTabId?: string, termin
           return protection;
         },
         onBrowserScopePreparing: (scope, targetId, taskInputs) => {
-          const target = getBrowserTabs().get(targetId);
+          const target = getBrowserTab(targetId);
           const targetOwner = target && getMainWindowRef(target.id);
           const context = target && windowContextRegistry.getContextForSender(target.view.webContents);
           const lifecycle = targetOwner && windowContextRegistry.getWindowLifecycle(targetOwner);
@@ -1323,7 +1323,7 @@ export async function handleChatInput(text: string, targetTabId?: string, termin
           taskInputs.prepareTabTransition({ taskId: scope.task_id, profileId: scope.profile_id, tabId: targetId, url: target.view.webContents.getURL() }, target.view.webContents);
         },
         onBrowserScopeChanged: async (receipt, taskInputs) => {
-          const target = getBrowserTabs().get(receipt.tab_id);
+          const target = getBrowserTab(receipt.tab_id);
           const targetOwner = target && getMainWindowRef(target.id);
           const context = target && windowContextRegistry.getContextForSender(target.view.webContents);
           const lifecycle = targetOwner && windowContextRegistry.getWindowLifecycle(targetOwner);
@@ -1352,7 +1352,7 @@ export async function handleChatInput(text: string, targetTabId?: string, termin
         documentAccessPending: () => isProtectedAuthUrl(tab.view.webContents.getURL()) ||
           [401, 403, 407, 429].includes(tab.documentResponseStatus ?? 0),
         isTaskTabAvailable: () => {
-          const current = getBrowserTabs().get(tab.id), owner = getMainWindowRef(tab.id);
+          const current = getBrowserTab(tab.id), owner = getMainWindowRef(tab.id);
           const context = current && windowContextRegistry.getContextForSender(current.view.webContents);
           return current === tab && !tab.closing && !tab.view.webContents.isDestroyed() && Boolean(owner && !owner.isDestroyed()) &&
             context?.id === profileContext.id && context.partition === profileContext.partition && context.status === 'active';
@@ -1431,7 +1431,7 @@ export async function handleChatInput(text: string, targetTabId?: string, termin
       const current = () => {
         const owner = getMainWindowRef(tab.id), context = windowContextRegistry.getContextForSender(contents), life = owner && windowContextRegistry.getWindowLifecycle(owner);
         return activeCancellation === cancellationToken && !cancellationToken.isCancelled && !cancellationToken.isFinishing && !cancellationToken.rendererRetired && cancellationToken.guidance.length === 0 &&
-          chatRuntime.getSidecar?.() === client && client.status.state === 'ready' && getBrowserTabs().get(tab.id) === tab && owner === mainWindow && !mainWindow.isDestroyed() &&
+          chatRuntime.getSidecar?.() === client && client.status.state === 'ready' && getBrowserTab(tab.id) === tab && owner === mainWindow && !mainWindow.isDestroyed() &&
           tab.view.webContents === contents && !contents.isDestroyed() && !tab.closing && tab.documentGeneration === documentGeneration &&
           context?.id === profileContext.id && context.partition === profileContext.partition && context.status === 'active' && life?.state === 'active' && life.revision === lifecycle?.revision &&
           tab.messages.includes(assistantMessage) && assistantMessage.text === displayText && assistantMessage.success === true &&
@@ -1493,7 +1493,7 @@ export async function handleChatInput(text: string, targetTabId?: string, termin
     };
 
     // Obter a tab novamente para garantir que ainda é válida
-    const currentTab = cancellationToken.tabId ? getBrowserTabs().get(cancellationToken.tabId) : getActiveTab();
+    const currentTab = cancellationToken.tabId ? getBrowserTab(cancellationToken.tabId) : getActiveTab();
     if (currentTab) {
       pushTabMessage(currentTab.id, assistantMessage);
       chatRuntime.appendSessionLog({

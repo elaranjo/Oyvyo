@@ -7,7 +7,7 @@ const fs = require('node:fs'), os = require('node:os'), path = require('node:pat
 const assert = require('node:assert/strict');
 const temp = fs.mkdtempSync(path.join(os.tmpdir(), 'oyvyo-native-tab-close-')); app.setPath('userData', temp);
 const { pageToolsDispatcher } = require('../../dist/tools/page_tools_dispatcher');
-const { getBrowserTabs, registerTabsRuntime, createTab, switchToTab, closeTab, closeTabForTask, getActiveTabIdForWindow, getTabDomainWindowId } = require('../../dist/main/tabs');
+const { getBrowserTabs, registerTabsRuntime, createTab, switchToTab, closeTab, closeTabForTask, getActiveTabIdForWindow, getTabDomainWindowId , resetBrowserTabsForTests, registerBrowserTabForTests} = require('../../dist/main/tabs');
 const { windowContextRegistry } = require('../../dist/profiles/window_context_registry');
 const { RustSidecarClient } = require('../../dist/core/rust_sidecar_client');
 const { BrowserManager } = require('../../dist/core/browser_manager');
@@ -56,7 +56,7 @@ const originalClipboardWrite = clipboard.writeText, originalSaveDialog = dialog.
     owner.contentView.addChildView(view); view.setBounds({ x: 0, y: 0, width: 800, height: 600 }); await view.webContents.loadURL(endpoint);
     windowContextRegistry.bindWindow(owner, profile); windowContextRegistry.bindWebContents(view.webContents, profile); assert.ok(windowContextRegistry.activateWindow(owner, profile));
     registerTabsRuntime({ getMainWindow: () => owner, getWindowById: id => id === windowId ? owner : null, isBusy: () => Boolean(activeExtensions?.isBusy), getBrowserSession: partition => session.fromPartition(partition) });
-    getBrowserTabs().set(tabId, { id: tabId, profileId: profile.id, partition: profile.partition, windowId, view, url: endpoint, title: 'Native fixture', messages: [] });
+    registerBrowserTabForTests(tabId, { id: tabId, profileId: profile.id, partition: profile.partition, windowId, view, url: endpoint, title: 'Native fixture', messages: [] });
     assert.equal(getTabDomainWindowId(), windowId);
     assert.equal(switchToTab(tabId), true);
     const actualZoom = view.webContents.setZoomFactor.bind(view.webContents), actualFind = view.webContents.findInPage.bind(view.webContents);
@@ -189,7 +189,7 @@ const originalClipboardWrite = clipboard.writeText, originalSaveDialog = dialog.
     clipboard.writeText = originalClipboardWrite; dialog.showSaveDialog = originalSaveDialog; pageToolsDispatcher.setAgentStatus(false, 'USER');
     registerChatRuntime({ getExtensions: () => null, appendSessionLog: () => {} });
     for (const tab of getBrowserTabs().values()) if (!tab.view.webContents.isDestroyed()) tab.view.webContents.close({ waitForBeforeUnload: false });
-    getBrowserTabs().clear(); registerTabsRuntime({ getMainWindow: () => null, isBusy: () => false });
+    resetBrowserTabsForTests(); registerTabsRuntime({ getMainWindow: () => null, isBusy: () => false });
     if (owner && !owner.isDestroyed()) owner.destroy(); if (server) await new Promise(resolve => server.close(resolve));
     fs.rmSync(temp, { recursive: true, force: true }); app.exit(process.exitCode || 0);
   }

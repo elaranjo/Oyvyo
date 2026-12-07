@@ -496,17 +496,17 @@ function stage(source, destination, target) {
   fs.mkdirSync(destination, { recursive: true });
   for (const name of names) fs.copyFileSync(path.join(source, name), path.join(destination, name), fs.constants.COPYFILE_EXCL);
 }
-async function verifyRelease(directory, manifestFile, bundleFile, identityReader, matrixReader, attest) {
+async function verifyRelease(directory, manifestFile, bundleFile, identityReader, matrixReader, attest, sourceRepository = path.resolve(__dirname, '../..')) {
   const manifest = readJson(manifestFile);
   let bundle;
   try { bundle = readJson(bundleFile); } catch { bundle = undefined; }
-  const initial = verify(directory, manifest, bundle, path.dirname(bundleFile), identityReader(), matrixReader());
+  const initial = verify(directory, manifest, bundle, path.dirname(bundleFile), identityReader(), matrixReader(), sourceRepository);
   if (initial.status !== 'eligible') return { ...initial, provenanceVerified: false };
   const before = [digestFile(manifestFile), digestFile(bundleFile)];
   const proof = await (attest ?? require('./candidate_provenance.cjs').verifyProvenance)(manifestFile, bundleFile, manifest.revision);
   // The signature command can yield to file/source changes. Re-read every
   // candidate/report/witness and the host identity before reporting admission.
-  const current = verify(directory, readJson(manifestFile), readJson(bundleFile), path.dirname(bundleFile), identityReader(), matrixReader());
+  const current = verify(directory, readJson(manifestFile), readJson(bundleFile), path.dirname(bundleFile), identityReader(), matrixReader(), sourceRepository);
   if (proof?.verified !== true) {
     current.status = 'blocked'; current.issueCodes.push('producer_provenance_unverified');
     const codes = new Set(['attestation_verifier_timeout', 'attestation_verifier_failed', 'attested_subject_changed', 'attestation_unavailable_or_invalid']);

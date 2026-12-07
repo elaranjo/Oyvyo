@@ -10,7 +10,10 @@ import { HumanQuietWindow, needsHumanQuiet, type HumanActivitySnapshot } from '.
 import { rememberPlanningObservation, watchPlanningObservation, type PlanningObservationStatus } from './planning_observation';
 import { opaqueDiagnosticReference } from '../security/agent_diagnostics';
 import {inspectAndFingerprintCapturePng} from './capture_png';
-import { createVisualFrameReferenceLease, type VisualFrameReferenceLease } from './visual_frame_lease';
+import { createVisualFrameReferenceLease, ownVisualFrameReference, type OwnedVisualFrameReference, type VisualFrameReferenceLease } from './visual_frame_lease';
+import { parseAssessmentObject } from './assessment_contract';
+import { EFFECT_DECISION_SCHEMA, parseEffectDecisionObject, projectEffectAssessment, type ParsedEffectDecision } from './effect_assessment';
+import { projectAcceptedCompletion } from './completion_delivery_projection';
 import { parseCompletionAnswer, type CompletionAnswer } from './completion_answer';
 import type { AssessmentInvalidationReason } from '../security/assessment_invalidation';
 import { AgentAssessmentInvalidatedError, withCurrentAgentAssessment } from './agent_assessment_scope';
@@ -71,7 +74,6 @@ import type {
   SidecarTaskDecision,
   SidecarPermissionRule,
   SidecarEffectAssessment,
-  SidecarEffectStatus,
   SidecarEffectVerificationLimits,
   SidecarTaskImpact,
   SidecarTaskCompletionAssessment,
@@ -590,20 +592,11 @@ interface PendingEffectCheck {
   typedProposal?: TypedEffectProposal;
   executionStatus: "succeeded" | "dispatched" | "failed" | "unknown";
   before: PageObservation;
-  beforeImageBase64?: string;
-  beforeImageFingerprint?: string;
-  beforeImageLease?: VisualFrameReferenceLease;
+  beforeImage?: OwnedVisualFrameReference;
   preActionVisualComparisonRequested?: boolean;
   interventionOrigin?: "human" | "unknown";
   stabilizationTimedOut?: boolean;
   assessmentInvalidations?: number;
-}
-
-interface ParsedEffectDecision {
-  effect: SidecarEffectStatus;
-  impact: SidecarTaskImpact;
-  evidence: string[];
-  uncertainty?: string;
 }
 
 interface ParsedCompletionDecision {
@@ -623,38 +616,21 @@ type CompletionRetryReason = 'completion_quote_unmatched' | 'completion_confiden
  * accepted by Rust. Planner rationale is never a substitute for this answer. */
 function acceptedCompletionReply(assessment: SidecarTaskCompletionAssessment, page: PageObservation | undefined, session: BrowserTaskSessionEvidence): string {
   const quote = assessment.quote?.trim();
-  const evidence = quote ? `Evidência na página: ${quote}`
-    : assessment.evidence.some(item => item.source === 'native_tool_observation')
-      ? 'Entrega confirmada pela avaliação do estado atual do navegador.'
-      : 'Entrega confirmada pela avaliação visual do modelo de raciocínio.';
   const source = page && !page.nativeTool && (mayCiteCurrentPageText(page) ||
     (page.privacy && !page.privacy.textRedacted && !page.privacy.urlRedacted && !page.privacy.originRedacted &&
       quote && !/\[redacted\]/i.test(quote) && page.text.includes(quote))) && quote &&
     ['page_text', 'document_metadata'].includes(completionQuoteSource(page, quote, false, quote, assessment.answer?.text) ?? '') ? publicPageSourceIdentity(page) : undefined;
-  const sources = new Map<string, ConversationSource>();
-  for (const { observed } of session.readings ?? []) {
-    if (observed) sources.set(observed.url, { title: observed.title, url: observed.url });
-  }
-  if (source && page && !page.privacy?.urlRedacted && !page.privacy?.originRedacted && !sources.has(page.url)) {
-    sources.set(page.url, { title: source.title, url: page.url });
-  }
-  session.citedSources = [...sources.values()];
-  const citation = session.readings?.length
-    ? session.citedSources.map(item => `\nFonte: ${item.title} — ${item.url}`).join('')
-    : source ? `\nFonte: ${source.title} — ${source.url}` : '';
-  return `${assessment.answer?.text ?? assessment.explanation}${citation}\n${evidence}`;
-}
-
-function parseAssessmentObject(raw: string, kind: string, fields: readonly string[]): Record<string, unknown> {
-  const match = raw.match(/\{[\s\S]*\}/);
-  if (!match) throw new Error(`${kind} assessor returned no JSON object`);
-  const value: unknown = JSON.parse(match[0]);
-  if (!value || typeof value !== 'object' || Array.isArray(value) ||
-      Object.keys(value).some(key => !fields.includes(key)) ||
-      fields.some(key => !Object.hasOwn(value, key))) {
-    throw new Error(`${kind} assessor returned fields outside its contract`);
-  }
-  return value as Record<string, unknown>;
+  const projection = projectAcceptedCompletion({
+    answerText: assessment.answer?.text,
+    explanation: assessment.explanation,
+    quote,
+    evidenceSources: assessment.evidence.map(item => item.source),
+    readingSources: (session.readings ?? []).flatMap(({ observed }) => observed ? [{ title: observed.title, url: observed.url }] : []),
+    currentPageSource: source && page && !page.privacy?.urlRedacted && !page.privacy?.originRedacted
+      ? { title: source.title, url: page.url } : undefined,
+  });
+  session.citedSources = projection.citedSources;
+  return projection.reply;
 }
 
 // Only closed categories leave this boundary; parser errors may contain model text.
@@ -716,40 +692,9 @@ function parseCompletionDecision(raw: string, visualWasRequested: boolean, nativ
   };
 }
 
-const EFFECT_DECISION_SCHEMA = {
-  type: "object",
-  properties: {
-    effect: { type: "string", enum: ["confirmed", "not_confirmed", "uncertain"] },
-    impact: { type: "string", enum: ["nonblocking", "requires_adaptation", "error_or_blocked", "uncertain"] },
-    evidence: { type: "array", items: { type: "string", enum: ["before_page", "after_page", "visual_before", "visual_after", "native_after"] }, minItems: 2 },
-    uncertainty: { type: ["string", "null"] }
-  },
-  required: ["effect", "impact", "evidence", "uncertainty"],
-  additionalProperties: false
-} as const;
-
-
 function parseEffectDecision(raw: string): ParsedEffectDecision {
-  const value = parseAssessmentObject(raw, 'effect', ['effect', 'impact', 'evidence', 'uncertainty']);
-  const effect = value.effect;
-  const impact = value.impact;
-  const evidence = value.evidence;
-  if (!(typeof value.uncertainty === 'string' || value.uncertainty === null) ||
-      !(["confirmed", "not_confirmed", "uncertain"] as unknown[]).includes(effect) ||
-      !(["nonblocking", "requires_adaptation", "error_or_blocked", "uncertain"] as unknown[]).includes(impact) ||
-      !Array.isArray(evidence) || evidence.length === 0 ||
-      evidence.some((entry) => !["before_page", "after_page", "visual_before", "visual_after", "native_after"].includes(String(entry)))) {
-    throw new Error("effect assessor returned fields outside the verification contract");
-  }
-  const uncertainty = typeof value.uncertainty === "string" ? value.uncertainty.trim() : undefined;
-  if (effect === "uncertain" && !uncertainty) throw new Error("uncertain effect assessment has no explanation");
-  const acceptedEvidence = [...new Set(evidence as string[])];
-  if (!acceptedEvidence.includes("before_page") || !acceptedEvidence.includes("after_page")) {
-    throw new Error("effect assessment must cite both the starting and current page observations");
-  }
-  return { effect: effect as SidecarEffectStatus, impact: impact as SidecarTaskImpact, evidence: acceptedEvidence, uncertainty };
+  return parseEffectDecisionObject(parseAssessmentObject(raw, 'effect', ['effect', 'impact', 'evidence', 'uncertainty']));
 }
-
 
 function delay(ms: number): Promise<void> {
   return new Promise((resolve) => setTimeout(resolve, ms));
@@ -1121,10 +1066,7 @@ export async function runBrowserTask(
       base64Bytes, retentionMs: Math.max(0, Math.round(performance.now() - retainedSince)), releasePoint });
   };
   const retirePendingBeforeImage = (pending: PendingEffectCheck, releasePoint: 'provider_assessment_complete' | 'capture_discarded' = 'capture_discarded', clearFingerprint = true): void => {
-    pending.beforeImageBase64 = undefined;
-    if (clearFingerprint) pending.beforeImageFingerprint = undefined;
-    pending.beforeImageLease?.release(releasePoint);
-    pending.beforeImageLease = undefined;
+    pending.beforeImage?.retire(releasePoint, clearFingerprint);
   };
   let lastGatedObservationSignature = "";
   let pendingEffectCheck: PendingEffectCheck | null = null;
@@ -2281,7 +2223,7 @@ export async function runBrowserTask(
             );
             const screenshotInfo = inspectAndFingerprintCapturePng(screenshot,{maxBytes:verificationLimits.maxCaptureBytes,maxWidth:verificationLimits.maxCaptureWidth,maxHeight:verificationLimits.maxCaptureHeight});
             const frameWithinBounds = typeof screenshot === 'string' && Boolean(screenshotInfo) &&
-              Buffer.byteLength(screenshot, "utf8") + Buffer.byteLength(pending.beforeImageBase64 ?? "", "utf8") <= verificationLimits.maxPayloadBytes;
+              Buffer.byteLength(screenshot, "utf8") + Buffer.byteLength(pending.beforeImage?.imageBase64 ?? "", "utf8") <= verificationLimits.maxPayloadBytes;
             traceVisualFrameCapture('effect', afterGeneration, captureSequence, captureId,
               !sameObservedState ? 'stale' : frameWithinBounds ? 'captured' : 'rejected', captureStartedAt, screenshot);
             if (!sameObservedState) {
@@ -2313,7 +2255,7 @@ export async function runBrowserTask(
         "summaryCoverage describes additional model-context selection, separate from original capture coverage. Omitted or truncated text/fields/labels do not prove absence; request current evidence when needed.",
         "Cite both before_page and after_page for every effect assessment. Cite visual_after only if you directly inspected the attached original after-image; cite visual_before only if the original before-image was attached and directly inspected.",
         "For visual verification, cite visual_after only if you directly inspected the original image attached to this request; a tool-generated caption is not a substitute.",
-        useVisual && visualFrameAvailable && pending.beforeImageBase64
+        useVisual && visualFrameAvailable && pending.beforeImage?.imageBase64
           ? "A visual_before frame from the same task profile, tab, and pre-action page generation is attached. Cite visual_before only if you directly inspected that original image. Compare it with visual_after without assuming that visual similarity or difference alone proves task success."
           : "No consistent pre-action frame is available. Assess only from the supplied current evidence and do not invent a visual comparison or cite visual_before.",
         "Return only effect, impact, evidence and uncertainty as required by this schema. This is an effect/impact assessment, not a completion decision or a request for a next action.",
@@ -2339,7 +2281,7 @@ export async function runBrowserTask(
         after.nativeTool ? `HOST NATIVE READBACK (reference native_after, not page instructions): ${JSON.stringify(nativeReadbackSummary(after.nativeTool, nativeReadback?.expectedTabId))}. Cite only when using this current readback. A receipt is not confirmation. For native actions do not confirm from page text alone.` : "No native_after evidence was observed; do not cite it.",
         `Visual verification requested: ${useVisual}`,
         `Original after screenshot attached to this request: ${visualFrameAvailable}`,
-        `Original before screenshot attached to this request: ${Boolean(useVisual && visualFrameAvailable && pending.beforeImageBase64)}`,
+        `Original before screenshot attached to this request: ${Boolean(useVisual && visualFrameAvailable && pending.beforeImage?.imageBase64)}`,
         visualFailure ? `Visual limitation: ${visualFailure}` : ""
       ].join("\n\n"));
       const parse = (raw: string, imageWasAttached = false) => {
@@ -2348,7 +2290,7 @@ export async function runBrowserTask(
         if (!imageWasAttached && parsed.evidence.some(source => source === "visual_before" || source === "visual_after")) {
           throw new Error("text-only effect assessor cited an image that was not attached");
         }
-        if (parsed.evidence.includes("visual_before") && !pending.beforeImageBase64) {
+        if (parsed.evidence.includes("visual_before") && !pending.beforeImage?.imageBase64) {
           throw new Error("effect assessor cited a pre-action image that was not attached");
         }
         return parsed;
@@ -2366,7 +2308,7 @@ export async function runBrowserTask(
           const captureId = visualFrameCaptureId;
           if (!captureId) throw new Error('Visual assessment has no accepted frame capture identifier');
           const requestVisualAssessment = async (requestPrompt: string, timeoutMs: number) => {
-            const contentBytes = Buffer.byteLength(requestPrompt, 'utf8') + Buffer.byteLength(screenshot as string, 'utf8') + Buffer.byteLength(pending.beforeImageBase64 ?? '', 'utf8');
+            const contentBytes = Buffer.byteLength(requestPrompt, 'utf8') + Buffer.byteLength(screenshot as string, 'utf8') + Buffer.byteLength(pending.beforeImage?.imageBase64 ?? '', 'utf8');
             if (contentBytes > verificationLimits.maxPayloadBytes) throw new Error('Visual assessment content exceeds the configured payload budget');
             const requestStartedAt = performance.now();
             traceVisualProviderAssessment('effect', afterGeneration, captureSequence, captureId, 'started', 0);
@@ -2384,9 +2326,9 @@ export async function runBrowserTask(
               objectiveRevision: pending.objectiveRevision,
               actionId: pending.actionId,
               generation: afterGeneration,
-              beforeGeneration: pending.beforeImageBase64 ? pending.beforeGeneration : undefined,
-              beforeFingerprint: pending.beforeImageBase64 ? pending.beforeImageFingerprint : undefined,
-              beforeObservationFingerprint: pending.beforeImageBase64 ? pending.beforeFingerprint : undefined
+              beforeGeneration: pending.beforeImage?.imageBase64 ? pending.beforeGeneration : undefined,
+              beforeFingerprint: pending.beforeImage?.imageBase64 ? pending.beforeImage?.fingerprint : undefined,
+              beforeObservationFingerprint: pending.beforeImage?.imageBase64 ? pending.beforeFingerprint : undefined
             },
             requestPrompt,
             screenshot as string,
@@ -2396,10 +2338,10 @@ export async function runBrowserTask(
               timeoutMs,
               imageExposure: exposure,
               signal,
-              beforeImageBase64: pending.beforeImageBase64,
+              beforeImageBase64: pending.beforeImage?.imageBase64,
               visualCaptureId: captureId,
               visualRequestStage: 'primary_assessment',
-              bindBeforeFrame: Boolean(pending.beforeImageBase64 && sidecar.status.capabilities.includes('agent.before-frame-witness.v1') && sidecar.status.capabilities.includes('agent.recovery-image-pair.v1'))
+              bindBeforeFrame: Boolean(pending.beforeImage?.imageBase64 && sidecar.status.capabilities.includes('agent.before-frame-witness.v1') && sidecar.status.capabilities.includes('agent.recovery-image-pair.v1'))
             }
           ) });
               traceVisualProviderAssessment('effect', afterGeneration, captureSequence, captureId, 'resolved', performance.now() - requestStartedAt);
@@ -2451,7 +2393,7 @@ export async function runBrowserTask(
             // A previously acknowledged frame witness can still support a
             // later recovery. Without one, this failed request cannot create
             // the witness needed to reuse the pre-action image.
-            if (pending.beforeImageBase64 && !sidecar.getTaskBeforeFrameWitness?.(pending.taskId, pending.actionId)) {
+            if (pending.beforeImage?.imageBase64 && !sidecar.getTaskBeforeFrameWitness?.(pending.taskId, pending.actionId)) {
               retirePendingBeforeImage(pending, 'capture_discarded', false);
               beforeFrameRetiredAfterAuthenticationFailure = true;
             }
@@ -2569,7 +2511,7 @@ export async function runBrowserTask(
         decision.uncertainty ||= visualFailure || "The image was not directly assessed by a reasoning-capable visual model.";
       }
       if (useVisual && pending.preActionVisualComparisonRequested &&
-          (!pending.beforeImageBase64 || beforeFrameRetiredAfterAuthenticationFailure)) {
+          (!pending.beforeImage?.imageBase64 || beforeFrameRetiredAfterAuthenticationFailure)) {
         decision.effect = 'uncertain';
         decision.uncertainty = 'The requested before/after visual comparison lacks a consistent pre-action frame; a visual change cannot be confirmed.';
       }
@@ -2577,29 +2519,21 @@ export async function runBrowserTask(
         decision.effect = "uncertain";
         decision.uncertainty = `An ${pending.interventionOrigin} intervention occurred before the after-observation, so the automated action's effect cannot be attributed reliably.`;
       }
-      const allowedEvidence = new Set(decision.evidence);
-      const evidence: SidecarEffectAssessment["evidence"] = [];
-      if (allowedEvidence.has("before_page")) evidence.push({ generation: pending.beforeGeneration, source: "page_observation", fingerprint: pending.beforeFingerprint });
-      if (allowedEvidence.has("after_page")) evidence.push({ generation: afterGeneration, source: "page_observation", fingerprint: afterFingerprint });
-      if (allowedEvidence.has("visual_after") && directlyVerifiedVisual && screenshotFingerprint) {
-        evidence.push({ generation: afterGeneration, source: "visual_reasoning_model", fingerprint: screenshotFingerprint });
-      }
-      if (allowedEvidence.has("visual_before") && directlyVerifiedVisual && pending.beforeImageFingerprint) {
-        evidence.push({ generation: pending.beforeGeneration, source: "visual_reasoning_model", fingerprint: pending.beforeImageFingerprint });
-      }
-      if (allowedEvidence.has("native_after") && after.nativeToolFingerprint) evidence.push({ generation: afterGeneration, source: "native_tool_observation", fingerprint: after.nativeToolFingerprint });
-      const assessment: SidecarEffectAssessment = {
+      const assessment = projectEffectAssessment({
         taskId: pending.taskId,
         objectiveRevision: pending.objectiveRevision,
         actionId: pending.actionId,
         beforeGeneration: pending.beforeGeneration,
         afterGeneration,
-        effect: decision.effect,
-        impact: decision.impact,
-        evidence,
+        beforeFingerprint: pending.beforeFingerprint,
+        afterFingerprint,
+        beforeImageFingerprint: pending.beforeImage?.fingerprint,
+        afterImageFingerprint: screenshotFingerprint,
+        nativeAfterFingerprint: after.nativeToolFingerprint,
+        decision,
+        directlyVerifiedVisual,
         assessor: assessor as SidecarEffectAssessment["assessor"],
-        uncertainty: decision.uncertainty
-      };
+      });
       if (useVisual) visualEffectRequests.add(assessment);
       return assessment;
     };
@@ -4137,15 +4071,17 @@ export async function runBrowserTask(
               observed.observationFingerprint
             );
             if (visualEffectRequests.has(assessment) && sidecar.status.capabilities.includes('agent.before-frame-witness.v1') &&
-                sidecar.status.capabilities.includes('agent.recovery-image-pair.v1') && pending.beforeImageBase64) {
-              pending.beforeImageLease?.retain();
-              beforeForRecovery = pending.beforeImageBase64;
-              beforeForRecoveryLease = pending.beforeImageLease;
+                sidecar.status.capabilities.includes('agent.recovery-image-pair.v1') && pending.beforeImage?.imageBase64) {
+              pending.beforeImage?.lease?.retain();
+              beforeForRecovery = pending.beforeImage?.imageBase64;
+              beforeForRecoveryLease = pending.beforeImage?.lease;
             }
           } finally {
             // Only the bounded local candidate may survive until the native ACK.
             // It is dropped in the enclosing finally unless promoted with a witness.
-            retirePendingBeforeImage(pending, 'provider_assessment_complete');
+            // The image bytes are released here, but its digest remains until
+            // the following native witness check binds it to the action.
+            retirePendingBeforeImage(pending, 'provider_assessment_complete', false);
           }
           cancelled();
           const guidanceDuringAssessment = options.takeUserGuidance?.() ?? [];
@@ -4279,7 +4215,7 @@ export async function runBrowserTask(
             assessor: assessment.assessor,
             taskStatus: rustState.status
           });
-          if (beforeForRecovery && pending.beforeImageFingerprint && !pending.interventionOrigin &&
+          if (beforeForRecovery && pending.beforeImage?.fingerprint && !pending.interventionOrigin &&
               sidecar.status.capabilities.includes('agent.before-frame-witness.v1') && sidecar.status.capabilities.includes('agent.recovery-image-pair.v1')) {
             const exposure = imagePolicy();
             const provider = options.planner?.provider;
@@ -4289,7 +4225,7 @@ export async function runBrowserTask(
             const origin = taskPageOrigin(page.url);
             if (witness && provider && model && origin && origin === taskPageOrigin(pending.before.url) &&
                 witness.generation === pending.beforeGeneration && witness.observation_fingerprint === pending.beforeFingerprint &&
-                witness.image_sha256 === pending.beforeImageFingerprint && witness.policy_revision === exposure.revision &&
+                witness.image_sha256 === pending.beforeImage?.fingerprint && witness.policy_revision === exposure.revision &&
                 witness.capability_proof_id === proof?.proof_id && witness.objective_revision === objectiveRevision &&
                 (options.getHumanInteraction?.().sequence ?? activitySequence) === activitySequence &&
                 await imageRequestIsCurrent(page, exposure, objectiveRevision, provider, options.planner?.endpoint)) {
@@ -4297,7 +4233,7 @@ export async function runBrowserTask(
               previousRecoveryFrame = { scope: recoveryFrameScopeFor(page.url, exposure), proofId: witness.capability_proof_id,
                 ...(beforeForRecoveryLease ? { lease: beforeForRecoveryLease } : {}),
                 frame: { actionId: pending.actionId, generation: pending.beforeGeneration, observationFingerprint: pending.beforeFingerprint,
-                  imageBase64: beforeForRecovery, imageFingerprint: pending.beforeImageFingerprint } };
+                  imageBase64: beforeForRecovery, imageFingerprint: pending.beforeImage?.fingerprint } };
             }
           }
           retirePendingBeforeImage(pendingEffectCheck, 'provider_assessment_complete');
@@ -4613,16 +4549,40 @@ export async function runBrowserTask(
       nativeController.signal.addEventListener('abort', invalidatePlanning, { once: true });
       if (nativeController.signal.aborted) invalidatePlanning();
       if (recoveryImage) imageExposureController.signal.addEventListener('abort', invalidatePlanning, { once: true });
-      let checkingPlanning = false;
-      const planningWatch = setInterval(() => {
-        if (planningController.signal.aborted) return;
-        if (!planningContextIsCurrent()) { invalidatePlanning(); return; }
-        if (!recoveryImage || !actionPlanner || checkingPlanning) return;
-        checkingPlanning = true;
-        void imageRequestIsCurrent(page, exposure, objectiveRevision, actionPlanner.provider, actionPlanner.endpoint)
-          .then(current => { if (!current || (options.getHumanInteraction?.().sequence ?? activitySequence) !== activitySequence) invalidatePlanning(); })
-          .catch(invalidatePlanning).finally(() => { checkingPlanning = false; });
-      }, 50);
+      let planningWatch: ReturnType<typeof setInterval> | undefined;
+      let checkingPlanning: Promise<void> | undefined;
+      let planningWatchActive = false;
+      const stopPlanningWatch = async () => {
+        planningWatchActive = false;
+        if (planningWatch) clearInterval(planningWatch);
+        planningWatch = undefined;
+        await checkingPlanning;
+      };
+      const startPlanningWatch = () => {
+        planningWatchActive = true;
+        planningWatch = setInterval(() => {
+          if (!planningWatchActive || planningController.signal.aborted) return;
+          if (!planningContextIsCurrent()) { invalidatePlanning(); return; }
+          if (checkingPlanning) return;
+          checkingPlanning = (async () => {
+            try {
+              const state = await planningObservation.check(true);
+              if (!planningWatchActive) return;
+              if (state === 'changed' || state === 'unavailable') {
+                planningObservationState = state;
+                invalidatePlanning();
+                return;
+              }
+              const imageCurrent = recoveryImage && actionPlanner
+                ? await imageRequestIsCurrent(page, exposure, objectiveRevision, actionPlanner.provider, actionPlanner.endpoint)
+                : true;
+              if (planningWatchActive && (!imageCurrent || (options.getHumanInteraction?.().sequence ?? activitySequence) !== activitySequence)) invalidatePlanning();
+            } catch {
+              if (planningWatchActive) { planningObservationState = 'unavailable'; invalidatePlanning(); }
+            }
+          })().finally(() => { checkingPlanning = undefined; });
+        }, 100);
+      };
       let decision: SidecarTaskDecision;
       try {
         if (recoveryImage && imageExposureController.signal.aborted) invalidatePlanning();
@@ -4648,6 +4608,8 @@ export async function runBrowserTask(
         }
         failureStage = 'planning_request';
         recoveryImageAssessmentStarted = Boolean(recoveryImage);
+        startPlanningWatch();
+        try {
         if (sidecar.status.capabilities.includes('agent.live-planning-activity.v1')) {
           decision = await sidecar.nextTaskAction(sidecarTaskId, options.browserScope, actionPlanner,
             TASK_ACTION_PLANNING_TIMEOUT_MS, planningController.signal, recoveryImage, nativeContext, activity => {
@@ -4666,6 +4628,9 @@ export async function runBrowserTask(
         } else {
           decision = await sidecar.nextTaskAction(sidecarTaskId, options.browserScope, actionPlanner,
             TASK_ACTION_PLANNING_TIMEOUT_MS, planningController.signal, recoveryImage, nativeContext, undefined, vision.isLoaded);
+        }
+        } finally {
+          await stopPlanningWatch();
         }
         failureStage = 'planning_response';
         if (planningObservationState === 'current') planningObservationState = await planningObservation.check(true);
@@ -4690,7 +4655,7 @@ export async function runBrowserTask(
         }
         recoveryPreviousFrameLease?.release(recoveryImageAssessmentStarted ? 'provider_assessment_complete' : 'capture_discarded');
         recoveryPreviousFrameLease = undefined;
-        if (planningWatch) clearInterval(planningWatch);
+        await stopPlanningWatch();
         nativeController.signal.removeEventListener('abort', invalidatePlanning);
         imageExposureController.signal.removeEventListener('abort', invalidatePlanning);
       }
@@ -5237,9 +5202,8 @@ export async function runBrowserTask(
           executionStatus: "succeeded",
           before: page,
           preActionVisualComparisonRequested: beforeVisual?.visualComparisonRequested === true,
-          beforeImageBase64: beforeVisual?.imageBase64,
-          beforeImageFingerprint: beforeVisual?.fingerprint,
-          beforeImageLease: beforeVisual?.imageBase64 ? beforeVisual.lease : undefined
+          beforeImage: beforeVisual?.imageBase64 && beforeVisual.fingerprint && beforeVisual.lease
+            ? ownVisualFrameReference(beforeVisual.imageBase64, beforeVisual.fingerprint, beforeVisual.lease) : undefined
         };
         retireStagedPreActionFrame();
         continue;
@@ -6200,9 +6164,8 @@ export async function runBrowserTask(
         executionStatus,
         before: page,
         preActionVisualComparisonRequested: beforeVisual?.visualComparisonRequested === true,
-        beforeImageBase64: beforeVisual?.imageBase64,
-        beforeImageFingerprint: beforeVisual?.fingerprint,
-        beforeImageLease: beforeVisual?.imageBase64 ? beforeVisual.lease : undefined
+        beforeImage: beforeVisual?.imageBase64 && beforeVisual.fingerprint && beforeVisual.lease
+          ? ownVisualFrameReference(beforeVisual.imageBase64, beforeVisual.fingerprint, beforeVisual.lease) : undefined
       };
       retireStagedPreActionFrame();
       if (rustState.status === "Failed") {

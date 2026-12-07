@@ -3,6 +3,12 @@ import type { IpcMainInvokeEvent } from 'electron';
 import { windowContextRegistry } from '../profiles/window_context_registry';
 import { resolveTrustedBrowserCaller } from '../security/trusted_browser_caller';
 import { safeErrorNameForLog } from '../security/log_redaction';
+import {
+  isIpcRecord,
+  validateNavigationCommandPayload,
+  validateNavigationSnapshotTabId,
+  validateNavigationSuggestionRequest,
+} from '../security/ipc_payload_schemas';
 import { ProfileSettingsService, ProfileStorageFactory, ProfileRegistry } from '../profiles';
 import {
   BUILTIN_SEARCH_PROVIDERS,
@@ -12,10 +18,8 @@ import {
 import type { OmniboxSuggestionService } from './suggestions';
 import type {
   NavigationCommand,
-  NavigationCommandPayload,
   NavigationCommandResult,
   NavigationSnapshot,
-  SuggestionQueryRequest,
   SuggestionQueryResponse,
 } from './types';
 import { getNavigableUrl, resolveOmniboxInput } from './input_resolver';
@@ -67,7 +71,8 @@ export class NavigationIpcManager {
     // 1. Get active tab navigation snapshot
     ipcMain.handle(
       'navigation:get-snapshot',
-      async (event: IpcMainInvokeEvent, tabId?: string): Promise<{ snapshot: NavigationSnapshot | null }> => {
+      async (event: IpcMainInvokeEvent, tabId?: unknown): Promise<{ snapshot: NavigationSnapshot | null }> => {
+        if (!validateNavigationSnapshotTabId(tabId)) return { snapshot: null };
         const caller = resolveTrustedBrowserCaller(event);
         if (!caller) return { snapshot: null };
         const { sender, context: senderContext } = caller;
@@ -86,23 +91,14 @@ export class NavigationIpcManager {
     // 2. Get omnibox suggestions
     ipcMain.handle(
       'navigation:get-suggestions',
-      async (event: IpcMainInvokeEvent, request: SuggestionQueryRequest): Promise<SuggestionQueryResponse> => {
+      async (event: IpcMainInvokeEvent, request: unknown): Promise<SuggestionQueryResponse> => {
         const caller = resolveTrustedBrowserCaller(event);
-        const isValidRequest = Boolean(
-          request &&
-          typeof request === 'object' &&
-          !Array.isArray(request) &&
-          Object.keys(request).every((key) => ['query', 'sequenceId', 'limit'].includes(key)) &&
-          typeof request.query === 'string' &&
-          request.query.length <= 2048 &&
-          Number.isSafeInteger(request.sequenceId) &&
-          request.sequenceId >= 0 &&
-          (request.limit === undefined || (Number.isSafeInteger(request.limit) && request.limit >= 1 && request.limit <= 100))
-        );
-        if (!isValidRequest) {
+        if (!validateNavigationSuggestionRequest(request)) {
+          const rawRequest = request as { query?: unknown; sequenceId?: unknown } | null;
+          const rawSequenceId = rawRequest?.sequenceId;
           return {
-            query: typeof request?.query === 'string' ? request.query.slice(0, 2048) : '',
-            sequenceId: Number.isSafeInteger(request?.sequenceId) && request.sequenceId >= 0 ? request.sequenceId : 0,
+            query: typeof rawRequest?.query === 'string' ? rawRequest.query.slice(0, 2048) : '',
+            sequenceId: Number.isSafeInteger(rawSequenceId) && Number(rawSequenceId) >= 0 ? Number(rawSequenceId) : 0,
             suggestions: [],
           };
         }
@@ -144,26 +140,11 @@ export class NavigationIpcManager {
     // 3. Execute navigation command
     ipcMain.handle(
       'navigation:execute-command',
-      async (event: IpcMainInvokeEvent, payload: NavigationCommandPayload): Promise<NavigationCommandResult> => {
+      async (event: IpcMainInvokeEvent, payload: unknown): Promise<NavigationCommandResult> => {
         const caller = resolveTrustedBrowserCaller(event);
-        const allowedCommands = new Set(['navigate', 'back', 'forward', 'reload', 'stop', 'home', 'focus-location']);
-        if (!payload || typeof payload !== 'object' || Array.isArray(payload) || !allowedCommands.has((payload as any).command)) {
-          return { success: false, command: (payload as any)?.command, error: 'INVALID_ARGUMENT' };
-        }
-        const command = (payload as any).command as string;
-        const allowedKeys = command === 'navigate'
-          ? ['command', 'tabId', 'url']
-          : command === 'focus-location'
-            ? ['command']
-            : ['command', 'tabId'];
-        if (Object.keys(payload as object).some((key) => !allowedKeys.includes(key))) {
+        if (!validateNavigationCommandPayload(payload)) {
+          const command = isIpcRecord(payload) ? payload.command : undefined;
           return { success: false, command: command as NavigationCommand, error: 'INVALID_ARGUMENT' };
-        }
-        if (
-          ((payload as any).tabId !== undefined && (typeof (payload as any).tabId !== 'string' || !/^[A-Za-z0-9_-]{1,160}$/.test((payload as any).tabId))) ||
-          ((payload as any).url !== undefined && (typeof (payload as any).url !== 'string' || (payload as any).url.length > 8192))
-        ) {
-          return { success: false, command: payload.command, error: 'INVALID_ARGUMENT' };
         }
         if (!caller) return { success: false, command: payload.command, error: 'UNAUTHORIZED_CONTEXT' };
         const { sender, context: senderContext } = caller;

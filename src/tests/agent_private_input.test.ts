@@ -14,10 +14,11 @@ function fixture(value = 'PRIVATE_USER_INPUT_123456') {
   return { inputs, prepared, ref, action, command, receipt, value };
 }
 describe('host-only private input references', () => {
-  it.each([
-    ['Google API key', 'AIzaSyB8lV9Q2wR6tY3uI7oP1aS5dF8gH2jK4mN'],
-    ['Slack token', 'xoxb-123456789012-123456789012-abcdefABCDEF1234567890'],
-    ['Stripe secret key', 'sk_live_1234567890abcdefghijklmnop'],
+// Format-recognizable synthetic sentinels only; these tests make no provider requests.
+    it.each([
+    ['Google API key', 'AIzaSySYNTHETIC000000000000000000000000'],
+    ['Slack token', 'xoxb-SYNTHETIC-TEST-TOKEN-00000000000000000000000000000000'],
+    ['Stripe secret key', 'sk_live_SYNTHETICTESTKEY00000000'],
     ['npm token', 'npm_1234567890abcdefghijklmnopqrstuvXYZ'],
   ])('keeps recognizable %s values out of reasoning prompts and later replies', (_label, token) => {
     const inputs = new AgentPrivateInputs(scope);
@@ -51,6 +52,14 @@ describe('host-only private input references', () => {
     const inputs = new AgentPrivateInputs({ ...scope, tabId });
     expect(inputs.isSanitized({ tabId })).toBe(true);
     expect(inputs.isSanitized({ text: tabId })).toBe(false);
+    inputs.clear();
+  });
+  it('keeps the exact bound host task ID in native evidence despite numeric privacy heuristics', () => {
+    const taskId = 'task-1796413092927-mv8ujm';
+    const inputs = new AgentPrivateInputs(scope);
+    inputs.bindTask(taskId);
+    expect(inputs.isSanitized({ nativeTool: { before: { task_id: taskId } } })).toBe(true);
+    expect(inputs.isSanitized({ text: taskId })).toBe(false);
     inputs.clear();
   });
   it('retains checksum-valid unlabelled CPFs as host-only private inputs', () => {

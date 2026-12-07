@@ -118,11 +118,14 @@ export class WebContentsDebuggerAdapter extends EventEmitter {
       const debuggerTarget = webContents.debugger;
       const current = () => this.sessionEpoch === epoch && this.activeWebContents === webContents;
       const onMessage = (_event: unknown, method: string, params: Record<string, unknown>) => {
+        void _event;
         if (!current()) return;
         if (['Page.frameNavigated', 'Page.frameDetached', 'Runtime.executionContextsCleared'].includes(method)) { ++this.inputDocumentEpoch; clearAgentPointerInput(webContents); this.directInputGuard = createAgentInputGuard(webContents, false); }
         this.emit(method, params); this.emit('message', { method, params });
       };
       const onDetach = (_event: unknown, _reason: string) => {
+        void _event;
+        void _reason;
         if (!current()) return;
         console.warn('[DebuggerAdapter] Debugger detached from the active target.');
         ++this.sessionEpoch; this.handleDetach();

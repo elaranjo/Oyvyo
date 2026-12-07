@@ -7,9 +7,11 @@ const {
   mockSafeStorage,
   mockWebContentsViewCtor,
 } = vi.hoisted(() => {
+  let nextWebContentsId = 100;
   function createMockWebContents() {
     const listeners = new Map<string, (...args: any[]) => void>();
     return {
+      id: nextWebContentsId++,
       send: vi.fn(),
       setWindowOpenHandler: vi.fn(),
       loadURL: vi.fn(async () => undefined),
@@ -83,6 +85,7 @@ import {
   switchToTabIndex,
   handleTabKeyboardShortcut,
   getBrowserTabs,
+  getBrowserTab,
   getWindowRefForTab,
   getActiveTabId,
   getClosedTabsHistory,
@@ -95,6 +98,7 @@ import {
   updateOverlayState,
   setCanvasBounds,
   suspendInactiveTabs,
+  resetBrowserTabsForTests,
 } from '../main/tabs';
 import { windowContextRegistry } from '../profiles/window_context_registry';
 
@@ -104,12 +108,67 @@ describe('tabs reordering and shortcuts', () => {
     delete (mockMainWindow as any).id;
     windowContextRegistry.clear();
     mockIsDestroyedWin.mockReturnValue(false);
-    getBrowserTabs().clear();
+    resetBrowserTabsForTests();
     getClosedTabsHistory().length = 0;
     registerTabsRuntime({
       getMainWindow: () => mockMainWindow as any,
       isBusy: () => false,
     });
+  });
+
+  it('returns a detached read-only view of registered tabs', () => {
+    const id = createTab('https://snapshot.example');
+    const snapshot = getBrowserTabs();
+    expect(snapshot.get(id)).toBe(getBrowserTab(id));
+    (snapshot as Map<string, unknown>).clear();
+    expect(getBrowserTab(id)).toBeDefined();
+  });
+
+  it('installs tab listeners once and applies zoom with the owning profile on activation', () => {
+    const suffix = `${Date.now()}-${Math.random()}`;
+    const contextA = { id: `profile-a-${suffix}`, name: 'A', partition: `persist:a-${suffix}`, isDefault: true } as any;
+    const contextB = { id: `profile-b-${suffix}`, name: 'B', partition: `persist:b-${suffix}`, isDefault: false } as any;
+    const mainWindowId = 91001 + Math.floor(Math.random() * 1000);
+    const secondaryWindowId = mainWindowId + 1001;
+    const secondaryWindow = {
+      id: secondaryWindowId,
+      isDestroyed: () => false,
+      webContents: { id: 902, send: vi.fn(), isDestroyed: () => false, once: vi.fn() },
+      contentView: { addChildView: vi.fn(), removeChildView: vi.fn() },
+      getContentBounds: () => ({ x: 0, y: 0, width: 800, height: 600 }),
+    } as any;
+    const attachTabEventListeners = vi.fn();
+    const applyEffectiveZoom = vi.fn();
+    registerTabsRuntime({
+      getMainWindow: () => mockMainWindow as any,
+      getWindowById: id => id === `window-${mainWindowId}` ? mockMainWindow as any
+        : id === `window-${secondaryWindowId}` ? secondaryWindow : null,
+      getBrowserSession: () => ({ protocol: { handle: vi.fn() } } as any),
+      getPageToolsDispatcher: () => ({ attachTabEventListeners, applyEffectiveZoom } as any),
+      isBusy: () => false,
+    });
+    (mockMainWindow as any).id = mainWindowId;
+    windowContextRegistry.bindWindow(mockMainWindow as any, contextA);
+    windowContextRegistry.bindWindow(secondaryWindow, contextB);
+
+    const tabA = createTab('https://same-origin.example/a', contextA, {
+      targetWindowId: `window-${mainWindowId}`, activation: 'background',
+    });
+    const tabB = createTab('https://same-origin.example/b', contextB, {
+      targetWindowId: `window-${secondaryWindowId}`, activation: 'background',
+    });
+    expect(tabA).not.toBe('');
+    expect(tabB).not.toBe('');
+    expect(attachTabEventListeners.mock.calls.map(([tab, profileId]) => [tab.id, profileId]))
+      .toEqual([[tabA, contextA.id], [tabB, contextB.id]]);
+
+    expect(switchToTab(tabB)).toBe(true);
+    expect(switchToTab(tabB)).toBe(true);
+    expect(switchToTab(tabA)).toBe(true);
+
+    expect(attachTabEventListeners).toHaveBeenCalledTimes(2);
+    expect(applyEffectiveZoom.mock.calls.map(([tab, profileId]) => [tab.id, profileId]))
+      .toEqual([[tabB, contextB.id], [tabB, contextB.id], [tabA, contextA.id]]);
   });
 
   it('fails closed when a named profile has no registered session factory', () => {

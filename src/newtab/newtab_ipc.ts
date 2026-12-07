@@ -13,7 +13,7 @@ import type { NewTabPreferences } from './types';
 export interface NewTabIpcOptions {
   newTabService: NewTabService;
   resolveTabContext: (sender: any) => ProfileContext | null;
-  onSearch?: (query: string, sender: any) => Promise<void>;
+  onSearch?: (query: string, sender: any, isCurrent: () => boolean) => Promise<void>;
   onFocusOmnibox?: (sender: any) => void;
 }
 
@@ -21,18 +21,31 @@ export function registerNewTabIpcHandlers(options: NewTabIpcOptions): void {
   const { newTabService, resolveTabContext, onSearch, onFocusOmnibox } = options;
 
   function getValidatedContext(event: IpcMainInvokeEvent) {
-    if (!isInternalNewTabUrl(event?.sender?.getURL?.())) {
+    const sender = event?.sender;
+    const frame = event?.senderFrame;
+    if (!sender || sender.isDestroyed() || !frame || frame.isDestroyed() || frame.parent || sender.mainFrame !== frame ||
+        !isInternalNewTabUrl(frame.url ?? sender.getURL?.())) {
       throw new Error('[NewTabIPC] Unauthorized or unregistered sender.');
     }
-    const context = resolveTabContext(event.sender);
+    const context = resolveTabContext(sender);
     if (!context) throw new Error('[NewTabIPC] Unauthorized or unregistered sender.');
     return context;
+  }
+  function isContextCurrent(event: IpcMainInvokeEvent, expected: ProfileContext): boolean {
+    try {
+      const current = getValidatedContext(event);
+      return current.id === expected.id && current.partition === expected.partition;
+    } catch {
+      return false;
+    }
   }
 
   ipcMain.handle('newtab:get-data', async (event) => {
     try {
       const context = getValidatedContext(event);
-      return await newTabService.getPagePayload(context);
+      const payload = await newTabService.getPagePayload(context);
+      if (!isContextCurrent(event, context)) throw new Error('UNAUTHORIZED_CONTEXT');
+      return payload;
     } catch (err: any) {
       return {
         shortcuts: [],
@@ -47,7 +60,8 @@ export function registerNewTabIpcHandlers(options: NewTabIpcOptions): void {
     if (!validateNewTabShortcut(data)) return { success: false, error: 'INVALID_ARGUMENT' };
     try {
       const context = getValidatedContext(event);
-      return await newTabService.addShortcut(context, data);
+      const result = await newTabService.addShortcut(context, data, () => isContextCurrent(event, context));
+      return isContextCurrent(event, context) ? result : { success: false, error: 'UNAUTHORIZED_CONTEXT' };
     } catch (err: any) {
       return { success: false, error: err.message };
     }
@@ -57,7 +71,8 @@ export function registerNewTabIpcHandlers(options: NewTabIpcOptions): void {
     if (!validateNewTabShortcutId(id)) return { success: false, error: 'INVALID_ARGUMENT' };
     try {
       const context = getValidatedContext(event);
-      return await newTabService.removeShortcut(context, id);
+      const result = await newTabService.removeShortcut(context, id, () => isContextCurrent(event, context));
+      return isContextCurrent(event, context) ? result : { success: false, error: 'UNAUTHORIZED_CONTEXT' };
     } catch (err: any) {
       return { success: false, error: err.message };
     }
@@ -67,7 +82,8 @@ export function registerNewTabIpcHandlers(options: NewTabIpcOptions): void {
     if (!validateNewTabShortcutOrder(ids)) return { success: false, error: 'INVALID_ARGUMENT' };
     try {
       const context = getValidatedContext(event);
-      return await newTabService.reorderShortcuts(context, ids);
+      const result = await newTabService.reorderShortcuts(context, ids, () => isContextCurrent(event, context));
+      return isContextCurrent(event, context) ? result : { success: false, error: 'UNAUTHORIZED_CONTEXT' };
     } catch (err: any) {
       return { success: false, error: err.message };
     }
@@ -77,7 +93,8 @@ export function registerNewTabIpcHandlers(options: NewTabIpcOptions): void {
     if (!validateNewTabPreferences(prefs)) return { success: false, error: 'INVALID_ARGUMENT' };
     try {
       const context = getValidatedContext(event);
-      return await newTabService.updatePreferences(context, prefs);
+      const result = await newTabService.updatePreferences(context, prefs, () => isContextCurrent(event, context));
+      return isContextCurrent(event, context) ? result : { success: false, error: 'UNAUTHORIZED_CONTEXT' };
     } catch (err: any) {
       return { success: false, error: err.message };
     }
@@ -86,9 +103,9 @@ export function registerNewTabIpcHandlers(options: NewTabIpcOptions): void {
   ipcMain.handle('newtab:search', async (event, query: string) => {
     if (typeof query !== 'string' || query.length > 2048) return { success: false, error: 'INVALID_ARGUMENT' };
     try {
-      getValidatedContext(event);
+      const context = getValidatedContext(event);
       if (onSearch) {
-        await onSearch(query, event.sender);
+        await onSearch(query, event.sender, () => isContextCurrent(event, context));
       }
       return { success: true };
     } catch (err: any) {
@@ -98,6 +115,7 @@ export function registerNewTabIpcHandlers(options: NewTabIpcOptions): void {
 
   ipcMain.handle('newtab:focus-omnibox', (event) => {
     try {
+      getValidatedContext(event);
       if (onFocusOmnibox) {
         onFocusOmnibox(event.sender);
       } else {

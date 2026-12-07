@@ -2625,7 +2625,8 @@ describe('RustSidecarClient', () => {
     const status = await client.start();
 
     expect(status.state).toBe('error');
-    expect(status.error).toContain('incompatible handshake');
+    expect(status.error).toBe('[capability_unavailable]');
+    expect(status.error).not.toContain('incompatible handshake');
     expect(child.killed).toBe(true);
     expect(client.status.state).toBe('error');
   });
@@ -2637,7 +2638,9 @@ describe('RustSidecarClient', () => {
       const client = new RustSidecarClient({ executablePath: '/bundled/oyvyo-agent', spawnProcess: (() => child as unknown as ChildProcessWithoutNullStreams) as any });
       const startup = client.start();
       await vi.advanceTimersByTimeAsync(5_000);
-      await expect(startup).resolves.toMatchObject({ state: 'error', error: expect.stringContaining('timed out') });
+      const status = await startup;
+      expect(status).toMatchObject({ state: 'error', error: '[timeout]' });
+      expect(status.error).not.toContain('timed out');
       expect(child.killed).toBe(true);
     } finally {
       vi.useRealTimers();

@@ -9,7 +9,7 @@ const { execFileSync } = require('node:child_process');
 const { RustSidecarClient } = require('../../dist/core/rust_sidecar_client');
 const { EmbeddedModels } = require('../../dist/ai/embedded_models');
 const binary = process.env.OYVYO_SIDECAR_PATH;
-const output = path.resolve(process.env.OYVYO_WORKER_EXIT_REPORT_DIR || 'docs/evidence/complete-agent-architecture/worker-process-groups/native');
+const output = path.resolve(process.env.OYVYO_WORKER_EXIT_REPORT_DIR || '.local/evidence/complete-agent-architecture/worker-process-groups/native');
 const hash = bytes => crypto.createHash('sha256').update(bytes).digest('hex');
 assert.ok(binary && fs.existsSync(binary));
 assert.ok(['darwin', 'linux'].includes(process.platform), 'This process-identity probe requires native ps; it does not attest Windows');

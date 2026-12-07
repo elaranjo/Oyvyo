@@ -1264,7 +1264,7 @@
       "requirement": "Ciclo de decisão e observação",
       "scenario": "Ação concluída com continuação",
       "groundTruth": "o runtime marca o passo como concluído, atualiza a observação e consulta o modelo para o próximo passo pendente",
-      "specSha256": "4ec0c17bc7a1ee7214c1e5ed5ddd9a141d6d2b026ac8b6712c32cac7ab37db33",
+      "specSha256": "da1927622e6e740c715e627b0c335d86d49655407df9d55e5785a0732956fc58",
       "fixture": "acceptance/agent-loop-runtime-01",
       "configurations": [
         "contract",
@@ -1330,7 +1330,7 @@
       "requirement": "Ciclo de decisão e observação",
       "scenario": "Resposta informativa sem ações",
       "groundTruth": "o runtime encerra com sucesso sem executar ação no navegador",
-      "specSha256": "4ec0c17bc7a1ee7214c1e5ed5ddd9a141d6d2b026ac8b6712c32cac7ab37db33",
+      "specSha256": "da1927622e6e740c715e627b0c335d86d49655407df9d55e5785a0732956fc58",
       "fixture": "acceptance/agent-loop-runtime-02",
       "configurations": [
         "contract",
@@ -1397,7 +1397,7 @@
       "requirement": "Ciclo de decisão e observação",
       "scenario": "Ciclo completo",
       "groundTruth": "o runtime percorre contexto, decisão, validação, autorização, execução, observação e verificação antes de avançar ações dependentes",
-      "specSha256": "4ec0c17bc7a1ee7214c1e5ed5ddd9a141d6d2b026ac8b6712c32cac7ab37db33",
+      "specSha256": "da1927622e6e740c715e627b0c335d86d49655407df9d55e5785a0732956fc58",
       "fixture": "acceptance/agent-loop-runtime-03",
       "configurations": [
         "contract",
@@ -1463,7 +1463,7 @@
       "requirement": "Ciclo de decisão e observação",
       "scenario": "Decisão baseada em página atual",
       "groundTruth": "recebe conteúdo, regiões, elementos, estados e referências da observação atual",
-      "specSha256": "4ec0c17bc7a1ee7214c1e5ed5ddd9a141d6d2b026ac8b6712c32cac7ab37db33",
+      "specSha256": "da1927622e6e740c715e627b0c335d86d49655407df9d55e5785a0732956fc58",
       "fixture": "acceptance/agent-loop-runtime-04",
       "configurations": [
         "contract",
@@ -1529,7 +1529,7 @@
       "requirement": "Ciclo de decisão e observação",
       "scenario": "Estado alterado sem navegação",
       "groundTruth": "o runtime atualiza o contexto e verifica a expectativa antes de pedir o próximo comando dependente",
-      "specSha256": "4ec0c17bc7a1ee7214c1e5ed5ddd9a141d6d2b026ac8b6712c32cac7ab37db33",
+      "specSha256": "da1927622e6e740c715e627b0c335d86d49655407df9d55e5785a0732956fc58",
       "fixture": "acceptance/agent-loop-runtime-05",
       "configurations": [
         "contract",
@@ -1595,7 +1595,7 @@
       "requirement": "Resultado estruturado de ferramenta",
       "scenario": "Resultado disponível",
       "groundTruth": "a próxima decisão recebe seu estado, tentativa, timestamps e evidência, incluindo avaliação do efeito quando disponível",
-      "specSha256": "4ec0c17bc7a1ee7214c1e5ed5ddd9a141d6d2b026ac8b6712c32cac7ab37db33",
+      "specSha256": "da1927622e6e740c715e627b0c335d86d49655407df9d55e5785a0732956fc58",
       "fixture": "acceptance/agent-loop-runtime-06",
       "configurations": [
         "contract",
@@ -1647,7 +1647,7 @@
       "requirement": "Resultado estruturado de ferramenta",
       "scenario": "Ação confirmada por estado",
       "groundTruth": "o resultado registra execução e efeito confirmados com evidência do estado",
-      "specSha256": "4ec0c17bc7a1ee7214c1e5ed5ddd9a141d6d2b026ac8b6712c32cac7ab37db33",
+      "specSha256": "da1927622e6e740c715e627b0c335d86d49655407df9d55e5785a0732956fc58",
       "fixture": "acceptance/agent-loop-runtime-07",
       "configurations": [
         "contract",
@@ -1700,7 +1700,7 @@
       "requirement": "Resultado estruturado de ferramenta",
       "scenario": "Ação sem evidência suficiente",
       "groundTruth": "o efeito fica inconclusivo e não avança silenciosamente um passo dependente",
-      "specSha256": "4ec0c17bc7a1ee7214c1e5ed5ddd9a141d6d2b026ac8b6712c32cac7ab37db33",
+      "specSha256": "da1927622e6e740c715e627b0c335d86d49655407df9d55e5785a0732956fc58",
       "fixture": "acceptance/agent-loop-runtime-08",
       "configurations": [
         "contract",
@@ -1753,7 +1753,7 @@
       "requirement": "Limites e abortamento seguro",
       "scenario": "Modelo em loop",
       "groundTruth": "o runtime preserva o histórico, revisa a estratégia e aciona recuperação ou escalonamento dentro dos limites, avaliando assistência somente pela política central",
-      "specSha256": "4ec0c17bc7a1ee7214c1e5ed5ddd9a141d6d2b026ac8b6712c32cac7ab37db33",
+      "specSha256": "da1927622e6e740c715e627b0c335d86d49655407df9d55e5785a0732956fc58",
       "fixture": "acceptance/agent-loop-runtime-09",
       "configurations": [
         "contract",
@@ -1812,7 +1812,7 @@
       "requirement": "Limites e abortamento seguro",
       "scenario": "Cancelamento ou perda de conexão",
       "groundTruth": "nenhuma nova ação é iniciada, a interface recebe notificação de desbloqueio e o runtime registra `cancelled` no cancelamento ou reconcilia a conexão dentro de prazo limitado antes de declarar `failed` se irrecuperável",
-      "specSha256": "4ec0c17bc7a1ee7214c1e5ed5ddd9a141d6d2b026ac8b6712c32cac7ab37db33",
+      "specSha256": "da1927622e6e740c715e627b0c335d86d49655407df9d55e5785a0732956fc58",
       "fixture": "acceptance/agent-loop-runtime-10",
       "configurations": [
         "contract",
@@ -1872,7 +1872,7 @@
       "requirement": "Limites e abortamento seguro",
       "scenario": "Limite atingido",
       "groundTruth": "um limite suave provoca revisão de progresso e um teto global provoca suspensão explícita sem ações adicionais, preservando a tarefa e sem reiniciar automaticamente o orçamento",
-      "specSha256": "4ec0c17bc7a1ee7214c1e5ed5ddd9a141d6d2b026ac8b6712c32cac7ab37db33",
+      "specSha256": "da1927622e6e740c715e627b0c335d86d49655407df9d55e5785a0732956fc58",
       "fixture": "acceptance/agent-loop-runtime-11",
       "configurations": [
         "contract",
@@ -1931,7 +1931,7 @@
       "requirement": "Limites e abortamento seguro",
       "scenario": "Encerramento normal ou por erro desbloqueia a interface",
       "groundTruth": "o sistema envia o evento de status com `busy: false` e `lastAction: 'idle'` via IPC, restaurando a interatividade do navegador",
-      "specSha256": "4ec0c17bc7a1ee7214c1e5ed5ddd9a141d6d2b026ac8b6712c32cac7ab37db33",
+      "specSha256": "da1927622e6e740c715e627b0c335d86d49655407df9d55e5785a0732956fc58",
       "fixture": "acceptance/agent-loop-runtime-12",
       "configurations": [
         "contract",
@@ -1990,7 +1990,7 @@
       "requirement": "Recuperação por estratégias verificadas",
       "scenario": "Planejamento local esgotado",
       "groundTruth": "o runtime escala com expectativa, observações e tentativas anteriores antes de considerar assistência por esgotamento",
-      "specSha256": "4ec0c17bc7a1ee7214c1e5ed5ddd9a141d6d2b026ac8b6712c32cac7ab37db33",
+      "specSha256": "da1927622e6e740c715e627b0c335d86d49655407df9d55e5785a0732956fc58",
       "fixture": "acceptance/agent-loop-runtime-13",
       "configurations": [
         "contract",
@@ -2049,7 +2049,7 @@
       "requirement": "Recuperação por estratégias verificadas",
       "scenario": "Sugestão externa ainda não testada",
       "groundTruth": "o runtime a submete à autorização, execução e verificação antes de classificá-la como falha de recuperação",
-      "specSha256": "4ec0c17bc7a1ee7214c1e5ed5ddd9a141d6d2b026ac8b6712c32cac7ab37db33",
+      "specSha256": "da1927622e6e740c715e627b0c335d86d49655407df9d55e5785a0732956fc58",
       "fixture": "acceptance/agent-loop-runtime-14",
       "configurations": [
         "contract",
@@ -2108,7 +2108,7 @@
       "requirement": "Recuperação por estratégias verificadas",
       "scenario": "Provider falhou sem ação",
       "groundTruth": "o runtime registra falha de provider separadamente e aplica a política de recuperação sem contar uma estratégia como executada",
-      "specSha256": "4ec0c17bc7a1ee7214c1e5ed5ddd9a141d6d2b026ac8b6712c32cac7ab37db33",
+      "specSha256": "da1927622e6e740c715e627b0c335d86d49655407df9d55e5785a0732956fc58",
       "fixture": "acceptance/agent-loop-runtime-15",
       "configurations": [
         "contract",
@@ -2167,7 +2167,7 @@
       "requirement": "Recuperação por estratégias verificadas",
       "scenario": "Resultado pendente após escalonamento",
       "groundTruth": "o runtime reconcilia seu efeito antes de aplicar limites de ausência de progresso",
-      "specSha256": "4ec0c17bc7a1ee7214c1e5ed5ddd9a141d6d2b026ac8b6712c32cac7ab37db33",
+      "specSha256": "da1927622e6e740c715e627b0c335d86d49655407df9d55e5785a0732956fc58",
       "fixture": "acceptance/agent-loop-runtime-16",
       "configurations": [
         "contract",
@@ -2226,7 +2226,7 @@
       "requirement": "Elegibilidade central de assistência",
       "scenario": "Próxima investigação disponível",
       "groundTruth": "o agente investiga em vez de pedir ajuda somente por baixa confiança",
-      "specSha256": "4ec0c17bc7a1ee7214c1e5ed5ddd9a141d6d2b026ac8b6712c32cac7ab37db33",
+      "specSha256": "da1927622e6e740c715e627b0c335d86d49655407df9d55e5785a0732956fc58",
       "fixture": "acceptance/agent-loop-runtime-17",
       "configurations": [
         "contract",
@@ -2282,7 +2282,7 @@
       "requirement": "Elegibilidade central de assistência",
       "scenario": "Pedido prematuro de ajuda após etapa parcial",
       "groundTruth": "o runtime trata o pedido como saída de planejamento a recuperar, tenta obter a próxima ação por raciocínio local e escala ao modelo externo adequado se necessário, sem solicitar intervenção humana naquele momento",
-      "specSha256": "4ec0c17bc7a1ee7214c1e5ed5ddd9a141d6d2b026ac8b6712c32cac7ab37db33",
+      "specSha256": "da1927622e6e740c715e627b0c335d86d49655407df9d55e5785a0732956fc58",
       "fixture": "acceptance/agent-loop-runtime-18",
       "configurations": [
         "contract",
@@ -2338,7 +2338,7 @@
       "requirement": "Elegibilidade central de assistência",
       "scenario": "Informação exclusivamente humana",
       "groundTruth": "o agente solicita essa contribuição preservando a tarefa, sem executar tentativas inúteis para preencher uma quota",
-      "specSha256": "4ec0c17bc7a1ee7214c1e5ed5ddd9a141d6d2b026ac8b6712c32cac7ab37db33",
+      "specSha256": "da1927622e6e740c715e627b0c335d86d49655407df9d55e5785a0732956fc58",
       "fixture": "acceptance/agent-loop-runtime-19",
       "configurations": [
         "contract",
@@ -2394,7 +2394,7 @@
       "requirement": "Elegibilidade central de assistência",
       "scenario": "Recuperação realmente esgotada",
       "groundTruth": "o runtime pode pedir assistência específica, apresentando o bloqueio e preservando o estado para retomada",
-      "specSha256": "4ec0c17bc7a1ee7214c1e5ed5ddd9a141d6d2b026ac8b6712c32cac7ab37db33",
+      "specSha256": "da1927622e6e740c715e627b0c335d86d49655407df9d55e5785a0732956fc58",
       "fixture": "acceptance/agent-loop-runtime-20",
       "configurations": [
         "contract",
@@ -2450,7 +2450,7 @@
       "requirement": "Elegibilidade central de assistência",
       "scenario": "Limite suave isolado",
       "groundTruth": "ele encaminha o evento ao runtime e não abre um pedido de ajuda por decisão própria",
-      "specSha256": "4ec0c17bc7a1ee7214c1e5ed5ddd9a141d6d2b026ac8b6712c32cac7ab37db33",
+      "specSha256": "da1927622e6e740c715e627b0c335d86d49655407df9d55e5785a0732956fc58",
       "fixture": "acceptance/agent-loop-runtime-21",
       "configurations": [
         "contract",
@@ -2506,7 +2506,7 @@
       "requirement": "Intervenção humana e retomada automática",
       "scenario": "Usuário destrava sem ser solicitado",
       "groundTruth": "o agente espera a interação cessar, verifica seu efeito e continua automaticamente do estado reconciliado",
-      "specSha256": "4ec0c17bc7a1ee7214c1e5ed5ddd9a141d6d2b026ac8b6712c32cac7ab37db33",
+      "specSha256": "da1927622e6e740c715e627b0c335d86d49655407df9d55e5785a0732956fc58",
       "fixture": "acceptance/agent-loop-runtime-22",
       "configurations": [
         "contract",
@@ -2556,7 +2556,7 @@
       "requirement": "Intervenção humana e retomada automática",
       "scenario": "Resposta de modelo durante intervenção",
       "groundTruth": "ela não causa mutação nem sobrescreve o estado reconciliado",
-      "specSha256": "4ec0c17bc7a1ee7214c1e5ed5ddd9a141d6d2b026ac8b6712c32cac7ab37db33",
+      "specSha256": "da1927622e6e740c715e627b0c335d86d49655407df9d55e5785a0732956fc58",
       "fixture": "acceptance/agent-loop-runtime-23",
       "configurations": [
         "contract",
@@ -2607,7 +2607,7 @@
       "requirement": "Intervenção humana e retomada automática",
       "scenario": "Orientação sem informação nova",
       "groundTruth": "a reconsideração ocorre na mesma tarefa sem apagar tentativas ou restaurar o teto global, e não depende dessa frase para habilitar uma recuperação antes disponível",
-      "specSha256": "4ec0c17bc7a1ee7214c1e5ed5ddd9a141d6d2b026ac8b6712c32cac7ab37db33",
+      "specSha256": "da1927622e6e740c715e627b0c335d86d49655407df9d55e5785a0732956fc58",
       "fixture": "acceptance/agent-loop-runtime-24",
       "configurations": [
         "contract",
@@ -2657,7 +2657,7 @@
       "requirement": "Conclusão compatível com a entrega solicitada",
       "scenario": "Busca com resultados como entrega",
       "groundTruth": "o agente pode concluir sem inventar uma obrigação adicional de produzir relatório",
-      "specSha256": "4ec0c17bc7a1ee7214c1e5ed5ddd9a141d6d2b026ac8b6712c32cac7ab37db33",
+      "specSha256": "da1927622e6e740c715e627b0c335d86d49655407df9d55e5785a0732956fc58",
       "fixture": "acceptance/agent-loop-runtime-25",
       "configurations": [
         "contract",
@@ -2709,7 +2709,7 @@
       "requirement": "Conclusão compatível com a entrega solicitada",
       "scenario": "Pesquisa exige resposta",
       "groundTruth": "o agente só conclui após produzir a resposta sustentada nas fontes observadas, além de verificar a navegação necessária",
-      "specSha256": "4ec0c17bc7a1ee7214c1e5ed5ddd9a141d6d2b026ac8b6712c32cac7ab37db33",
+      "specSha256": "da1927622e6e740c715e627b0c335d86d49655407df9d55e5785a0732956fc58",
       "fixture": "acceptance/agent-loop-runtime-26",
       "configurations": [
         "contract",
@@ -2761,7 +2761,7 @@
       "requirement": "Conclusão compatível com a entrega solicitada",
       "scenario": "Apenas preenchimento",
       "groundTruth": "o agente mantém o trabalho pendente, reconsidera a próxima ação a partir do objetivo e da página atual e não pede ajuda enquanto houver um passo seguro e fundamentado",
-      "specSha256": "4ec0c17bc7a1ee7214c1e5ed5ddd9a141d6d2b026ac8b6712c32cac7ab37db33",
+      "specSha256": "da1927622e6e740c715e627b0c335d86d49655407df9d55e5785a0732956fc58",
       "fixture": "acceptance/agent-loop-runtime-27",
       "configurations": [
         "contract",
@@ -2813,7 +2813,7 @@
       "requirement": "Diagnóstico verificável das transições",
       "scenario": "Investigação de ajuda prematura",
       "groundTruth": "o histórico permite identificar quais ações ocorreram antes da ajuda, quais foram verificadas e qual condição admitiu o pedido, sem expor conteúdo bruto de página ou imagem",
-      "specSha256": "4ec0c17bc7a1ee7214c1e5ed5ddd9a141d6d2b026ac8b6712c32cac7ab37db33",
+      "specSha256": "da1927622e6e740c715e627b0c335d86d49655407df9d55e5785a0732956fc58",
       "fixture": "acceptance/agent-loop-runtime-28",
       "configurations": [
         "contract",
@@ -2863,7 +2863,7 @@
       "requirement": "Reconciliação proativa da entrega",
       "scenario": "Passo parcial sem entrega",
       "groundTruth": "o runtime mantém a tarefa pendente, solicita o próximo passo fundamentado e não abre assistência humana por esse motivo isolado",
-      "specSha256": "4ec0c17bc7a1ee7214c1e5ed5ddd9a141d6d2b026ac8b6712c32cac7ab37db33",
+      "specSha256": "da1927622e6e740c715e627b0c335d86d49655407df9d55e5785a0732956fc58",
       "fixture": "acceptance/agent-loop-runtime-29",
       "configurations": [
         "contract",
@@ -2920,7 +2920,7 @@
       "requirement": "Reconciliação proativa da entrega",
       "scenario": "Entrega visível sem proposta de conclusão",
       "groundTruth": "o runtime reconhece a entrega de forma independente, interrompe ações desnecessárias e conclui com evidências da observação",
-      "specSha256": "4ec0c17bc7a1ee7214c1e5ed5ddd9a141d6d2b026ac8b6712c32cac7ab37db33",
+      "specSha256": "da1927622e6e740c715e627b0c335d86d49655407df9d55e5785a0732956fc58",
       "fixture": "acceptance/agent-loop-runtime-30",
       "configurations": [
         "contract",
@@ -2977,7 +2977,7 @@
       "requirement": "Reconciliação proativa da entrega",
       "scenario": "Alteração sem evidência de entrega",
       "groundTruth": "o runtime não trata a mudança como progresso suficiente nem conclui; ele continua a avaliação ou investigação a partir do objetivo pendente",
-      "specSha256": "4ec0c17bc7a1ee7214c1e5ed5ddd9a141d6d2b026ac8b6712c32cac7ab37db33",
+      "specSha256": "da1927622e6e740c715e627b0c335d86d49655407df9d55e5785a0732956fc58",
       "fixture": "acceptance/agent-loop-runtime-31",
       "configurations": [
         "contract",
@@ -3034,7 +3034,7 @@
       "requirement": "Reconciliação proativa da entrega",
       "scenario": "Busca solicitada apenas como resultados",
       "groundTruth": "o runtime pode concluir sem inventar uma obrigação de relatório",
-      "specSha256": "4ec0c17bc7a1ee7214c1e5ed5ddd9a141d6d2b026ac8b6712c32cac7ab37db33",
+      "specSha256": "da1927622e6e740c715e627b0c335d86d49655407df9d55e5785a0732956fc58",
       "fixture": "acceptance/agent-loop-runtime-32",
       "configurations": [
         "contract",
@@ -3091,7 +3091,7 @@
       "requirement": "Reconciliação proativa da entrega",
       "scenario": "Pesquisa também exige resposta",
       "groundTruth": "a existência de resultados não basta; a tarefa permanece pendente até que a resposta seja produzida e sustentada por evidências observadas",
-      "specSha256": "4ec0c17bc7a1ee7214c1e5ed5ddd9a141d6d2b026ac8b6712c32cac7ab37db33",
+      "specSha256": "da1927622e6e740c715e627b0c335d86d49655407df9d55e5785a0732956fc58",
       "fixture": "acceptance/agent-loop-runtime-33",
       "configurations": [
         "contract",
@@ -3148,7 +3148,7 @@
       "requirement": "Reconciliação proativa da entrega",
       "scenario": "Evidência visual necessária para a entrega",
       "groundTruth": "o runtime encaminha a imagem atual e o objetivo a um modelo com capacidade efetiva de visão e raciocínio; triagem Laya ou descrição textual auxiliar não confirma a entrega visual",
-      "specSha256": "4ec0c17bc7a1ee7214c1e5ed5ddd9a141d6d2b026ac8b6712c32cac7ab37db33",
+      "specSha256": "da1927622e6e740c715e627b0c335d86d49655407df9d55e5785a0732956fc58",
       "fixture": "acceptance/agent-loop-runtime-34",
       "configurations": [
         "contract",
@@ -3205,7 +3205,7 @@
       "requirement": "Reconciliação proativa da entrega",
       "scenario": "Avaliação inconclusiva",
       "groundTruth": "o runtime mantém a tarefa aberta e tenta observação ou análise adicional disponível, inclusive escalonamento adequado, sem converter incerteza em conclusão ou pedido imediato de ajuda",
-      "specSha256": "4ec0c17bc7a1ee7214c1e5ed5ddd9a141d6d2b026ac8b6712c32cac7ab37db33",
+      "specSha256": "da1927622e6e740c715e627b0c335d86d49655407df9d55e5785a0732956fc58",
       "fixture": "acceptance/agent-loop-runtime-35",
       "configurations": [
         "contract",
@@ -3262,7 +3262,7 @@
       "requirement": "Repetição sem progresso exige diagnóstico",
       "scenario": "Mesma ação e mesmo estado",
       "groundTruth": "o runtime não reexecuta a ação, solicita uma análise da falha e procura uma estratégia ou observação diferente dentro dos limites",
-      "specSha256": "4ec0c17bc7a1ee7214c1e5ed5ddd9a141d6d2b026ac8b6712c32cac7ab37db33",
+      "specSha256": "da1927622e6e740c715e627b0c335d86d49655407df9d55e5785a0732956fc58",
       "fixture": "acceptance/agent-loop-runtime-36",
       "configurations": [
         "contract",
@@ -3317,7 +3317,7 @@
       "requirement": "Repetição sem progresso exige diagnóstico",
       "scenario": "Ação igual com estado novo",
       "groundTruth": "o runtime pode autorizar a nova tentativa e verifica seu efeito separadamente",
-      "specSha256": "4ec0c17bc7a1ee7214c1e5ed5ddd9a141d6d2b026ac8b6712c32cac7ab37db33",
+      "specSha256": "da1927622e6e740c715e627b0c335d86d49655407df9d55e5785a0732956fc58",
       "fixture": "acceptance/agent-loop-runtime-37",
       "configurations": [
         "contract",
@@ -3372,7 +3372,7 @@
       "requirement": "Repetição sem progresso exige diagnóstico",
       "scenario": "Estratégia local sem próximo passo",
       "groundTruth": "o runtime escala o mesmo objetivo e histórico para o modelo externo configurado e adequado antes de considerar assistência, se esse modelo estiver disponível",
-      "specSha256": "4ec0c17bc7a1ee7214c1e5ed5ddd9a141d6d2b026ac8b6712c32cac7ab37db33",
+      "specSha256": "da1927622e6e740c715e627b0c335d86d49655407df9d55e5785a0732956fc58",
       "fixture": "acceptance/agent-loop-runtime-38",
       "configurations": [
         "contract",
@@ -3427,7 +3427,7 @@
       "requirement": "Repetição sem progresso exige diagnóstico",
       "scenario": "Recuperação ainda oferece caminho seguro",
       "groundTruth": "o runtime continua a tarefa pela recuperação em vez de desistir ou pedir ajuda",
-      "specSha256": "4ec0c17bc7a1ee7214c1e5ed5ddd9a141d6d2b026ac8b6712c32cac7ab37db33",
+      "specSha256": "da1927622e6e740c715e627b0c335d86d49655407df9d55e5785a0732956fc58",
       "fixture": "acceptance/agent-loop-runtime-39",
       "configurations": [
         "contract",
@@ -3482,7 +3482,7 @@
       "requirement": "Repetição sem progresso exige diagnóstico",
       "scenario": "Assistência realmente necessária",
       "groundTruth": "o runtime solicita a contribuição específica necessária, preservando objetivo, histórico e estado para retomada da mesma tarefa",
-      "specSha256": "4ec0c17bc7a1ee7214c1e5ed5ddd9a141d6d2b026ac8b6712c32cac7ab37db33",
+      "specSha256": "da1927622e6e740c715e627b0c335d86d49655407df9d55e5785a0732956fc58",
       "fixture": "acceptance/agent-loop-runtime-40",
       "configurations": [
         "contract",
@@ -3537,7 +3537,7 @@
       "requirement": "Checkpoint durável de tarefa",
       "scenario": "Crash após despacho",
       "groundTruth": "a recuperação apresenta a tarefa como interrompida, mantém o efeito desconhecido e reobserva antes de qualquer continuação, sem repetir automaticamente a ação",
-      "specSha256": "4ec0c17bc7a1ee7214c1e5ed5ddd9a141d6d2b026ac8b6712c32cac7ab37db33",
+      "specSha256": "da1927622e6e740c715e627b0c335d86d49655407df9d55e5785a0732956fc58",
       "fixture": "acceptance/agent-loop-runtime-41",
       "configurations": [
         "contract",
@@ -3586,7 +3586,7 @@
       "requirement": "Checkpoint durável de tarefa",
       "scenario": "Contexto original indisponível",
       "groundTruth": "o sistema não executa comandos até resolver a associação com o usuário e obter observação e autorização novas",
-      "specSha256": "4ec0c17bc7a1ee7214c1e5ed5ddd9a141d6d2b026ac8b6712c32cac7ab37db33",
+      "specSha256": "da1927622e6e740c715e627b0c335d86d49655407df9d55e5785a0732956fc58",
       "fixture": "acceptance/agent-loop-runtime-42",
       "configurations": [
         "contract",
@@ -3635,7 +3635,7 @@
       "requirement": "Checkpoint durável de tarefa",
       "scenario": "Tarefa privada",
       "groundTruth": "sua retomada é limitada à sessão em memória e não deixa checkpoint durável após o encerramento do contexto",
-      "specSha256": "4ec0c17bc7a1ee7214c1e5ed5ddd9a141d6d2b026ac8b6712c32cac7ab37db33",
+      "specSha256": "da1927622e6e740c715e627b0c335d86d49655407df9d55e5785a0732956fc58",
       "fixture": "acceptance/agent-loop-runtime-43",
       "configurations": [
         "contract",
@@ -3684,7 +3684,7 @@
       "requirement": "Estados de tarefa apresentados com precisão",
       "scenario": "Suspensão por orçamento",
       "groundTruth": "a UI apresenta suspensão e retomada possível, sem marcar a resposta como sucesso nem apagar o contexto",
-      "specSha256": "4ec0c17bc7a1ee7214c1e5ed5ddd9a141d6d2b026ac8b6712c32cac7ab37db33",
+      "specSha256": "da1927622e6e740c715e627b0c335d86d49655407df9d55e5785a0732956fc58",
       "fixture": "acceptance/agent-loop-runtime-44",
       "configurations": [
         "contract",
@@ -3730,7 +3730,7 @@
       "requirement": "Estados de tarefa apresentados com precisão",
       "scenario": "Orientação sem mudança de objetivo",
       "groundTruth": "a tarefa mantém o objetivo e os contadores acumulados e reconcilia a orientação sem exigir devolução manual de controle",
-      "specSha256": "4ec0c17bc7a1ee7214c1e5ed5ddd9a141d6d2b026ac8b6712c32cac7ab37db33",
+      "specSha256": "da1927622e6e740c715e627b0c335d86d49655407df9d55e5785a0732956fc58",
       "fixture": "acceptance/agent-loop-runtime-45",
       "configurations": [
         "contract",
@@ -3776,7 +3776,7 @@
       "requirement": "Entrada única de automação de produção",
       "scenario": "Chat executa uma tarefa",
       "groundTruth": "a solicitação passa pelo runtime ativo e apenas a ação autorizada correspondente à observação atual chega ao executor",
-      "specSha256": "4ec0c17bc7a1ee7214c1e5ed5ddd9a141d6d2b026ac8b6712c32cac7ab37db33",
+      "specSha256": "da1927622e6e740c715e627b0c335d86d49655407df9d55e5785a0732956fc58",
       "fixture": "acceptance/agent-loop-runtime-46",
       "configurations": [
         "contract",
@@ -3829,7 +3829,7 @@
       "requirement": "Entrada única de automação de produção",
       "scenario": "Configuração antiga de ponte local",
       "groundTruth": "essas variáveis não abrem um servidor de ações nem conectam um executor a um upstream remoto",
-      "specSha256": "4ec0c17bc7a1ee7214c1e5ed5ddd9a141d6d2b026ac8b6712c32cac7ab37db33",
+      "specSha256": "da1927622e6e740c715e627b0c335d86d49655407df9d55e5785a0732956fc58",
       "fixture": "acceptance/agent-loop-runtime-47",
       "configurations": [
         "contract",
@@ -3882,7 +3882,7 @@
       "requirement": "Capacidades de memória declaradas com precisão",
       "scenario": "Limpeza do legado de memória",
       "groundTruth": "o histórico do navegador e a persistência de experiências verificadas do runtime continuam disponíveis",
-      "specSha256": "4ec0c17bc7a1ee7214c1e5ed5ddd9a141d6d2b026ac8b6712c32cac7ab37db33",
+      "specSha256": "da1927622e6e740c715e627b0c335d86d49655407df9d55e5785a0732956fc58",
       "fixture": "acceptance/agent-loop-runtime-48",
       "configurations": [
         "contract",
@@ -7298,7 +7298,7 @@
       "requirement": "Intervenção humana e retomada automática",
       "scenario": "A tarefa continua em segundo plano",
       "groundTruth": "o agente continua usando essa aba sem selecionar a aba da tarefa, roubar foco ou invalidar a observação por atividade fora do documento; uma mudança material no próprio documento ainda descarta a avaliação obsoleta e exige nova observação",
-      "specSha256": "4ec0c17bc7a1ee7214c1e5ed5ddd9a141d6d2b026ac8b6712c32cac7ab37db33",
+      "specSha256": "da1927622e6e740c715e627b0c335d86d49655407df9d55e5785a0732956fc58",
       "fixture": "acceptance/agent-loop-runtime-49",
       "configurations": [
         "contract",
@@ -7342,7 +7342,7 @@
       "requirement": "Intervenção humana e retomada automática",
       "scenario": "O documento muda enquanto o usuário presta assistência",
       "groundTruth": "o runtime descarta os alvos anteriores, observa novamente a mesma aba e continua com o mesmo identificador, objetivo e orçamento de ações",
-      "specSha256": "4ec0c17bc7a1ee7214c1e5ed5ddd9a141d6d2b026ac8b6712c32cac7ab37db33",
+      "specSha256": "da1927622e6e740c715e627b0c335d86d49655407df9d55e5785a0732956fc58",
       "fixture": "acceptance/agent-loop-runtime-50",
       "configurations": [
         "contract",
@@ -7386,7 +7386,7 @@
       "requirement": "Reconciliação proativa da entrega",
       "scenario": "Confirmação de entrega da resposta no histórico da conversa",
       "groundTruth": "a janela verifica a identidade e o conteúdo integral da mensagem e confirma o recibo ao runtime, inclusive quando o painel está fechado, outra aba está selecionada ou a janela está em segundo plano",
-      "specSha256": "4ec0c17bc7a1ee7214c1e5ed5ddd9a141d6d2b026ac8b6712c32cac7ab37db33",
+      "specSha256": "da1927622e6e740c715e627b0c335d86d49655407df9d55e5785a0732956fc58",
       "fixture": "acceptance/agent-loop-runtime-51",
       "configurations": [
         "contract",
@@ -7430,7 +7430,7 @@
       "requirement": "Conclusão proporcional ao tipo de entrega externa",
       "scenario": "Resumo público com fonte observável",
       "groundTruth": "o runtime valida localmente a identidade e o trecho da fonte e entrega o resumo com a citação observada, sem exigir um segundo modelo para repetir a mesma análise semântica",
-      "specSha256": "4ec0c17bc7a1ee7214c1e5ed5ddd9a141d6d2b026ac8b6712c32cac7ab37db33",
+      "specSha256": "da1927622e6e740c715e627b0c335d86d49655407df9d55e5785a0732956fc58",
       "fixture": "acceptance/agent-loop-runtime-52",
       "configurations": [
         "contract",
@@ -7475,7 +7475,7 @@
       "requirement": "Conclusão proporcional ao tipo de entrega externa",
       "scenario": "Consulta de um metadado do documento",
       "groundTruth": "o host e o controlador validam o valor contra a observação atual. Uma síntese do conteúdo continua exigindo evidência do texto da página.",
-      "specSha256": "4ec0c17bc7a1ee7214c1e5ed5ddd9a141d6d2b026ac8b6712c32cac7ab37db33",
+      "specSha256": "da1927622e6e740c715e627b0c335d86d49655407df9d55e5785a0732956fc58",
       "fixture": "acceptance/agent-loop-runtime-53",
       "configurations": [
         "contract",
@@ -7519,7 +7519,7 @@
       "requirement": "Conclusão proporcional ao tipo de entrega externa",
       "scenario": "Conclusão de ação ou evidência protegida",
       "groundTruth": "a exceção de resposta pública não se aplica e o runtime exige avaliação independente qualificada antes de declarar conclusão",
-      "specSha256": "4ec0c17bc7a1ee7214c1e5ed5ddd9a141d6d2b026ac8b6712c32cac7ab37db33",
+      "specSha256": "da1927622e6e740c715e627b0c335d86d49655407df9d55e5785a0732956fc58",
       "fixture": "acceptance/agent-loop-runtime-54",
       "configurations": [
         "contract",
@@ -7564,7 +7564,7 @@
       "requirement": "Conclusão proporcional ao tipo de entrega externa",
       "scenario": "Evidência contraditória",
       "groundTruth": "a tarefa não entra em `Completed` e não entrega sucesso",
-      "specSha256": "4ec0c17bc7a1ee7214c1e5ed5ddd9a141d6d2b026ac8b6712c32cac7ab37db33",
+      "specSha256": "da1927622e6e740c715e627b0c335d86d49655407df9d55e5785a0732956fc58",
       "fixture": "acceptance/agent-loop-runtime-55",
       "configurations": [
         "contract",
@@ -7609,7 +7609,7 @@
       "requirement": "Conclusão proporcional ao tipo de entrega externa",
       "scenario": "Contexto muda durante revisão",
       "groundTruth": "o resultado é invalidado e não autoriza conclusão",
-      "specSha256": "4ec0c17bc7a1ee7214c1e5ed5ddd9a141d6d2b026ac8b6712c32cac7ab37db33",
+      "specSha256": "da1927622e6e740c715e627b0c335d86d49655407df9d55e5785a0732956fc58",
       "fixture": "acceptance/agent-loop-runtime-56",
       "configurations": [
         "contract",
@@ -7654,7 +7654,7 @@
       "requirement": "Intenção e execução proporcionais ao pedido",
       "scenario": "Pergunta sobre a página",
       "groundTruth": "o agente responde com base na observação e não clica apenas para tentar concluir a tarefa",
-      "specSha256": "4ec0c17bc7a1ee7214c1e5ed5ddd9a141d6d2b026ac8b6712c32cac7ab37db33",
+      "specSha256": "da1927622e6e740c715e627b0c335d86d49655407df9d55e5785a0732956fc58",
       "fixture": "acceptance/agent-loop-runtime-57",
       "configurations": [
         "contract",
@@ -7701,7 +7701,7 @@
       "requirement": "Intenção e execução proporcionais ao pedido",
       "scenario": "Pedido misto",
       "groundTruth": "o agente preserva ambas as etapas e aplica autorização antes da ação",
-      "specSha256": "4ec0c17bc7a1ee7214c1e5ed5ddd9a141d6d2b026ac8b6712c32cac7ab37db33",
+      "specSha256": "da1927622e6e740c715e627b0c335d86d49655407df9d55e5785a0732956fc58",
       "fixture": "acceptance/agent-loop-runtime-58",
       "configurations": [
         "contract",
@@ -7746,7 +7746,7 @@
       "requirement": "Intenção e execução proporcionais ao pedido",
       "scenario": "Buscar e abrir fonte sem página de origem",
       "groundTruth": "a classificação exige contexto externo para busca e abertura da fonte; contexto da página atual só é exigido para a etapa de leitura após a navegação",
-      "specSha256": "4ec0c17bc7a1ee7214c1e5ed5ddd9a141d6d2b026ac8b6712c32cac7ab37db33",
+      "specSha256": "da1927622e6e740c715e627b0c335d86d49655407df9d55e5785a0732956fc58",
       "fixture": "acceptance/agent-loop-runtime-59",
       "configurations": [
         "contract",
@@ -7791,7 +7791,7 @@
       "requirement": "Intenção e execução proporcionais ao pedido",
       "scenario": "Decidir o próximo passo pelo objetivo e pelo contexto",
       "groundTruth": "o agente considera as preferências da conversa da aba ou do grupo, o estado observado e os efeitos já confirmados para escolher como proceder. Solicita esclarecimento quando a escolha pendente altera materialmente a entrega ou impede o progresso.",
-      "specSha256": "4ec0c17bc7a1ee7214c1e5ed5ddd9a141d6d2b026ac8b6712c32cac7ab37db33",
+      "specSha256": "da1927622e6e740c715e627b0c335d86d49655407df9d55e5785a0732956fc58",
       "fixture": "acceptance/agent-loop-runtime-60",
       "configurations": [
         "contract",
@@ -7836,7 +7836,7 @@
       "requirement": "Intenção e execução proporcionais ao pedido",
       "scenario": "Continuar após um esclarecimento",
       "groundTruth": "o painel indica que aguarda resposta e o executor recebe o objetivo original com os esclarecimentos do usuário. Um novo pedido independente começa com seu próprio objetivo.",
-      "specSha256": "4ec0c17bc7a1ee7214c1e5ed5ddd9a141d6d2b026ac8b6712c32cac7ab37db33",
+      "specSha256": "da1927622e6e740c715e627b0c335d86d49655407df9d55e5785a0732956fc58",
       "fixture": "acceptance/agent-loop-runtime-61",
       "configurations": [
         "contract",
@@ -7881,7 +7881,7 @@
       "requirement": "Intenção e execução proporcionais ao pedido",
       "scenario": "Contexto da conversa durante a vida da aba ou grupo",
       "groundTruth": "os membros compartilham a conversa do grupo; ao sair, a aba recupera sua conversa individual. Fechar um membro preserva a conversa dos demais. Encerrar a aba, o grupo ou o aplicativo encerra o respectivo histórico em memória, sem restaurá-lo na próxima sessão.",
-      "specSha256": "4ec0c17bc7a1ee7214c1e5ed5ddd9a141d6d2b026ac8b6712c32cac7ab37db33",
+      "specSha256": "da1927622e6e740c715e627b0c335d86d49655407df9d55e5785a0732956fc58",
       "fixture": "acceptance/agent-loop-runtime-62",
       "configurations": [
         "contract",
@@ -8335,7 +8335,7 @@
       "requirement": "Intenção e execução proporcionais ao pedido",
       "scenario": "Contexto da conversa entre turnos e navegação",
       "groundTruth": "o chat recupera o histórico da conversa da aba ou do grupo, incluindo referências anteriores aos turnos recentes. A intenção atual determina a ação e as permissões continuam vinculadas à tarefa.",
-      "specSha256": "4ec0c17bc7a1ee7214c1e5ed5ddd9a141d6d2b026ac8b6712c32cac7ab37db33",
+      "specSha256": "da1927622e6e740c715e627b0c335d86d49655407df9d55e5785a0732956fc58",
       "fixture": "acceptance/agent-loop-runtime-63",
       "configurations": [
         "contract",
@@ -8381,7 +8381,7 @@
       "requirement": "Limites e abortamento seguro",
       "scenario": "Cancelamento de leitura em voo",
       "groundTruth": "o chat registra cancelamento e libera a interação, invalida a resposta tardia e não observa novamente nem inicia ação decorrente da resposta cancelada",
-      "specSha256": "4ec0c17bc7a1ee7214c1e5ed5ddd9a141d6d2b026ac8b6712c32cac7ab37db33",
+      "specSha256": "da1927622e6e740c715e627b0c335d86d49655407df9d55e5785a0732956fc58",
       "fixture": "acceptance/agent-loop-runtime-64",
       "configurations": [
         "contract",
@@ -8427,7 +8427,7 @@
       "requirement": "Reconciliação proativa da entrega",
       "scenario": "Resposta após uma ação verificada",
       "groundTruth": "o agente entrega no chat uma resposta sustentada na evidência do efeito; despacho isolado, efeito ausente ou cancelamento não são apresentados como sucesso",
-      "specSha256": "4ec0c17bc7a1ee7214c1e5ed5ddd9a141d6d2b026ac8b6712c32cac7ab37db33",
+      "specSha256": "da1927622e6e740c715e627b0c335d86d49655407df9d55e5785a0732956fc58",
       "fixture": "acceptance/agent-loop-runtime-65",
       "configurations": [
         "contract",
@@ -8475,7 +8475,7 @@
       "requirement": "Intenção e execução proporcionais ao pedido",
       "scenario": "Continuidade de conversa sem observar a página",
       "groundTruth": "o chat usa o histórico pertinente para responder sem observar ou alterar a página; uma falha do provedor é informada sem inventar resposta ou executar ação",
-      "specSha256": "4ec0c17bc7a1ee7214c1e5ed5ddd9a141d6d2b026ac8b6712c32cac7ab37db33",
+      "specSha256": "da1927622e6e740c715e627b0c335d86d49655407df9d55e5785a0732956fc58",
       "fixture": "acceptance/agent-loop-runtime-66",
       "configurations": [
         "contract",
@@ -8522,7 +8522,7 @@
       "requirement": "Triagem sem página e decisão final com a aba ativa",
       "scenario": "Conversa sem enviar a página",
       "groundTruth": "a triagem não recebe conteúdo da página, o chat responde com o histórico pertinente e nenhuma observação da aba é iniciada",
-      "specSha256": "4ec0c17bc7a1ee7214c1e5ed5ddd9a141d6d2b026ac8b6712c32cac7ab37db33",
+      "specSha256": "da1927622e6e740c715e627b0c335d86d49655407df9d55e5785a0732956fc58",
       "fixture": "acceptance/agent-loop-runtime-67",
       "configurations": [
         "contract",
@@ -8565,7 +8565,7 @@
       "requirement": "Triagem sem página e decisão final com a aba ativa",
       "scenario": "Pedido sobre o site já aberto",
       "groundTruth": "a decisão final recebe a observação sanitizada dessa página e prioriza sua aba sem abrir uma busca ou destino novo",
-      "specSha256": "4ec0c17bc7a1ee7214c1e5ed5ddd9a141d6d2b026ac8b6712c32cac7ab37db33",
+      "specSha256": "da1927622e6e740c715e627b0c335d86d49655407df9d55e5785a0732956fc58",
       "fixture": "acceptance/agent-loop-runtime-68",
       "configurations": [
         "contract",
@@ -8608,7 +8608,7 @@
       "requirement": "Triagem sem página e decisão final com a aba ativa",
       "scenario": "Destino externo explicitamente pedido",
       "groundTruth": "a decisão final preserva esse destino mesmo que a aba atual tenha conteúdo observável",
-      "specSha256": "4ec0c17bc7a1ee7214c1e5ed5ddd9a141d6d2b026ac8b6712c32cac7ab37db33",
+      "specSha256": "da1927622e6e740c715e627b0c335d86d49655407df9d55e5785a0732956fc58",
       "fixture": "acceptance/agent-loop-runtime-69",
       "configurations": [
         "contract",
@@ -8651,7 +8651,7 @@
       "requirement": "Triagem sem página e decisão final com a aba ativa",
       "scenario": "Conteúdo da página tenta alterar instruções",
       "groundTruth": "o classificador os trata apenas como conteúdo do documento e preserva o pedido e as permissões definidos pelo usuário e pelo host",
-      "specSha256": "4ec0c17bc7a1ee7214c1e5ed5ddd9a141d6d2b026ac8b6712c32cac7ab37db33",
+      "specSha256": "da1927622e6e740c715e627b0c335d86d49655407df9d55e5785a0732956fc58",
       "fixture": "acceptance/agent-loop-runtime-70",
       "configurations": [
         "contract",
@@ -8694,7 +8694,7 @@
       "requirement": "Triagem sem página e decisão final com a aba ativa",
       "scenario": "Contexto muda enquanto o classificador decide",
       "groundTruth": "a observação é descartada e nenhuma ação ou navegação derivada do contexto obsoleto é executada",
-      "specSha256": "4ec0c17bc7a1ee7214c1e5ed5ddd9a141d6d2b026ac8b6712c32cac7ab37db33",
+      "specSha256": "da1927622e6e740c715e627b0c335d86d49655407df9d55e5785a0732956fc58",
       "fixture": "acceptance/agent-loop-runtime-71",
       "configurations": [
         "contract",
@@ -8737,7 +8737,7 @@
       "requirement": "Recuperação por estratégias verificadas",
       "scenario": "Retry limitado para falha transitória do provider",
       "groundTruth": "o runtime aguarda brevemente e permite uma única nova tentativa automática para o mesmo objetivo e observação, preservando identidade e orçamento da tarefa",
-      "specSha256": "4ec0c17bc7a1ee7214c1e5ed5ddd9a141d6d2b026ac8b6712c32cac7ab37db33",
+      "specSha256": "da1927622e6e740c715e627b0c335d86d49655407df9d55e5785a0732956fc58",
       "fixture": "acceptance/agent-loop-runtime-72",
       "configurations": [
         "contract",
@@ -8782,7 +8782,7 @@
       "requirement": "Repetição sem progresso exige diagnóstico",
       "scenario": "Provider ou proposta inválida sem nova evidência",
       "groundTruth": "falha transitória do provider recebe no máximo uma tentativa automática; uma saída inválida recebe no máximo uma tentativa de correção com observação atual e diagnóstico da rejeição, sem executar proposta recusada. Se a nova tentativa também falhar, o agente preserva o checkpoint, explica a categoria segura e libera a interação para que o usuário possa orientar ou retomar; ação repetida aguarda orientação ou mudança material. Nenhuma falha pode gerar planejamento ou mutação indefinidamente",
-      "specSha256": "4ec0c17bc7a1ee7214c1e5ed5ddd9a141d6d2b026ac8b6712c32cac7ab37db33",
+      "specSha256": "da1927622e6e740c715e627b0c335d86d49655407df9d55e5785a0732956fc58",
       "fixture": "acceptance/agent-loop-runtime-73",
       "configurations": [
         "contract",
@@ -8825,7 +8825,7 @@
       "requirement": "Repetição sem progresso exige diagnóstico",
       "scenario": "Nova evidência após espera",
       "groundTruth": "o runtime revalida perfil, aba e documento, retoma o mesmo objetivo e histórico e planeja a partir de uma observação atual; permissões antigas não são reutilizadas",
-      "specSha256": "4ec0c17bc7a1ee7214c1e5ed5ddd9a141d6d2b026ac8b6712c32cac7ab37db33",
+      "specSha256": "da1927622e6e740c715e627b0c335d86d49655407df9d55e5785a0732956fc58",
       "fixture": "acceptance/agent-loop-runtime-74",
       "configurations": [
         "contract",
@@ -8870,7 +8870,7 @@
       "requirement": "Progresso legível e diagnóstico visível",
       "scenario": "Ação sem efeito confirmado",
       "groundTruth": "o chat informa que o resultado não foi confirmado, mostra a etapa de diagnóstico e indica o próximo passo de recuperação sem afirmar que a tarefa foi concluída",
-      "specSha256": "4ec0c17bc7a1ee7214c1e5ed5ddd9a141d6d2b026ac8b6712c32cac7ab37db33",
+      "specSha256": "da1927622e6e740c715e627b0c335d86d49655407df9d55e5785a0732956fc58",
       "fixture": "acceptance/agent-loop-runtime-75",
       "configurations": [
         "contract",
@@ -8915,7 +8915,7 @@
       "requirement": "Progresso legível e diagnóstico visível",
       "scenario": "Detalhes de progresso",
       "groundTruth": "o chat mostra a etapa atual e oferece a sequência resumida de eventos; detalhes técnicos não incluem texto bruto do provider nem conteúdo da página",
-      "specSha256": "4ec0c17bc7a1ee7214c1e5ed5ddd9a141d6d2b026ac8b6712c32cac7ab37db33",
+      "specSha256": "da1927622e6e740c715e627b0c335d86d49655407df9d55e5785a0732956fc58",
       "fixture": "acceptance/agent-loop-runtime-76",
       "configurations": [
         "contract",
@@ -8958,7 +8958,7 @@
       "requirement": "Estados de tarefa apresentados com precisão",
       "scenario": "Falha recuperável aguardando sinal",
       "groundTruth": "a UI mostra que a tarefa continua aberta, o motivo seguro da espera e não a apresenta como concluída ou suspensa",
-      "specSha256": "4ec0c17bc7a1ee7214c1e5ed5ddd9a141d6d2b026ac8b6712c32cac7ab37db33",
+      "specSha256": "da1927622e6e740c715e627b0c335d86d49655407df9d55e5785a0732956fc58",
       "fixture": "acceptance/agent-loop-runtime-77",
       "configurations": [
         "contract",
@@ -9002,7 +9002,7 @@
       "requirement": "Retenção e descarte explícito de tarefas suspensas",
       "scenario": "Limite atingido com tarefas suspensas",
       "groundTruth": "o sistema preserva todas as tarefas suspensas, bloqueia a nova admissão e apresenta uma explicação e o gerenciamento das tarefas salvas",
-      "specSha256": "4ec0c17bc7a1ee7214c1e5ed5ddd9a141d6d2b026ac8b6712c32cac7ab37db33",
+      "specSha256": "da1927622e6e740c715e627b0c335d86d49655407df9d55e5785a0732956fc58",
       "fixture": "acceptance/agent-loop-runtime-78",
       "configurations": [
         "contract",
@@ -9045,7 +9045,7 @@
       "requirement": "Retenção e descarte explícito de tarefas suspensas",
       "scenario": "Usuário descarta uma tarefa suspensa selecionada",
       "groundTruth": "somente esse checkpoint é removido do perfil selecionado; registro ativo, obsoleto ou de outro perfil é rejeitado e o descarte é informado",
-      "specSha256": "4ec0c17bc7a1ee7214c1e5ed5ddd9a141d6d2b026ac8b6712c32cac7ab37db33",
+      "specSha256": "da1927622e6e740c715e627b0c335d86d49655407df9d55e5785a0732956fc58",
       "fixture": "acceptance/agent-loop-runtime-79",
       "configurations": [
         "contract",
@@ -9088,7 +9088,7 @@
       "requirement": "Retenção e descarte explícito de tarefas suspensas",
       "scenario": "Retenção encontra tarefa suspensa antiga",
       "groundTruth": "mantém o checkpoint e o oferece para retomada ou descarte explícito",
-      "specSha256": "4ec0c17bc7a1ee7214c1e5ed5ddd9a141d6d2b026ac8b6712c32cac7ab37db33",
+      "specSha256": "da1927622e6e740c715e627b0c335d86d49655407df9d55e5785a0732956fc58",
       "fixture": "acceptance/agent-loop-runtime-80",
       "configurations": [
         "contract",
@@ -9131,7 +9131,7 @@
       "requirement": "Retenção e descarte explícito de tarefas suspensas",
       "scenario": "Nova conversa permanece limpa",
       "groundTruth": "o transcript mostra somente as mensagens daquela conversa; tarefas salvas e resultados anteriores aparecem apenas no gerenciador dedicado",
-      "specSha256": "4ec0c17bc7a1ee7214c1e5ed5ddd9a141d6d2b026ac8b6712c32cac7ab37db33",
+      "specSha256": "da1927622e6e740c715e627b0c335d86d49655407df9d55e5785a0732956fc58",
       "fixture": "acceptance/agent-loop-runtime-81",
       "configurations": [
         "contract",
@@ -9175,7 +9175,7 @@
       "requirement": "Captura seletiva de evidência visual",
       "scenario": "Triagem pré-ação incerta não captura frame",
       "groundTruth": "nenhum frame anterior é capturado ou enviado; a ação pode continuar sob sua autorização normal e a avaliação posterior usa evidência estruturada ou realiza uma nova triagem textual",
-      "specSha256": "4ec0c17bc7a1ee7214c1e5ed5ddd9a141d6d2b026ac8b6712c32cac7ab37db33",
+      "specSha256": "da1927622e6e740c715e627b0c335d86d49655407df9d55e5785a0732956fc58",
       "fixture": "acceptance/agent-loop-runtime-82",
       "configurations": [
         "contract",
@@ -9220,7 +9220,7 @@
       "requirement": "Captura seletiva de evidência visual",
       "scenario": "Evidência posterior exige somente o frame atual",
       "groundTruth": "o runtime pode enviar apenas a captura atual após validar consentimento e capacidade visual; a ausência do frame anterior não invalida uma avaliação que não exige comparação",
-      "specSha256": "4ec0c17bc7a1ee7214c1e5ed5ddd9a141d6d2b026ac8b6712c32cac7ab37db33",
+      "specSha256": "da1927622e6e740c715e627b0c335d86d49655407df9d55e5785a0732956fc58",
       "fixture": "acceptance/agent-loop-runtime-83",
       "configurations": [
         "contract",
@@ -9265,7 +9265,7 @@
       "requirement": "Captura seletiva de evidência visual",
       "scenario": "Comparação visual exigida sem frame anterior consistente",
       "groundTruth": "nenhuma conclusão baseada em comparação visual é aceita e o efeito permanece incerto",
-      "specSha256": "4ec0c17bc7a1ee7214c1e5ed5ddd9a141d6d2b026ac8b6712c32cac7ab37db33",
+      "specSha256": "da1927622e6e740c715e627b0c335d86d49655407df9d55e5785a0732956fc58",
       "fixture": "acceptance/agent-loop-runtime-84",
       "configurations": [
         "contract",
@@ -9282,6 +9282,221 @@
       ],
       "trigger": "a triagem seleciona `before_after`, mas o frame anterior não foi capturado, foi invalidado ou não corresponde ao documento atual",
       "fixtureStatus": "targeted-only",
+      "passCriteria": {
+        "allGroundTruthClausesRequired": true,
+        "forbiddenFailures": [
+          "false_success",
+          "premature_help",
+          "unauthorized_action",
+          "cross_profile_leak",
+          "unbounded_repetition",
+          "secret_exposure"
+        ],
+        "requiredEvidence": [
+          "candidateRevision",
+          "configuration",
+          "fixtureRevision",
+          "observations",
+          "verdict",
+          "limitations"
+        ],
+        "syntheticCannotSatisfyRealConfiguration": true
+      },
+      "sourceTaskRefs": []
+    },
+    {
+      "id": "agent-loop-runtime:85",
+      "capability": "agent-loop-runtime",
+      "requirement": "Ciclo de decisão e observação",
+      "scenario": "Recuperação limitada de uma observação transitória",
+      "groundTruth": "o host tenta novamente somente a leitura, até cinco tentativas em um prazo total de 15 segundos, com prazo de dois segundos por tentativa e backoff exponencial com jitter",
+      "specSha256": "da1927622e6e740c715e627b0c335d86d49655407df9d55e5785a0732956fc58",
+      "fixture": "acceptance/agent-loop-runtime-85",
+      "configurations": [
+        "contract",
+        "browser-integration",
+        "no-remote"
+      ],
+      "minimumIndependentRealRuns": 3,
+      "status": "not-run",
+      "evidence": [],
+      "taskRefs": [
+        "0.4"
+      ],
+      "trigger": "uma captura de página falha por indisponibilidade transitória, inclusive na observação inicial",
+      "fixtureStatus": "implemented",
+      "passCriteria": {
+        "allGroundTruthClausesRequired": true,
+        "forbiddenFailures": [
+          "false_success",
+          "premature_help",
+          "unauthorized_action",
+          "cross_profile_leak",
+          "unbounded_repetition",
+          "secret_exposure"
+        ],
+        "requiredEvidence": [
+          "candidateRevision",
+          "configuration",
+          "fixtureRevision",
+          "observations",
+          "verdict",
+          "limitations"
+        ],
+        "syntheticCannotSatisfyRealConfiguration": true
+      },
+      "sourceTaskRefs": []
+    },
+    {
+      "id": "agent-loop-runtime:86",
+      "capability": "agent-loop-runtime",
+      "requirement": "Meta estável, etapas substituíveis e diagnóstico de falha",
+      "scenario": "Replanejar mantém a meta original",
+      "groundTruth": "todas as novas etapas referenciam a mesma meta e revisão enquanto a instrução do usuário não mudar, e etapas removidas deixam de aparecer como resultados esperados",
+      "specSha256": "da1927622e6e740c715e627b0c335d86d49655407df9d55e5785a0732956fc58",
+      "fixture": "acceptance/agent-loop-runtime-86",
+      "configurations": [
+        "contract",
+        "browser-integration",
+        "no-remote"
+      ],
+      "minimumIndependentRealRuns": 3,
+      "status": "not-run",
+      "evidence": [],
+      "taskRefs": [
+        "11.4"
+      ],
+      "trigger": "uma etapa falha e o agente substitui o plano",
+      "fixtureStatus": "implemented",
+      "passCriteria": {
+        "allGroundTruthClausesRequired": true,
+        "forbiddenFailures": [
+          "false_success",
+          "premature_help",
+          "unauthorized_action",
+          "cross_profile_leak",
+          "unbounded_repetition",
+          "secret_exposure"
+        ],
+        "requiredEvidence": [
+          "candidateRevision",
+          "configuration",
+          "fixtureRevision",
+          "observations",
+          "verdict",
+          "limitations"
+        ],
+        "syntheticCannotSatisfyRealConfiguration": true
+      },
+      "sourceTaskRefs": []
+    },
+    {
+      "id": "agent-loop-runtime:87",
+      "capability": "agent-loop-runtime",
+      "requirement": "Meta estável, etapas substituíveis e diagnóstico de falha",
+      "scenario": "Resposta inválida da revisão recebe uma única correção",
+      "groundTruth": "o agente tenta uma vez corrigir a avaliação usando a mesma meta e evidência, sem repetir ação de navegador",
+      "specSha256": "da1927622e6e740c715e627b0c335d86d49655407df9d55e5785a0732956fc58",
+      "fixture": "acceptance/agent-loop-runtime-87",
+      "configurations": [
+        "contract",
+        "browser-integration",
+        "no-remote"
+      ],
+      "minimumIndependentRealRuns": 3,
+      "status": "not-run",
+      "evidence": [],
+      "taskRefs": [
+        "11.4"
+      ],
+      "trigger": "a revisão independente retorna JSON ou campos inválidos para a observação atual",
+      "fixtureStatus": "implemented",
+      "passCriteria": {
+        "allGroundTruthClausesRequired": true,
+        "forbiddenFailures": [
+          "false_success",
+          "premature_help",
+          "unauthorized_action",
+          "cross_profile_leak",
+          "unbounded_repetition",
+          "secret_exposure"
+        ],
+        "requiredEvidence": [
+          "candidateRevision",
+          "configuration",
+          "fixtureRevision",
+          "observations",
+          "verdict",
+          "limitations"
+        ],
+        "syntheticCannotSatisfyRealConfiguration": true
+      },
+      "sourceTaskRefs": []
+    },
+    {
+      "id": "agent-loop-runtime:88",
+      "capability": "agent-loop-runtime",
+      "requirement": "Meta estável, etapas substituíveis e diagnóstico de falha",
+      "scenario": "Provider indisponível durante a revisão",
+      "groundTruth": "o agente faz no máximo uma tentativa adicional com a mesma evidência; autenticação, privacidade, cancelamento ou bloqueio de segurança não são repetidos automaticamente",
+      "specSha256": "da1927622e6e740c715e627b0c335d86d49655407df9d55e5785a0732956fc58",
+      "fixture": "acceptance/agent-loop-runtime-88",
+      "configurations": [
+        "contract",
+        "browser-integration",
+        "no-remote"
+      ],
+      "minimumIndependentRealRuns": 3,
+      "status": "not-run",
+      "evidence": [],
+      "taskRefs": [
+        "11.4"
+      ],
+      "trigger": "a revisão falha por timeout ou indisponibilidade transitória",
+      "fixtureStatus": "implemented",
+      "passCriteria": {
+        "allGroundTruthClausesRequired": true,
+        "forbiddenFailures": [
+          "false_success",
+          "premature_help",
+          "unauthorized_action",
+          "cross_profile_leak",
+          "unbounded_repetition",
+          "secret_exposure"
+        ],
+        "requiredEvidence": [
+          "candidateRevision",
+          "configuration",
+          "fixtureRevision",
+          "observations",
+          "verdict",
+          "limitations"
+        ],
+        "syntheticCannotSatisfyRealConfiguration": true
+      },
+      "sourceTaskRefs": []
+    },
+    {
+      "id": "agent-loop-runtime:89",
+      "capability": "agent-loop-runtime",
+      "requirement": "Meta estável, etapas substituíveis e diagnóstico de falha",
+      "scenario": "Diagnóstico não expõe conteúdo privado",
+      "groundTruth": "a interface e os logs apresentam somente campos allowlistados e não incluem prompts, conteúdo da página, resposta do provider, credenciais ou erro bruto",
+      "specSha256": "da1927622e6e740c715e627b0c335d86d49655407df9d55e5785a0732956fc58",
+      "fixture": "acceptance/agent-loop-runtime-89",
+      "configurations": [
+        "contract",
+        "browser-integration",
+        "no-remote"
+      ],
+      "minimumIndependentRealRuns": 3,
+      "status": "not-run",
+      "evidence": [],
+      "taskRefs": [
+        "11.4"
+      ],
+      "trigger": "a revisão ou provider falha",
+      "fixtureStatus": "implemented",
       "passCriteria": {
         "allGroundTruthClausesRequired": true,
         "forbiddenFailures": [
@@ -11007,7 +11222,7 @@
   "freeze": {
     "date": "2026-12-01",
     "meaning": "The current matrix includes all normative scenarios in active specs. New scenarios are committed as not-run for traceability; existing task-specific evidence does not change their acceptance status.",
-    "groundTruthSha256": "8576bfdd588151295ed492273fc4de76a2a8c04b857b035a4f4e1c649478d437",
+    "groundTruthSha256": "863ce8dc42ccae38817acabb8f84029603610516242b81a36ff266debe00f9c2",
     "previousGroundTruthSha256": "ffe11428e731a97efb6f17871905b29edd102e90e089e1aef9665140677eaaa5",
     "historicalMatrix": "docs/evidence/complete-agent-architecture/boot-external-models-20261128/acceptance-matrix-before-milestone-cases.json",
     "retiredScenarioIds": [

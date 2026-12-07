@@ -12,7 +12,8 @@ describe('sanitizeUrlForLog', () => {
       .toBe('[private-url-redacted]');
   });
 
-  it.each(['sk-syntheticcredential123456', 'ghp_syntheticCredential123456789', 'AKIA1234567890ABCDEF'])('does not log a credential-like hostname (%s)', hostname => {
+  // Format-recognizable synthetic sentinels only; these tests make no provider requests.
+  it.each(['sk-syntheticcredential123456', 'ghp_syntheticCredential123456789', 'AKIASYNTHETIC0000000'])('does not log a credential-like hostname (%s)', hostname => {
     expect(sanitizeUrlForLog(`https://${hostname}.example.test/path`)).toBe('[sensitive-host-redacted]');
   });
 

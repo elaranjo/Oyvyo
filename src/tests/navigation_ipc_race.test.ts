@@ -101,6 +101,18 @@ describe('Navigation IPC payload and async ownership checks', () => {
     expect(mocks.navigateTab).not.toHaveBeenCalled();
   });
 
+  it.each(['subframe', 'destroyed sender'])('rejects a %s before navigation effects', async () => {
+    mocks.resolveCaller.mockReturnValue(null as any);
+    const handler = mocks.handlers.get('navigation:execute-command')!;
+
+    await expect(handler(event, { command: 'navigate', url: 'https://example.com' })).resolves.toMatchObject({
+      success: false,
+      error: 'UNAUTHORIZED_CONTEXT',
+    });
+    expect(mocks.getSettings).not.toHaveBeenCalled();
+    expect(mocks.navigateTab).not.toHaveBeenCalled();
+  });
+
   it('rejects malformed suggestion requests, including extra fields and out-of-range limits', async () => {
     const handler = mocks.handlers.get('navigation:get-suggestions')!;
 

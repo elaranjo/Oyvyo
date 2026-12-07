@@ -79,6 +79,7 @@ import { abortCurrentChat, handleChatInput, registerChatRuntime } from '../main/
 import {
   beginAgentTabAction,
   createTab, createTabGroup, moveTabToGroup, closeTab, setTabPinned, tabDomain,
+  getBrowserTab,
   getBrowserTabs,
   getTabInteractionSnapshot,
   pinTabDebugger,
@@ -295,7 +296,7 @@ describe('UI Feedback and Agent Controls', () => {
       expect(moveTabToGroup(a, group)).toBe(true);
       expect(closeTab(b)).toBe(true);
       tabs.get(b)?.view.webContents.emit('destroyed');
-      expect(tabs.has(b)).toBe(false);
+      expect(getBrowserTab(b)).toBeUndefined();
       await send(a, 'Quais assuntos discutimos aqui?');
       expect(histories.at(-1)).toContain('fagote');
       expect(setTabPinned(a, true)).toBe(true);

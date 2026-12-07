@@ -4,7 +4,7 @@ const { app, BrowserWindow } = require('electron');
 const http = require('node:http');
 const fs = require('node:fs'), os = require('node:os'), path = require('node:path'), crypto = require('node:crypto'), assert = require('node:assert/strict');
 const hash = file => crypto.createHash('sha256').update(fs.readFileSync(file)).digest('hex');
-const output = path.resolve(process.env.OYVYO_LAYA_PANEL_REPORT_DIR || 'docs/evidence/complete-agent-architecture/laya-panel-residency-native/native');
+const output = path.resolve(process.env.OYVYO_LAYA_PANEL_REPORT_DIR || '.local/evidence/complete-agent-architecture/laya-panel-residency-native/native');
 fs.mkdirSync(output, { recursive: true }); assert.ok(!fs.existsSync(path.join(output, 'frozen-before-run.json')), 'Use a fresh report directory');
 const binary = process.env.OYVYO_SIDECAR_PATH; assert.ok(binary && fs.existsSync(binary));
 const root = fs.mkdtempSync(path.join(os.tmpdir(), 'oyvyo-panels-')); app.setPath('userData', root);

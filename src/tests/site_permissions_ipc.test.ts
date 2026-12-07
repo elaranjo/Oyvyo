@@ -260,4 +260,17 @@ describe('Site Permissions IPC (Group 4)', () => {
       expect(await store.getDecision('default', 'https://profile-prompt.example', 'geolocation')).toBeNull();
     });
   });
+
+  it('discards permission query data when the owner closes during the store read', async () => {
+    let complete!: (value: any[]) => void;
+    const resultPromise = new Promise<any[]>((resolve) => { complete = resolve; });
+    vi.spyOn(store, 'listDecisions').mockReturnValueOnce(resultPromise as any);
+    const getHandler = handleMap.get('site-permission-get-for-origin')!;
+    const pending = getHandler(validEvent(), { origin: 'https://race.example' });
+
+    validSender.destroy();
+    complete([]);
+
+    await expect(pending).resolves.toMatchObject({ success: false, error: 'UNAUTHORIZED_CONTEXT' });
+  });
 });

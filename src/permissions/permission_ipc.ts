@@ -6,7 +6,7 @@ import {
 } from './types';
 import { canonicalizeOrigin, validatePartition } from './origin_resolver';
 import type { SitePermissionBroker } from './permission_broker';
-import { resolveTrustedBrowserCaller } from '../security/trusted_browser_caller';
+import { isTrustedBrowserCallerCurrent, resolveTrustedBrowserCaller } from '../security/trusted_browser_caller';
 import {
   validateSitePermissionMutation,
   validateSitePermissionOriginQuery,
@@ -25,12 +25,12 @@ export interface SitePermissionIpcDeps {
  */
 export function registerSitePermissionIpc(deps: SitePermissionIpcDeps): void {
   const { broker, onActiveStreamRevoked } = deps;
-  const resolveCallerPartition = (event: Electron.IpcMainInvokeEvent, requested?: unknown): string | null => {
+  const resolveCallerPartition = (event: Electron.IpcMainInvokeEvent, requested?: unknown) => {
     const caller = resolveTrustedBrowserCaller(event);
     if (!caller) return null;
     const { context } = caller;
     if (requested !== undefined && requested !== context.partition && !(requested === 'default' && context.isDefault)) return null;
-    return context.partition;
+    return { caller, partition: context.partition };
   };
 
   // 1. Resolve pending permission prompt from chrome UI
@@ -41,14 +41,16 @@ export function registerSitePermissionIpc(deps: SitePermissionIpcDeps): void {
       payload: { requestId?: string; decision?: PermissionDecision }
     ) => {
       if (!validateSitePermissionPromptResolution(payload)) return { success: false, error: 'INVALID_ARGUMENT' };
-      const partition = resolveCallerPartition(event);
-      if (!partition) return { success: false, error: 'UNAUTHORIZED_CONTEXT' };
+      const resolved = resolveCallerPartition(event);
+      if (!resolved) return { success: false, error: 'UNAUTHORIZED_CONTEXT' };
+      const { caller, partition } = resolved;
 
       const validDecisions = ['allow-once', 'allow-always', 'deny'];
       const decision = payload.decision as PermissionDecision;
       if (!validDecisions.includes(decision)) return { success: false, error: 'INVALID_DECISION' };
 
       const success = await broker.resolvePrompt(payload.requestId!, decision, partition);
+      if (!isTrustedBrowserCallerCurrent(event, caller)) return { success: false, error: 'UNAUTHORIZED_CONTEXT' };
       return { success };
     }
   );
@@ -61,8 +63,9 @@ export function registerSitePermissionIpc(deps: SitePermissionIpcDeps): void {
       payload: { origin?: string; partition?: string }
     ) => {
       if (!validateSitePermissionOriginQuery(payload)) return { success: false, error: 'INVALID_ARGUMENT' };
-      const partition = resolveCallerPartition(event, payload?.partition);
-      if (!partition) return { success: false, error: 'UNAUTHORIZED_CONTEXT' };
+      const resolved = resolveCallerPartition(event, payload?.partition);
+      if (!resolved) return { success: false, error: 'UNAUTHORIZED_CONTEXT' };
+      const { caller, partition } = resolved;
       if (!validatePartition(partition)) {
         return { success: false, error: 'INVALID_PARTITION' };
       }
@@ -74,6 +77,7 @@ export function registerSitePermissionIpc(deps: SitePermissionIpcDeps): void {
 
       const store = broker.getStore();
       const records = await store.listDecisions(partition, origin);
+      if (!isTrustedBrowserCallerCurrent(event, caller)) return { success: false, error: 'UNAUTHORIZED_CONTEXT' };
       return { success: true, origin, partition, permissions: records };
     }
   );
@@ -91,8 +95,9 @@ export function registerSitePermissionIpc(deps: SitePermissionIpcDeps): void {
       }
     ) => {
       if (!validateSitePermissionMutation(payload, true)) return { success: false, error: 'INVALID_ARGUMENT' };
-      const partition = resolveCallerPartition(event, payload?.partition);
-      if (!partition) return { success: false, error: 'UNAUTHORIZED_CONTEXT' };
+      const resolved = resolveCallerPartition(event, payload?.partition);
+      if (!resolved) return { success: false, error: 'UNAUTHORIZED_CONTEXT' };
+      const { caller, partition } = resolved;
       if (!validatePartition(partition)) {
         return { success: false, error: 'INVALID_PARTITION' };
       }
@@ -118,6 +123,7 @@ export function registerSitePermissionIpc(deps: SitePermissionIpcDeps): void {
         onActiveStreamRevoked?.(origin, payload.capability, partition);
       }
 
+      if (!isTrustedBrowserCallerCurrent(event, caller)) return { success: false, error: 'UNAUTHORIZED_CONTEXT' };
       return { success: true };
     }
   );
@@ -130,8 +136,9 @@ export function registerSitePermissionIpc(deps: SitePermissionIpcDeps): void {
       payload: { origin?: string; partition?: string; capability?: string }
     ) => {
       if (!validateSitePermissionMutation(payload, false)) return { success: false, error: 'INVALID_ARGUMENT' };
-      const partition = resolveCallerPartition(event, payload?.partition);
-      if (!partition) return { success: false, error: 'UNAUTHORIZED_CONTEXT' };
+      const resolved = resolveCallerPartition(event, payload?.partition);
+      if (!resolved) return { success: false, error: 'UNAUTHORIZED_CONTEXT' };
+      const { caller, partition } = resolved;
       if (!validatePartition(partition)) {
         return { success: false, error: 'INVALID_PARTITION' };
       }
@@ -152,6 +159,7 @@ export function registerSitePermissionIpc(deps: SitePermissionIpcDeps): void {
         onActiveStreamRevoked?.(origin, payload.capability, partition);
       }
 
+      if (!isTrustedBrowserCallerCurrent(event, caller)) return { success: false, error: 'UNAUTHORIZED_CONTEXT' };
       return { success: true, revoked };
     }
   );
@@ -164,14 +172,16 @@ export function registerSitePermissionIpc(deps: SitePermissionIpcDeps): void {
       payload: { partition?: string }
     ) => {
       if (payload !== undefined && !validateSitePermissionOriginQuery(payload, false)) return { success: false, error: 'INVALID_ARGUMENT' };
-      const partition = resolveCallerPartition(event, payload?.partition);
-      if (!partition) return { success: false, error: 'UNAUTHORIZED_CONTEXT' };
+      const resolved = resolveCallerPartition(event, payload?.partition);
+      if (!resolved) return { success: false, error: 'UNAUTHORIZED_CONTEXT' };
+      const { caller, partition } = resolved;
       if (!validatePartition(partition)) {
         return { success: false, error: 'INVALID_PARTITION' };
       }
 
       const store = broker.getStore();
       const records = await store.listDecisions(partition);
+      if (!isTrustedBrowserCallerCurrent(event, caller)) return { success: false, error: 'UNAUTHORIZED_CONTEXT' };
       return { success: true, partition, permissions: records };
     }
   );

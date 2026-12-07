@@ -1,7 +1,33 @@
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const crypto = require('node:crypto');
+const fs = require('node:fs');
+const os = require('node:os');
+const path = require('node:path');
+const { spawnSync } = require('node:child_process');
 const { distribution, summarizeGroup } = require('./summarize_real_delivery_baseline.cjs');
+const script = path.join(__dirname, 'summarize_real_delivery_baseline.cjs');
+
+test('summarizes selected reports from the compact fixture outside the checkout', () => {
+  const cwd = fs.mkdtempSync(path.join(os.tmpdir(), 'oyvyo-real-summary-'));
+  try {
+    const result = spawnSync(process.execPath, [script], { cwd, encoding: 'utf8' });
+    assert.equal(result.status, 0, result.stderr);
+
+    const report = JSON.parse(result.stdout);
+    assert.equal(report.provider, 'openai');
+    assert.deepEqual(report.groups.map(group => group.scenario), [
+      'text-page', 'navigation-http', 'navigation-https-pinned',
+      'visual-consented-resource-samples', 'visual-no-consent',
+    ]);
+    assert.equal(report.groups.reduce((total, group) => total + group.attempts, 0), 14);
+    assert.equal(report.groups[2].correctVisibleDeliveries, 3);
+    assert.ok(report.groups.flatMap(group => group.records).every(record => /^[a-f0-9]{64}$/.test(record.sha256)));
+    assert.equal(fs.readdirSync(cwd).length, 0);
+  } finally {
+    fs.rmSync(cwd, { recursive: true, force: true });
+  }
+});
 
 const fixture = (outcome, answer, status = 'passed') => Buffer.from(JSON.stringify({
   status, externalProviderTested: true,

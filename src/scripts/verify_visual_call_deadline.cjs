@@ -4,7 +4,7 @@ const fs = require('node:fs'), path = require('node:path'), os = require('node:o
 const { performance } = require('node:perf_hooks');
 const { RustSidecarClient } = require('../../dist/core/rust_sidecar_client');
 const binary = path.resolve(process.env.OYVYO_SIDECAR_PATH || 'target/release/oyvyo-agent');
-const output = path.resolve(process.env.OYVYO_VISUAL_DEADLINE_REPORT_DIR || 'docs/evidence/complete-agent-architecture/visual-call-deadline/native-final');
+const output = path.resolve(process.env.OYVYO_VISUAL_DEADLINE_REPORT_DIR || '.local/evidence/complete-agent-architecture/visual-call-deadline/native-final');
 fs.mkdirSync(output, { recursive: true }); assert.ok(!fs.existsSync(path.join(output, 'frozen-before-run.json')), 'Use a fresh report directory');
 const hash = p => crypto.createHash('sha256').update(fs.readFileSync(p)).digest('hex');
 const frame = fs.readFileSync('crates/oyvyo-agent-sidecar/tests/fixtures/showui-red-action-button.png').toString('base64');

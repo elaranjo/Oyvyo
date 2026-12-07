@@ -77,7 +77,7 @@ import {
   getBrowserTabs,
   registerTabsRuntime,
   handleTabKeyboardShortcut,
-} from '../main/tabs';
+  resetBrowserTabsForTests,} from '../main/tabs';
 
 describe('Navigation Commands and Shortcuts Dispatcher (Tasks 5.1, 5.2, 5.3, 5.4)', () => {
   beforeEach(() => {
@@ -86,7 +86,7 @@ describe('Navigation Commands and Shortcuts Dispatcher (Tasks 5.1, 5.2, 5.3, 5.4
       isBusy: () => false,
     });
 
-    getBrowserTabs().clear();
+    resetBrowserTabsForTests();
   });
 
   it('handles Cmd+L / Ctrl+L shortcut to trigger focus-location', () => {

@@ -4,7 +4,7 @@ const { app, BrowserWindow, session } = require('electron');
 const fs = require('node:fs'), os = require('node:os'), path = require('node:path'), http = require('node:http'), assert = require('node:assert/strict');
 app.on('window-all-closed', () => {});
 const temp = fs.mkdtempSync(path.join(os.tmpdir(), 'oyvyo-terminal-authority-')); app.setPath('userData', temp);
-const { createTab, closeTabAndWait, registerTabsRuntime, getBrowserTabs, getTabDomainWindowId, setTabPreferences, captureTerminalWindowClose } = require('../../dist/main/tabs');
+const { createTab, closeTabAndWait, registerTabsRuntime, getBrowserTabs, getTabDomainWindowId, setTabPreferences, captureTerminalWindowClose , resetBrowserTabsForTests} = require('../../dist/main/tabs');
 const { windowContextRegistry } = require('../../dist/profiles/window_context_registry');
 const { RustSidecarClient } = require('../../dist/core/rust_sidecar_client');
 let owner, server, client, currentTabId; const witnesses = [], owners = [];
@@ -73,5 +73,5 @@ process.on('uncaughtException', error => { console.error(error); app.exit(1); })
    platform: process.platform, arch: process.arch, acceptance: 'not-attested' };
   if (process.env.OYVYO_TERMINAL_AUTHORITY_REPORT) fs.writeFileSync(process.env.OYVYO_TERMINAL_AUTHORITY_REPORT, JSON.stringify(report, null, 2)+'\n'); console.log(JSON.stringify(report));
  } catch (error) { console.error('Terminal authority smoke failed:', error); process.exitCode = 1; }
- finally { for (const witness of witnesses) witness.dispose(); if (client) await client.stop(1500); for (const tab of getBrowserTabs().values()) if (!tab.view.webContents.isDestroyed()) tab.view.webContents.close({ waitForBeforeUnload: false }); getBrowserTabs().clear(); registerTabsRuntime({ getMainWindow: () => null, isBusy: () => false }); for (const window of owners) if (!window.isDestroyed()) window.destroy(); if (server) await new Promise(resolve => server.close(resolve)); fs.rmSync(temp, { recursive: true, force: true }); app.exit(process.exitCode || 0); }
+ finally { for (const witness of witnesses) witness.dispose(); if (client) await client.stop(1500); for (const tab of getBrowserTabs().values()) if (!tab.view.webContents.isDestroyed()) tab.view.webContents.close({ waitForBeforeUnload: false }); resetBrowserTabsForTests(); registerTabsRuntime({ getMainWindow: () => null, isBusy: () => false }); for (const window of owners) if (!window.isDestroyed()) window.destroy(); if (server) await new Promise(resolve => server.close(resolve)); fs.rmSync(temp, { recursive: true, force: true }); app.exit(process.exitCode || 0); }
 })().catch(error => { console.error(error); app.exit(1); });

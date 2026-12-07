@@ -3,7 +3,7 @@
 const fs=require('node:fs'),path=require('node:path'),os=require('node:os'),crypto=require('node:crypto'),assert=require('node:assert/strict');
 const {RustSidecarClient}=require('../../dist/core/rust_sidecar_client');
 const binary=process.env.OYVYO_SIDECAR_PATH,models=process.env.OYVYO_MODELS_DIR;assert.ok(binary&&models);
-const output=path.resolve(process.env.OYVYO_VERIFY_REPORT_DIR||'docs/evidence/complete-agent-architecture/model-integrity-lifecycle');fs.mkdirSync(output,{recursive:true});assert.ok(!fs.existsSync(path.join(output,'frozen-before-run.json')),'Use a fresh report directory');
+const output=path.resolve(process.env.OYVYO_VERIFY_REPORT_DIR||'.local/evidence/complete-agent-architecture/model-integrity-lifecycle');fs.mkdirSync(output,{recursive:true});assert.ok(!fs.existsSync(path.join(output,'frozen-before-run.json')),'Use a fresh report directory');
 const hash=f=>crypto.createHash('sha256').update(fs.readFileSync(f)).digest('hex');
 const names=['showui-2b-q4_k_m.gguf','mmproj-Qwen2-VL-2B-Instruct-f16.gguf'];const manifest=path.join(models,'showui-2b.verified.json');
 const before=Object.fromEntries(names.map(name=>{const stat=fs.statSync(path.join(models,name));return[name,{size:stat.size,mtimeMs:stat.mtimeMs}];}));

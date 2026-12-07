@@ -11,7 +11,7 @@ const appBundle = path.resolve(process.env.OYVYO_APP_BUNDLE || '/Applications/Oy
 const executablePath = path.resolve(process.env.OYVYO_SIDECAR_PATH || path.join(appBundle, 'Contents/Resources/bin/oyvyo-agent'));
 const reportPath = process.env.OYVYO_PROVIDER_PHASE_REPORT
   ? path.resolve(process.env.OYVYO_PROVIDER_PHASE_REPORT)
-  : path.resolve('docs/evidence/complete-agent-architecture/boot-external-models-20261201/10-7-provider-phase-metric-packaged-smoke.json');
+  : path.resolve('.local/evidence/complete-agent-architecture/boot-external-models-20261201/10-7-provider-phase-metric-packaged-smoke.json');
 assert.ok(!fs.existsSync(reportPath), 'Use a fresh report path');
 
 const hash = file => crypto.createHash('sha256').update(fs.readFileSync(file)).digest('hex');

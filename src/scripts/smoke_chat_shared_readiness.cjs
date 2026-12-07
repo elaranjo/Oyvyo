@@ -4,12 +4,12 @@
 const {app,BrowserWindow,WebContentsView}=require('electron');
 const fs=require('node:fs'),os=require('node:os'),path=require('node:path'),crypto=require('node:crypto'),assert=require('node:assert/strict');
 const {execFileSync}=require('node:child_process');
-const output=path.resolve(process.env.OYVYO_READINESS_REPORT_DIR||'docs/evidence/complete-agent-architecture/shared-model-readiness');fs.mkdirSync(output,{recursive:true});assert.ok(!fs.existsSync(path.join(output,'frozen-before-run.json')),'Use a fresh report directory');
+const output=path.resolve(process.env.OYVYO_READINESS_REPORT_DIR||'.local/evidence/complete-agent-architecture/shared-model-readiness');fs.mkdirSync(output,{recursive:true});assert.ok(!fs.existsSync(path.join(output,'frozen-before-run.json')),'Use a fresh report directory');
 const root=fs.mkdtempSync(path.join(os.tmpdir(),'oyvyo-ready-chat-'));app.setPath('userData',root);app.on('window-all-closed',()=>{});
 const binary=process.env.OYVYO_SIDECAR_PATH;assert.ok(binary&&fs.existsSync(binary));assert.ok(['darwin','linux'].includes(process.platform));
 const {EmbeddedModels}=require('../../dist/ai/embedded_models');const {RustSidecarClient}=require('../../dist/core/rust_sidecar_client');
 const {registerChatRuntime,handleChatInput}=require('../../dist/main/chat');const {agentShutdownBarrier}=require('../../dist/main/agent_shutdown_barrier');
-const {registerTabsRuntime,getBrowserTabs}=require('../../dist/main/tabs');const {windowContextRegistry:registry}=require('../../dist/profiles/window_context_registry');const {settingsCache}=require('../../dist/main/settings');
+const {registerTabsRuntime,getBrowserTabs, registerBrowserTabForTests}=require('../../dist/main/tabs');const {windowContextRegistry:registry}=require('../../dist/profiles/window_context_registry');const {settingsCache}=require('../../dist/main/settings');
 const hash=f=>crypto.createHash('sha256').update(fs.readFileSync(f)).digest('hex');
 const report={schemaVersion:1,createdAt:new Date().toISOString(),acceptance:'not-attested',scriptSha256:hash(__filename),candidateSha256:hash(binary),compiledSha256:Object.fromEntries(['dist/ai/embedded_models.js','dist/main/chat.js','dist/core/rust_sidecar_client.js'].map(f=>[f,hash(f)])),
  actualProductionChatElectronScopeAndQwen:true,intentAndShellRegistrationFixture:true,noReplyOrLoadBarrier:true,noRenderedProductUiOrQualityClaim:true,
@@ -27,7 +27,7 @@ async function born(settled){const until=Date.now()+120000;while(Date.now()<unti
  view=new WebContentsView({webPreferences:{partition:profile.partition,sandbox:true,contextIsolation:true,nodeIntegration:false}});owner.contentView.addChildView(view);view.setBounds({x:0,y:0,width:800,height:600});await view.webContents.loadURL('data:text/html,<title>Public page</title>Public page');
  registry.bindWindow(owner,profile);registry.bindWebContents(view.webContents,profile);assert.ok(registry.activateWindow(owner,profile));const tabId='shared-ready-tab',windowId=`window-${owner.id}`;
  registerTabsRuntime({getMainWindow:()=>owner,getWindowById:id=>id===windowId?owner:null,isBusy:()=>Boolean(extensions?.isBusy)});
- const tab={id:tabId,profileId:profile.id,partition:profile.partition,windowId,view,url:'data:text/html,public',title:'Public fixture',messages:[]};getBrowserTabs().set(tabId,tab);
+ const tab={id:tabId,profileId:profile.id,partition:profile.partition,windowId,view,url:'data:text/html,public',title:'Public fixture',messages:[]};registerBrowserTabForTests(tabId,tab);
  client=new RustSidecarClient({executablePath:path.resolve(binary),env:{...process.env,OYVYO_USER_DATA_DIR:root}});const request=client.request.bind(client);client.request=(...args)=>{operations.push(args[0]);return request(...args);};assert.equal((await client.start()).state,'ready');native=client.child;
  embedded=new EmbeddedModels({getSidecar:()=>client});const ensureReady=embedded.ensureReady.bind(embedded);embedded.ensureReady=options=>{const promise=ensureReady(options);if(options?.signal)readinessSeen?.resolve();return promise;};
  extensions={embeddedModels:embedded,isBusy:false,aiControl:{getMode:()=> 'USER'},actionAgent:{visualPerception:{unmarkElements:async()=>{}},scheduleCursorDismissal:()=>{}}};

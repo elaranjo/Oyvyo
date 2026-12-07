@@ -6,7 +6,7 @@ const fs = require('node:fs'), os = require('node:os'), path = require('node:pat
 const assert = require('node:assert/strict');
 const temp = fs.mkdtempSync(path.join(os.tmpdir(), 'oyvyo-native-tab-activation-')); app.setPath('userData', temp);
 const { pageToolsDispatcher } = require('../../dist/tools/page_tools_dispatcher');
-const { getBrowserTabs, registerTabsRuntime, createTab, switchToTab, closeTabAndWait, activateTabForTask, getActiveTabIdForWindow, getTabDomainWindowId } = require('../../dist/main/tabs');
+const { getBrowserTabs, registerTabsRuntime, createTab, switchToTab, closeTabAndWait, activateTabForTask, getActiveTabIdForWindow, getTabDomainWindowId , resetBrowserTabsForTests} = require('../../dist/main/tabs');
 const { windowContextRegistry } = require('../../dist/profiles/window_context_registry');
 const { RustSidecarClient } = require('../../dist/core/rust_sidecar_client');
 const { BrowserManager } = require('../../dist/core/browser_manager');
@@ -127,7 +127,7 @@ async function loaded(contents) {
     busy = false; pageToolsDispatcher.setAgentStatus(false, 'USER');
     await manager?.disconnect().catch(() => {}); await client?.stop(1500).catch(() => {});
     for (const tab of getBrowserTabs().values()) if (!tab.view.webContents.isDestroyed()) tab.view.webContents.close({ waitForBeforeUnload: false });
-    getBrowserTabs().clear(); if (owner && !owner.isDestroyed()) owner.destroy();
+    resetBrowserTabsForTests(); if (owner && !owner.isDestroyed()) owner.destroy();
     if (server) await new Promise(resolve => server.close(resolve)); fs.rmSync(temp, { recursive: true, force: true }); app.quit();
   }
 })().catch(error => { console.error(error); app.exit(1); });

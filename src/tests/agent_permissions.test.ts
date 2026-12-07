@@ -251,6 +251,18 @@ describe('navigation permission regressions', () => {
   it.each(['Passagens', 'Passaporte', 'Accommodation', 'Accessibility', 'Compass', 'Payload'])('does not block %s by substring', text => {
     expect(evaluatePermission({ type: 'clickId', data: { id: 10 } }, [], { targetElement: { tagName: 'A', text } }).decision).toBe('allow');
   });
+  it('keeps passport fields sensitive while allowing a link label with the same word', () => {
+    expect(isExplicitlySensitiveElement({ name: 'passportNumber' })).toBe(true);
+    expect(isExplicitlySensitiveElement({ tagName: 'A', role: 'link', text: 'Passaporte' })).toBe(false);
+  });
+  it('keeps ambiguous targets conservative and honors explicit deny rules', () => {
+    const command = { type: 'clickId', data: { id: 10 } } as const;
+    expect(evaluatePermission(command, [], { targetElement: { text: 'Passaporte' } }).decision).toBe('ask');
+    expect(evaluatePermission(command, [{ commandType: 'clickId', decision: 'deny', reason: 'policy' }],
+      { targetElement: { tagName: 'A', text: 'Passaporte' } }).decision).toBe('deny');
+    expect(evaluatePermission({ type: 'clickId', data: { id: 10, sensitive: true } }, [],
+      { targetElement: { tagName: 'A', text: 'Passaporte' } }).decision).toBe('ask');
+  });
   it.each(['current_password', 'creditCard', 'cc_number', 'CVV', 'Pagar com PIX'])('still protects %s', name => {
     expect(isExplicitlySensitiveElement({ name })).toBe(true);
   });

@@ -44,12 +44,12 @@ const delay=ms=>new Promise(r=>setTimeout(r,ms));
   if(change==='positive'){assert.equal(result.executionStatus,'dispatched');assert.equal(clipboardValue,sourceUrl);const readback=await dispatcher.observeTaskTool({before:scope,actionId:action.actionId,commandSha256:digest,readDocument:async()=>document});assert.deepEqual(readback.state,{kind:'clipboard_url',matches:true});}
   else assert.notEqual(result.executionStatus,'succeeded');
   report.cases.push({change,passed:true,effectWrites,executionStatus:result.executionStatus,actualOsClipboard:false});report.phase=change;save();controller.abort();await dispatcher.waitForNativeClipboardIdle();
-  if(!contents.isDestroyed()){contents.close();}tabs.getBrowserTabs().clear();if(!owner.isDestroyed())owner.destroy();registry.clear();dispatcher.setAgentStatus(false,'USER');await delay(20);
+  if(!contents.isDestroyed()){contents.close();}tabs.resetBrowserTabsForTests();if(!owner.isDestroyed())owner.destroy();registry.clear();dispatcher.setAgentStatus(false,'USER');await delay(20);
  }
  report.passed=true;
 }catch(error){report.error=String(error.stack||error);process.exitCode=1;}finally{
  clipModule.copyVerifiedNativeUrl=originalCopy;clipModule.readVerifiedNativeClipboard=originalReadback;clipboard.writeText=originalWrite;clipboard.readText=originalRead;
- try{if(dispatcher){dispatcher.setAgentStatus(false,'USER');await dispatcher.waitForNativeClipboardIdle();}if(contents&&!contents.isDestroyed())contents.close();if(owner&&!owner.isDestroyed())owner.destroy();tabs.getBrowserTabs().clear();registry.clear();}catch(error){report.cleanupError=String(error);report.passed=false;process.exitCode=1;}
+ try{if(dispatcher){dispatcher.setAgentStatus(false,'USER');await dispatcher.waitForNativeClipboardIdle();}if(contents&&!contents.isDestroyed())contents.close();if(owner&&!owner.isDestroyed())owner.destroy();tabs.resetBrowserTabsForTests();registry.clear();}catch(error){report.cleanupError=String(error);report.passed=false;process.exitCode=1;}
  server?.closeAllConnections();if(server?.listening)await new Promise(resolve=>server.close(resolve));
  report.frozenInputsUnchanged=Object.entries(frozen).every(([p,h])=>sha(p)===h);if(!report.frozenInputsUnchanged){report.passed=false;process.exitCode=1;}report.phase='terminal';save();console.log(JSON.stringify({passed:report.passed,mode,cases:report.cases.length,error:report.error}));app.exit(process.exitCode||0);
 }})();

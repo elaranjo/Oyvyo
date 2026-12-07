@@ -105,6 +105,18 @@ describe('New Tab Foundation & Experience (Phases 4 & 5)', () => {
     storeB.close();
   });
 
+  it('does not persist a shortcut when its caller becomes stale before the profile write', async () => {
+    const store = new NewTabStore({ storageFactory, profileContext: profileA });
+    await store.initialize();
+    const initialShortcutCount = store.getData().shortcuts.length;
+
+    await expect(store.addShortcut({ title: 'Stale request', url: 'https://stale.example/' }, () => false))
+      .rejects.toThrow('UNAUTHORIZED_CONTEXT');
+    expect(store.getData().shortcuts).toHaveLength(initialShortcutCount);
+    expect(store.getData().shortcuts.some((item) => item.title === 'Stale request')).toBe(false);
+    store.close();
+  });
+
   it('logs only a safe error category when the new-tab store fails to read', async () => {
     const marker = 'SYNTHETIC_SHORTCUT_URL_TOKEN_183';
     const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});

@@ -7,10 +7,8 @@ describe('Rust sidecar startup contract', () => {
     const source = fs.readFileSync(path.resolve(process.cwd(), 'src/main.ts'), 'utf8');
     expect(source).toContain('const storedApiKeysLoaded = loadApiKeys();');
     expect(source).not.toContain('await loadApiKeys()');
-    expect(source).toContain('storedApiKeysLoaded.then(onProviderCredentialsChanged)');
     expect(source).toContain("app.isPackaged");
     expect(source).toContain('agentRuntimePaths({ packaged: app.isPackaged');
-    expect(source).toContain('const sidecarPath = runtimePaths.sidecar');
     expect(source).not.toContain('OYVYO_LLAMA_SERVER: runtimePaths.llama');
     expect(source).not.toContain('OYVYO_ONNXRUNTIME: runtimePaths.onnx');
     expect(source).not.toContain('OYVYO_MODELS_DIR:');
@@ -26,8 +24,6 @@ describe('Rust sidecar startup contract', () => {
     expect(tabs).toMatch(/import \{ [^}]*\bWebContentsView\b[^}]*\bsession\b[^}]*type Session \} from 'electron'/);
     expect(tabs).toContain('internalPageRegistry.initializeProtocolHandler(browserSession)');
     expect(tabs.indexOf('internalPageRegistry.initializeProtocolHandler(browserSession)')).toBeLessThan(tabs.indexOf('new WebContentsView('));
-    expect(source).toContain('void rustSidecar.start()');
-    expect(source).not.toContain('await rustSidecar.start()');
     const ipc = fs.readFileSync(path.resolve(process.cwd(), 'src/main/ipc.ts'), 'utf8');
     const sidecarStatusHandler = ipc.slice(ipc.indexOf("ipcMain.handle('rust-sidecar-status'"), ipc.indexOf("ipcMain.handle('tab-create'"));
     expect(sidecarStatusHandler).toContain('resolveTrustedBrowserCaller(event)');
@@ -41,7 +37,8 @@ describe('Rust sidecar startup contract', () => {
     expect(authorizedWindowResolver).toContain('return senderWindowId ? { context, windowId: senderWindowId } : null');
     expect(authorizedWindowResolver).not.toContain('getTabDomainWindowId()');
     expect(source.indexOf('migrateLegacyUserData(app.getPath(\'userData\'))')).toBeLessThan(source.indexOf('loadMainSettings()'));
-    expect(source.indexOf('migrateLegacyUserData(app.getPath(\'userData\'))')).toBeLessThan(source.indexOf('void rustSidecar.start()'));
+    expect(source).toContain('startSidecarAndDeferCredentialSync(');
+    expect(source.indexOf('migrateLegacyUserData(app.getPath(\'userData\'))')).toBeLessThan(source.indexOf('startSidecarAndDeferCredentialSync('));
   });
 
   it('keeps all local inference clients out of the browser boot graph', () => {

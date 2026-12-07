@@ -5,7 +5,7 @@ const { spawn, execFileSync } = require('node:child_process');
 const assert = require('node:assert/strict');
 const binary = process.env.OYVYO_SIDECAR_PATH; assert.ok(binary && fs.existsSync(binary));
 assert.ok(['darwin','linux'].includes(process.platform));
-const output = path.resolve(process.env.OYVYO_INBOX_REPORT_DIR || 'docs/evidence/complete-agent-architecture/native-inbox');
+const output = path.resolve(process.env.OYVYO_INBOX_REPORT_DIR || '.local/evidence/complete-agent-architecture/native-inbox');
 fs.mkdirSync(output, { recursive: true }); assert.ok(!fs.existsSync(path.join(output, 'frozen-before-run.json')), 'Use a fresh report directory');
 const hash = file => crypto.createHash('sha256').update(fs.readFileSync(file)).digest('hex');
 const report = { schemaVersion: 1, createdAt: new Date().toISOString(), acceptance: 'not-attested', scriptSha256: hash(__filename), candidateSha256: hash(binary), rawProtocolBypassesSdk: true, actualQwenWorkers: true, publicSyntheticPrompts: true, noBrowserOrQualityClaim: true,

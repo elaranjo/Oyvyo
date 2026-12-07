@@ -93,28 +93,30 @@ export class NewTabService {
 
   public async addShortcut(
     context: ProfileContext,
-    shortcut: { title: string; url: string; bookmarkId?: string; favicon?: string }
+    shortcut: { title: string; url: string; bookmarkId?: string; favicon?: string },
+    isCurrent: () => boolean = () => true
   ): Promise<NewTabShortcut> {
     const store = await this.getStoreForContext(context);
-    return store.addShortcut(shortcut);
+    return store.addShortcut(shortcut, isCurrent);
   }
 
-  public async removeShortcut(context: ProfileContext, id: string): Promise<boolean> {
+  public async removeShortcut(context: ProfileContext, id: string, isCurrent: () => boolean = () => true): Promise<boolean> {
     const store = await this.getStoreForContext(context);
-    return store.removeShortcut(id);
+    return store.removeShortcut(id, isCurrent);
   }
 
-  public async reorderShortcuts(context: ProfileContext, ids: string[]): Promise<boolean> {
+  public async reorderShortcuts(context: ProfileContext, ids: string[], isCurrent: () => boolean = () => true): Promise<boolean> {
     const store = await this.getStoreForContext(context);
-    return store.reorderShortcuts(ids);
+    return store.reorderShortcuts(ids, isCurrent);
   }
 
   public async updatePreferences(
     context: ProfileContext,
-    prefs: Partial<NewTabPreferences>
+    prefs: Partial<NewTabPreferences>,
+    isCurrent: () => boolean = () => true
   ): Promise<NewTabPreferences> {
     const store = await this.getStoreForContext(context);
-    return store.updatePreferences(prefs);
+    return store.updatePreferences(prefs, isCurrent);
   }
 
   public closeAll(): void {

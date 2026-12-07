@@ -11,7 +11,7 @@ const { Transform } = require('node:stream');
 const { RustSidecarClient } = require('../../dist/core/rust_sidecar_client');
 
 const binary = path.resolve(process.env.OYVYO_SIDECAR_PATH || 'target/release/oyvyo-agent');
-const output = path.resolve(process.env.OYVYO_VERIFIED_CONSUMER_REPORT_DIR || 'docs/evidence/complete-agent-architecture/verified-model-consumer/native-compatibility');
+const output = path.resolve(process.env.OYVYO_VERIFIED_CONSUMER_REPORT_DIR || '.local/evidence/complete-agent-architecture/verified-model-consumer/native-compatibility');
 assert.ok(fs.existsSync(binary));
 fs.mkdirSync(output, { recursive: true });
 assert.ok(!fs.existsSync(path.join(output, 'frozen-before-run.json')), 'Use a fresh report directory');

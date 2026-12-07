@@ -435,7 +435,7 @@ export class AgentPrivateInputs {
         // prose. Generic PII heuristics can mistake the timestamp in a tab ID
         // for a valid payment number. Only exempt the exact host-bound IDs.
         return trustedScopeId && /^[A-Za-z0-9_-]{3,128}$/.test(item) &&
-          (item === this.#scope.tabId || item === this.#scope.profileId);
+          (item === this.#scope.tabId || item === this.#scope.profileId || item === this.#taskId);
       }
       if (['function', 'symbol', 'bigint'].includes(typeof item)) return false;
       if (!item || typeof item !== 'object') return true;
@@ -444,7 +444,7 @@ export class AgentPrivateInputs {
       try {
         if (Array.isArray(item)) return item.every(child => visit(child));
         return Object.entries(item).every(([key, child]) => redactAgentPropertyName(sanitizeString(key), protectedValues) === key &&
-          visit(child, item === value && ['tabId', 'profileId', 'windowId'].includes(key)));
+          visit(child, (item === value && ['tabId', 'profileId', 'windowId'].includes(key)) || (key === 'task_id' && child === this.#taskId)));
       } finally { active.delete(item); }
     };
     return visit(value);

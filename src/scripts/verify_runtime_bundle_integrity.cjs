@@ -9,7 +9,7 @@ const models = process.env.OYVYO_MODELS_DIR; assert.ok(models && fs.existsSync(m
 assert.ok(['darwin', 'linux'].includes(process.platform));
 const hash = p => crypto.createHash('sha256').update(fs.readFileSync(p)).digest('hex');
 const root = fs.mkdtempSync(path.join(os.tmpdir(), 'oyvyo-runtime-integrity-'));
-const output = path.resolve(process.env.OYVYO_RUNTIME_BUNDLE_REPORT_DIR || 'docs/evidence/complete-agent-architecture/native-runtime-integrity/native-final');
+const output = path.resolve(process.env.OYVYO_RUNTIME_BUNDLE_REPORT_DIR || '.local/evidence/complete-agent-architecture/native-runtime-integrity/native-final');
 fs.mkdirSync(output, { recursive: true }); assert.ok(!fs.existsSync(path.join(output, 'frozen-before-run.json')), 'Use a fresh report directory');
 const manifest = JSON.parse(fs.readFileSync(path.join(path.dirname(runtime), 'oyvyo-runtime-manifest.json'), 'utf8'));
 const originals = Object.fromEntries(['oyvyo-runtime-manifest.json', ...Object.keys(manifest.files)].map(name => [name, hash(path.join(path.dirname(runtime), name))]));

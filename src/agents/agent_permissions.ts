@@ -91,12 +91,13 @@ export function isExplicitlySensitiveElement(element?: ElementContextInfo): bool
   if (!element) return false;
   if (element.inputType === 'password') return true;
 
+  const isNavigationTarget = isSearchOrNavigationElement(element);
+
   const combined = [
     element.name ?? '',
     element.placeholder ?? '',
-    element.ariaLabel ?? '',
     element.semanticHint ?? '',
-    element.text ?? ''
+    ...(isNavigationTarget ? [] : [element.ariaLabel ?? '', element.text ?? ''])
   ].join(' ');
 
   return containsAnyKeyword(combined, SENSITIVE_KEYWORDS);

@@ -15,6 +15,10 @@ import {
   createSecureBrowserWindowOptions,
 } from '../security/web_content_config';
 import type { ProfileContext } from '../profiles/schemas';
+import type { BrowserManager } from '../core/browser_manager';
+import type { HistoryService } from '../history/history_service';
+import type { SessionCoordinator } from '../session/session_coordinator';
+import type { PageToolsDispatcher } from '../tools/page_tools_dispatcher';
 import { windowContextRegistry } from '../profiles/window_context_registry';
 import { isGoogleAuthUrl, isProtectedAuthUrl } from '../security/protected_auth';
 import { safeErrorNameForLog, sanitizeUrlForLog } from '../security/log_redaction';
@@ -30,7 +34,6 @@ import type {
   CertErrorDetails,
 } from '../navigation/types';
 import { classifyOriginSecurity } from '../navigation/origin_security';
-import { pageToolsDispatcher } from '../tools/page_tools_dispatcher';
 import { findSessionManager } from '../tools/find_session';
 import { internalPageRegistry } from '../security/internal_page_registry';
 import { getNavigableUrl, resolveOmniboxInput } from '../navigation/input_resolver';
@@ -208,9 +211,10 @@ export interface TabsRuntime {
   getMainWindow: () => BrowserWindow | null;
   getWindowById?: (windowId: string) => BrowserWindow | null;
   isBusy: () => boolean;
-  getBrowserManager?: () => any;
-  getHistoryService?: () => any;
-  getSessionCoordinator?: () => any;
+  getBrowserManager?: () => BrowserManager | undefined;
+  getHistoryService?: () => HistoryService | undefined;
+  getSessionCoordinator?: () => SessionCoordinator | undefined;
+  getPageToolsDispatcher?: () => Pick<PageToolsDispatcher, 'attachTabEventListeners' | 'applyEffectiveZoom'>;
   getBrowserSession?: (partition?: string) => Session;
   openTabInNewWindow?: (tab: BrowserTab, context: ProfileContext) => Promise<boolean> | boolean;
 }
@@ -218,9 +222,9 @@ export interface TabsRuntime {
 let tabsRuntime: TabsRuntime = {
   getMainWindow: () => null,
   isBusy: () => false,
-  getBrowserManager: () => null,
-  getHistoryService: () => null,
-  getSessionCoordinator: () => null,
+  getBrowserManager: () => undefined,
+  getHistoryService: () => undefined,
+  getSessionCoordinator: () => undefined,
 };
 
 export function registerTabsRuntime(runtime: TabsRuntime): void {
@@ -1193,8 +1197,45 @@ export function handleTabKeyboardShortcut(input: {
   return false;
 }
 
-export function getBrowserTabs(): Map<string, BrowserTab> {
-  return browserTabs;
+export function getBrowserTabs(): ReadonlyMap<string, BrowserTab> {
+  // Compatibility read API. Callers receive a point-in-time snapshot and can
+  // never mutate the registry's backing Map.
+  return new Map(browserTabs);
+}
+
+export function getBrowserTab(tabId: string): BrowserTab | undefined {
+  return browserTabs.get(tabId);
+}
+
+export function getBrowserTabsSnapshot(): readonly BrowserTab[] {
+  return [...browserTabs.values()];
+}
+
+export function getBrowserTabsForWindow(windowId: string): readonly BrowserTab[] {
+  return orderedTabIdsForWindow(windowId).flatMap(id => {
+    const tab = browserTabs.get(id);
+    return tab ? [tab] : [];
+  });
+}
+
+export function getBrowserTabCount(): number {
+  return browserTabs.size;
+}
+
+/** Test/smoke isolation seam; production mutations go through tab commands. */
+export function resetBrowserTabsForTests(): void {
+  browserTabs.clear();
+}
+
+/** Narrow fixture seam for boundary smokes that must simulate a stale owner. */
+export function replaceBrowserTabForTests(tabId: string, tab: BrowserTab): void {
+  if (!browserTabs.has(tabId)) throw new Error(`Cannot replace unregistered tab ${tabId}`);
+  browserTabs.set(tabId, tab);
+}
+
+export function registerBrowserTabForTests(tab: BrowserTab): void {
+  if (browserTabs.has(tab.id)) throw new Error(`Test tab ${tab.id} is already registered`);
+  browserTabs.set(tab.id, tab);
 }
 
 function orderedTabIdsForWindow(windowId: string): string[] {
@@ -1847,7 +1888,7 @@ export function createTab(
   const inputSourceId = inputContents.id;
   tabInputSourceId.set(tab, inputSourceId);
   targetWindow.contentView.addChildView(view);
-  pageToolsDispatcher.attachTabEventListeners(tab, context?.id || 'default');
+  tabsRuntime.getPageToolsDispatcher?.().attachTabEventListeners(tab, context?.id || 'default');
 
   const openGoogleAuthInTab = (details: { url: string }) => {
     const newTabId = createTab(details.url, context, {
@@ -2912,7 +2953,7 @@ export function switchToTab(tabId: string): boolean {
     });
 
   const ctx = windowContextRegistry.getContextForSender(tab.view.webContents) ?? windowContextRegistry.getContextForWindow(mainWindow);
-  pageToolsDispatcher.applyEffectiveZoom(tab, ctx?.id || 'default');
+  tabsRuntime.getPageToolsDispatcher?.().applyEffectiveZoom(tab, ctx?.id || 'default');
 
   // Position all WebContentsViews correctly, accounting for panel width and dynamic toolbar height
   updateAllTabsBounds();
@@ -3470,7 +3511,7 @@ export async function closeTabAndWait(
 export function captureTerminalWindowClose(scope: BrowserToolScope, dispatch: BrowserToolDispatchReceipt):
   { readonly preparation: TerminalWindowCloseEvidence; readback: () => TerminalWindowCloseEvidence | undefined; dispose: () => void } | undefined {
   scope = { ...scope }; dispatch = structuredClone(dispatch);
-  const policy = getTaskLastTabClosePolicy(scope), source = getBrowserTabs().get(scope.tab_id), owner = source && getMainWindowRef(source.id), contents = source?.view?.webContents;
+  const policy = getTaskLastTabClosePolicy(scope), source = browserTabs.get(scope.tab_id), owner = source && getMainWindowRef(source.id), contents = source?.view?.webContents;
   const digest = browserToolCommandDigest({ tool: 'tab_close', tab_id: scope.tab_id });
   if (!policy || policy.policy !== 'close-window' || !source || !owner || !contents ||
       !isBrowserToolDispatchReceipt(dispatch, { scope, actionId: dispatch.action_id, digest })) return undefined;
@@ -3485,14 +3526,14 @@ export function captureTerminalWindowClose(scope: BrowserToolScope, dispatch: Br
   return { get preparation() { return structuredClone(preparation); }, dispose, readback: () => {
     try {
     if (disposed || navigated || invalidated) return undefined;
-    const registered = getBrowserTabs().get(scope.tab_id);
+    const registered = browserTabs.get(scope.tab_id);
     if (registered && (registered !== source || registered.view?.webContents !== contents)) return reject();
     if (!owner.isDestroyed() && tabDomain.getWindow(scope.window_id)?.closingPolicy !== 'close-window') return reject();
     if (!owner.isDestroyed()) {
       const ownerProfile = windowContextRegistry.getContextForWindow(owner);
       if (ownerProfile?.id !== scope.profile_id || ownerProfile.partition !== source.partition || ownerProfile.status !== 'active') return reject();
     }
-    const tabs = [...getBrowserTabs().values()].filter(tab => tab.windowId === scope.window_id);
+    const tabs = getBrowserTabsForWindow(scope.window_id);
     if (tabs.length > 128 || tabs.some(tab => {
       const wc = tab.view?.webContents, context = wc && windowContextRegistry.getContextForSender(wc);
       return !wc || wc.isDestroyed() || tab.profileId !== scope.profile_id || tab.partition !== source.partition || getMainWindowRef(tab.id) !== owner ||

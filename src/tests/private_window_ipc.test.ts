@@ -19,7 +19,7 @@ function registeredCaller() {
   const win = { id: 9031, webContents: sender, isDestroyed: () => false } as any;
   const context = { id: 'profile-alpha', name: 'Alpha', partition: 'persist:alpha', status: 'active' } as any;
   windowContextRegistry.bindWindow(win, context);
-  return { event: { sender, senderFrame: frame }, context };
+  return { event: { sender, senderFrame: frame }, context, sender, frame };
 }
 
 describe('private window IPC', () => {
@@ -43,5 +43,34 @@ describe('private window IPC', () => {
     windowContextRegistry.clear();
     await expect(handlers.get('private-window-open')!(caller.event)).resolves.toEqual({ success: false, error: 'UNAUTHORIZED_CONTEXT' });
     expect(open).not.toHaveBeenCalled();
+  });
+
+  it('rejects subframes and destroyed senders before invoking the window factory', async () => {
+    const caller = registeredCaller();
+    const open = vi.fn(async () => true);
+    registerPrivateWindowIpcHandler(open);
+
+    await expect(handlers.get('private-window-open')!({
+      ...caller.event,
+      senderFrame: { ...caller.frame, parent: caller.frame },
+    })).resolves.toEqual({ success: false, error: 'UNAUTHORIZED_CONTEXT' });
+
+    caller.sender.isDestroyed = () => true;
+    await expect(handlers.get('private-window-open')!(caller.event))
+      .resolves.toEqual({ success: false, error: 'UNAUTHORIZED_CONTEXT' });
+    expect(open).not.toHaveBeenCalled();
+  });
+
+  it('does not return a private-window result to a sender that closed during creation', async () => {
+    const caller = registeredCaller();
+    let complete!: (value: boolean) => void;
+    const open = vi.fn(() => new Promise<boolean>((resolve) => { complete = resolve; }));
+    registerPrivateWindowIpcHandler(open);
+    const pending = handlers.get('private-window-open')!(caller.event);
+
+    caller.sender.isDestroyed = () => true;
+    complete(true);
+
+    await expect(pending).resolves.toEqual({ success: false, error: 'UNAUTHORIZED_CONTEXT' });
   });
 });

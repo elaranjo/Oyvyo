@@ -7,6 +7,11 @@ import typescript from '@typescript-eslint/eslint-plugin';
 import typescriptParser from '@typescript-eslint/parser';
 
 const sourceFiles = ['src/**/*.{ts,tsx}'];
+const releaseScriptFiles = [
+  'src/scripts/agent_candidate_gate.cjs',
+  'src/scripts/verify_packaged_resources.cjs',
+  'src/scripts/verify_installation_receipt.cjs',
+];
 
 export default [
   {
@@ -53,6 +58,19 @@ export default [
       'react-x/no-clone-element': 'off',
       '@typescript-eslint/no-explicit-any': 'off',
       '@typescript-eslint/explicit-module-boundary-types': 'off',
+    },
+  },
+  {
+    files: releaseScriptFiles,
+    languageOptions: {
+      ecmaVersion: 2022,
+      sourceType: 'commonjs',
+      globals: { ...globals.node, ...globals.es2022 },
+    },
+    rules: {
+      ...js.configs.recommended.rules,
+      ...prettier.rules,
+      'no-console': 'off',
     },
   },
 ];

@@ -1,10 +1,10 @@
 /* Correlate opt-in, content-free IPC and transport durations from selected runs. */
 const fs = require('node:fs');
 const path = require('node:path');
-const crypto = require('node:crypto');
 const assert = require('node:assert/strict');
 
-const directory = path.resolve('docs/evidence/complete-agent-architecture/boot-external-models-20261128');
+const fixture = JSON.parse(fs.readFileSync(path.join(__dirname, 'fixtures', 'real-delivery-baseline.json'), 'utf8'));
+assert.equal(fixture.schemaVersion, 1);
 const files = [2, 3, 4].map(n => `real-openai-navigation-https-${n}.json`);
 const PLANNING_PHASES = new Set(['local_planning', 'external_planning', 'local_assistance_review', 'external_assistance_review']);
 
@@ -74,10 +74,10 @@ function correlate(report) {
 function build() {
   return { schemaVersion: 1, scope: 'Selected HTTPS synthetic navigation runs on one macOS candidate with real OpenAI. Request IDs are local to each process. Transport duration includes client setup, network, provider and parsing; outside-transport duration includes queue, IPC, local work and transport millisecond truncation. Totals are sums of durations, not proven non-overlapping wall time. Missing, duplicate, rejected and anomalous records are excluded.',
     runs: files.map(file => {
-      const bytes = fs.readFileSync(path.join(directory, file));
-      const report = JSON.parse(bytes.toString('utf8'));
+      const report = fixture.reports[file];
+      assert.ok(report, `Missing reviewed fixture: ${file}`);
       assert.equal(report.realProviderChat?.outcome, 'completed', file);
-      return { evidence: file, sha256: crypto.createHash('sha256').update(bytes).digest('hex'),
+      return { evidence: file, sha256: report.sourceSha256,
         deliveryMs: report.realProviderChat.terminalMs, ...correlate(report) };
     }) };
 }

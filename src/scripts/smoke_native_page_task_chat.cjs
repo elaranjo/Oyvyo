@@ -9,7 +9,7 @@ const assert = require('node:assert/strict');
 assert.ok(process.env.OYVYO_PAGE_TASK_REPORT_DIR);const reportDir=path.resolve(process.env.OYVYO_PAGE_TASK_REPORT_DIR);fs.mkdirSync(reportDir,{recursive:true});assert.ok(!fs.existsSync(path.join(reportDir,'frozen-before-run.json')));
 const temp = fs.mkdtempSync(path.join(os.tmpdir(), 'oyvyo-native-chat-')); app.setPath('userData', temp);
 const { pageToolsDispatcher } = require('../../dist/tools/page_tools_dispatcher');
-const { getBrowserTabs, registerTabsRuntime } = require('../../dist/main/tabs');
+const { getBrowserTabs, registerTabsRuntime , resetBrowserTabsForTests} = require('../../dist/main/tabs');
 const { windowContextRegistry } = require('../../dist/profiles/window_context_registry');
 const { RustSidecarClient } = require('../../dist/core/rust_sidecar_client');
 const { BrowserManager } = require('../../dist/core/browser_manager');
@@ -147,7 +147,7 @@ const originalClipboardWrite = clipboard.writeText, originalSaveDialog = dialog.
   finally {
     if (manager) await manager.disconnect(); if (client) await client.stop(1500);
     clipboard.writeText = originalClipboardWrite; dialog.showSaveDialog = originalSaveDialog; pageToolsDispatcher.setAgentStatus(false, 'USER');
-    sharedPermissionManager.setRequestHandler(undefined);registerChatRuntime({ getExtensions: () => null, appendSessionLog: () => {} }); getBrowserTabs().clear(); registerTabsRuntime({ getMainWindow: () => null, isBusy: () => false });
+    sharedPermissionManager.setRequestHandler(undefined);registerChatRuntime({ getExtensions: () => null, appendSessionLog: () => {} }); resetBrowserTabsForTests(); registerTabsRuntime({ getMainWindow: () => null, isBusy: () => false });
     if (view && !view.webContents.isDestroyed()) view.webContents.close(); if (owner && !owner.isDestroyed()) owner.destroy();
     if (server) await new Promise(resolve => server.close(resolve)); fs.rmSync(temp, { recursive: true, force: true }); app.exit(process.exitCode || 0);
   }

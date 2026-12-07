@@ -14,7 +14,8 @@ import {
   createTab,
   switchToTab,
   closeTabAndWait,
-  getBrowserTabs,
+  getBrowserTab,
+  getBrowserTabCount,
   reorderTabs,
   reopenClosedTab,
   switchNextTab,
@@ -75,6 +76,7 @@ import {
   validateTabPreferencesUpdate,
   validateTabCreateOptions,
   validateTabIdList,
+  validateTabId,
   validateTabCycleOptions,
   validateTabDuplicateOptions,
   validateBrowserBounds,
@@ -130,11 +132,29 @@ export function registerIpcHandlers(deps: IpcDeps): void {
     const senderWindowId = getTabWindowIdForWebContents(event?.sender);
     if (!senderWindowId || senderWindowId !== `window-${ownerWindow.id}`) return null;
     if (!tabId) return context;
-    const tab = getBrowserTabs().get(tabId);
+    const tab = getBrowserTab(tabId);
     if (!tab) return null;
     if (tab.windowId !== senderWindowId) return null;
     const tabContext = tab.view?.webContents ? windowContextRegistry.getContextForSender(tab.view.webContents) : undefined;
     return tabContext?.id === context.id && tabContext.partition === context.partition ? context : null;
+  };
+  const captureAuthorizedTab = (event: any, tabId: string) => {
+    const caller = resolveTrustedBrowserCaller(event);
+    const context = caller && getAuthorizedTabContext(event, tabId);
+    const windowId = caller ? getTabWindowIdForWebContents(caller.sender) : undefined;
+    const tab = context ? getBrowserTab(tabId) : undefined;
+    if (!caller || !context || !windowId || !tab || tab.windowId !== windowId || !tab.view?.webContents || tab.view.webContents.isDestroyed()) {
+      return null;
+    }
+    return { caller, context, tabId, tab, webContents: tab.view.webContents, windowId };
+  };
+  const isAuthorizedTabCurrent = (event: any, snapshot: NonNullable<ReturnType<typeof captureAuthorizedTab>>) => {
+    const currentContext = getAuthorizedTabContext(event, snapshot.tabId);
+    const currentTab = getBrowserTab(snapshot.tabId);
+    return isTrustedBrowserCallerCurrent(event, snapshot.caller) && currentContext?.id === snapshot.context.id &&
+      currentContext.partition === snapshot.context.partition && currentTab === snapshot.tab &&
+      currentTab.windowId === snapshot.windowId && currentTab.view?.webContents === snapshot.webContents &&
+      !snapshot.webContents.isDestroyed();
   };
   const getAuthorizedDomainWindow = (event: any, windowId: unknown) => {
     const context = getAuthorizedTabContext(event);
@@ -152,7 +172,7 @@ export function registerIpcHandlers(deps: IpcDeps): void {
     const windowId = getTabWindowIdForWebContents(event.sender);
     if (!windowId) return null;
     const tabId = getActiveTabIdForWindow(windowId);
-    const tab = tabId ? getBrowserTabs().get(tabId) : undefined;
+    const tab = tabId ? getBrowserTab(tabId) : undefined;
     return tab?.windowId === windowId ? tab : null;
   };
   const rejectIfAgentBusy = (event: any, tabId?: string) => {
@@ -228,7 +248,7 @@ export function registerIpcHandlers(deps: IpcDeps): void {
     if (!isTrustedBrowserCallerCurrent(event, initialCaller)) {
       return { success: false, tabId: '', error: 'UNAUTHORIZED_CONTEXT' };
     }
-    const tab = getBrowserTabs().get(tabId);
+    const tab = getBrowserTab(tabId);
     if (!tab || tab.windowId !== senderWindow.windowId) {
       // The caller may have closed its window while waiting for Chromium to settle.
       return { success: false, tabId: '', error: 'WINDOW_UNAVAILABLE' };
@@ -241,7 +261,7 @@ export function registerIpcHandlers(deps: IpcDeps): void {
   });
 
   ipcMain.handle('tab-close', async (_event, tabId: string, options?: any) => {
-    if (typeof tabId !== 'string' || !tabId.trim()) return { success: false, error: 'INVALID_ARGUMENT' };
+    if (!validateTabId(tabId)) return { success: false, error: 'INVALID_ARGUMENT' };
     const caller = resolveTrustedBrowserCaller(_event);
     if (!caller || !getAuthorizedTabContext(_event, tabId)) return { success: false, error: 'UNAUTHORIZED_CONTEXT' };
     const parsedOptions = parseMutationOptions(options);
@@ -254,7 +274,7 @@ export function registerIpcHandlers(deps: IpcDeps): void {
     }
     await waitForTabCdpIdle();
     if (!isTrustedBrowserCallerCurrent(_event, caller)) return { success: false, error: 'UNAUTHORIZED_CONTEXT' };
-    if (getBrowserTabs().size === 0) {
+    if (getBrowserTabCount() === 0) {
       return { success: true };
     }
     notifyTabsList();
@@ -263,11 +283,16 @@ export function registerIpcHandlers(deps: IpcDeps): void {
   });
 
   ipcMain.handle('tab-switch', async (_event, tabId: string) => {
-    if (typeof tabId !== 'string' || !tabId.trim() || !getAuthorizedTabContext(_event, tabId)) return { success: false, error: 'UNAUTHORIZED_CONTEXT' };
+    if (!validateTabId(tabId)) return { success: false, error: 'INVALID_ARGUMENT' };
+    const snapshot = captureAuthorizedTab(_event, tabId);
+    if (!snapshot) return { success: false, error: 'UNAUTHORIZED_CONTEXT' };
     if (!switchToTab(tabId)) {
       return { success: false };
     }
     await waitForTabCdpIdle();
+    if (!isAuthorizedTabCurrent(_event, snapshot)) {
+      return { success: false, error: 'UNAUTHORIZED_CONTEXT' };
+    }
     // Send updated tab list with new active tab
     notifyTabsList();
 
@@ -329,11 +354,11 @@ export function registerIpcHandlers(deps: IpcDeps): void {
   });
 
   ipcMain.handle('smoke:crash-tab', async (event, tabId: unknown) => {
-    if (process.env.OYVYO_BROWSER_SMOKE_DIAGNOSTICS !== '1' || typeof tabId !== 'string' || !tabId.trim()) {
+    if (process.env.OYVYO_BROWSER_SMOKE_DIAGNOSTICS !== '1' || !validateTabId(tabId)) {
       return { success: false, error: 'UNAVAILABLE' };
     }
     const context = getAuthorizedTabContext(event, tabId);
-    const tab = context ? getBrowserTabs().get(tabId) : undefined;
+    const tab = context ? getBrowserTab(tabId) : undefined;
     if (!context || !tab || tab.profileId !== context.id || tab.partition !== context.partition || tab.view.webContents.isDestroyed()) {
       return { success: false, error: 'UNAUTHORIZED_CONTEXT' };
     }
@@ -355,51 +380,63 @@ export function registerIpcHandlers(deps: IpcDeps): void {
   });
 
   ipcMain.handle('tab-duplicate', async (event, tabId: unknown, options?: any) => {
-    if (typeof tabId !== 'string' || !tabId.trim()) return { success: false, error: 'INVALID_ARGUMENT' };
-    if (!getAuthorizedTabContext(event, tabId)) return { success: false, error: 'UNAUTHORIZED_CONTEXT' };
+    if (!validateTabId(tabId)) return { success: false, error: 'INVALID_ARGUMENT' };
+    const snapshot = captureAuthorizedTab(event, tabId);
+    if (!snapshot) return { success: false, error: 'UNAUTHORIZED_CONTEXT' };
     if (!validateTabDuplicateOptions(options)) return { success: false, error: 'INVALID_ARGUMENT' };
     const busy = rejectIfAgentBusy(event, tabId);
     if (busy) return busy;
     const newTabId = duplicateTab(tabId, options?.activation === 'background' ? 'background' : 'foreground', Boolean(options?.confirmSensitive));
-    if (newTabId) await waitForTabCdpIdle();
+    if (newTabId) {
+      await waitForTabCdpIdle();
+      const newTab = getBrowserTab(newTabId);
+      if (!isTrustedBrowserCallerCurrent(event, snapshot.caller) || !getAuthorizedTabContext(event, newTabId) ||
+          !newTab || newTab.windowId !== snapshot.windowId || newTab.view?.webContents?.isDestroyed()) {
+        return { success: false, error: 'UNAUTHORIZED_CONTEXT' };
+      }
+    }
     return newTabId ? { success: true, tabId: newTabId } : { success: false, error: 'NOT_FOUND' };
   });
 
   ipcMain.handle('tab-pin', async (event, tabId: unknown, pinned: unknown, expectedRevision?: unknown) => {
-    if (typeof tabId !== 'string' || typeof pinned !== 'boolean' || (expectedRevision !== undefined && (!Number.isSafeInteger(expectedRevision) || (expectedRevision as number) < 0))) return { success: false, error: 'INVALID_ARGUMENT' };
+    if (!validateTabId(tabId) || typeof pinned !== 'boolean' || (expectedRevision !== undefined && (!Number.isSafeInteger(expectedRevision) || (expectedRevision as number) < 0))) return { success: false, error: 'INVALID_ARGUMENT' };
     if (!getAuthorizedTabContext(event, tabId)) return { success: false, error: 'UNAUTHORIZED_CONTEXT' };
     const ok = setTabPinned(tabId, pinned, typeof expectedRevision === 'number' ? expectedRevision : undefined);
     return ok ? { success: true } : { success: false, error: 'STALE_OR_NOT_FOUND' };
   });
 
   ipcMain.handle('tab-mute', async (event, tabId: unknown, muted: unknown, expectedRevision?: unknown) => {
-    if (typeof tabId !== 'string' || typeof muted !== 'boolean' || (expectedRevision !== undefined && (!Number.isSafeInteger(expectedRevision) || (expectedRevision as number) < 0))) return { success: false, error: 'INVALID_ARGUMENT' };
+    if (!validateTabId(tabId) || typeof muted !== 'boolean' || (expectedRevision !== undefined && (!Number.isSafeInteger(expectedRevision) || (expectedRevision as number) < 0))) return { success: false, error: 'INVALID_ARGUMENT' };
     if (!getAuthorizedTabContext(event, tabId)) return { success: false, error: 'UNAUTHORIZED_CONTEXT' };
     const ok = setTabMuted(tabId, muted, typeof expectedRevision === 'number' ? expectedRevision : undefined);
     return ok ? { success: true, mediaState: getTabMediaState(tabId) } : { success: false, error: 'STALE_OR_NOT_FOUND' };
   });
 
   ipcMain.handle('tab-close-others', async (event, tabId: unknown, options?: any) => {
-    if (typeof tabId !== 'string') return { success: false, error: 'INVALID_ARGUMENT' };
-    if (!getAuthorizedTabContext(event, tabId)) return { success: false, error: 'UNAUTHORIZED_CONTEXT' };
+    if (!validateTabId(tabId)) return { success: false, error: 'INVALID_ARGUMENT' };
+    const snapshot = captureAuthorizedTab(event, tabId);
+    if (!snapshot) return { success: false, error: 'UNAUTHORIZED_CONTEXT' };
     const parsedOptions = parseMutationOptions(options);
     if (!parsedOptions.valid) return { success: false, error: 'INVALID_ARGUMENT' };
     const busy = rejectIfAgentBusy(event, tabId);
     if (busy) return busy;
     const result = await closeOtherTabs(tabId, { includePinned: Boolean(parsedOptions.value.includePinned), expectedRevision: parsedOptions.value.expectedRevision, confirmSensitive: Boolean(parsedOptions.value.confirmSensitive), confirmBeforeUnload: Boolean(parsedOptions.value.confirmBeforeUnload) });
     await waitForTabCdpIdle();
+    if (!isAuthorizedTabCurrent(event, snapshot)) return { success: false, error: 'UNAUTHORIZED_CONTEXT' };
     return result;
   });
 
   ipcMain.handle('tab-close-right', async (event, tabId: unknown, options?: any) => {
-    if (typeof tabId !== 'string') return { success: false, error: 'INVALID_ARGUMENT' };
-    if (!getAuthorizedTabContext(event, tabId)) return { success: false, error: 'UNAUTHORIZED_CONTEXT' };
+    if (!validateTabId(tabId)) return { success: false, error: 'INVALID_ARGUMENT' };
+    const snapshot = captureAuthorizedTab(event, tabId);
+    if (!snapshot) return { success: false, error: 'UNAUTHORIZED_CONTEXT' };
     const parsedOptions = parseMutationOptions(options);
     if (!parsedOptions.valid) return { success: false, error: 'INVALID_ARGUMENT' };
     const busy = rejectIfAgentBusy(event, tabId);
     if (busy) return busy;
     const result = await closeTabsToRight(tabId, { includePinned: Boolean(parsedOptions.value.includePinned), expectedRevision: parsedOptions.value.expectedRevision, confirmSensitive: Boolean(parsedOptions.value.confirmSensitive), confirmBeforeUnload: Boolean(parsedOptions.value.confirmBeforeUnload) });
     await waitForTabCdpIdle();
+    if (!isAuthorizedTabCurrent(event, snapshot)) return { success: false, error: 'UNAUTHORIZED_CONTEXT' };
     return result;
   });
 
@@ -407,11 +444,16 @@ export function registerIpcHandlers(deps: IpcDeps): void {
     if (!isRecord(payload) || !validateTabMutationOptions(payload, true)) {
       return { success: false, error: 'INVALID_ARGUMENT' };
     }
-    if (payload.tabIds.some((id: string) => !getAuthorizedTabContext(event, id))) return { success: false, error: 'UNAUTHORIZED_CONTEXT' };
+    const caller = resolveTrustedBrowserCaller(event);
+    const owner = caller && getAuthorizedDomainWindow(event, undefined);
+    if (!caller || !owner || payload.tabIds.some((id: string) => !getAuthorizedTabContext(event, id))) return { success: false, error: 'UNAUTHORIZED_CONTEXT' };
     const busy = rejectIfAgentBusy(event, payload.tabIds[0]);
     if (busy) return busy;
     const result = await closeTabs(payload.tabIds, { includePinned: Boolean(payload.includePinned), expectedRevision: payload.expectedRevision, confirmSensitive: Boolean(payload.confirmSensitive), confirmBeforeUnload: Boolean(payload.confirmBeforeUnload) });
     await waitForTabCdpIdle();
+    const currentOwner = getAuthorizedDomainWindow(event, owner.windowId);
+    if (!isTrustedBrowserCallerCurrent(event, caller) || currentOwner?.context.id !== owner.context.id ||
+        currentOwner.context.partition !== owner.context.partition) return { success: false, error: 'UNAUTHORIZED_CONTEXT' };
     return result;
   });
 
@@ -436,34 +478,52 @@ export function registerIpcHandlers(deps: IpcDeps): void {
   });
 
   ipcMain.handle('tab-group-move', async (event, tabId: unknown, groupId: unknown) => {
-    if (typeof tabId !== 'string' || (groupId !== null && typeof groupId !== 'string')) return { success: false, error: 'INVALID_ARGUMENT' };
+    if (!validateTabId(tabId) || (groupId !== null && typeof groupId !== 'string')) return { success: false, error: 'INVALID_ARGUMENT' };
     if (!getAuthorizedTabContext(event, tabId)) return { success: false, error: 'UNAUTHORIZED_CONTEXT' };
     return moveTabToGroup(tabId, groupId as string | null) ? { success: true } : { success: false, error: 'INVALID_ARGUMENT' };
   });
 
   ipcMain.handle('tab-transfer-window', async (event, tabId: unknown, targetWindowId: unknown, expectedRevision?: unknown) => {
-    if (typeof tabId !== 'string' || typeof targetWindowId !== 'string' || !targetWindowId.trim()) return { success: false, error: 'INVALID_ARGUMENT' };
+    if (!validateTabId(tabId) || !validateTabId(targetWindowId)) return { success: false, error: 'INVALID_ARGUMENT' };
     if (!validateRevision(expectedRevision)) return { success: false, error: 'INVALID_ARGUMENT' };
-    if (!getAuthorizedTabContext(event, tabId)) return { success: false, error: 'UNAUTHORIZED_CONTEXT' };
+    const snapshot = captureAuthorizedTab(event, tabId);
+    if (!snapshot) return { success: false, error: 'UNAUTHORIZED_CONTEXT' };
     const busy = rejectIfAgentBusy(event, tabId);
     if (busy) return busy;
-    if (!getAuthorizedDomainWindow(event, targetWindowId)) return { success: false, error: 'UNAUTHORIZED_CONTEXT' };
+    const targetOwner = getAuthorizedDomainWindow(event, targetWindowId);
+    if (!targetOwner || targetOwner.context.id !== snapshot.context.id || targetOwner.context.partition !== snapshot.context.partition) {
+      return { success: false, error: 'UNAUTHORIZED_CONTEXT' };
+    }
     const success = transferTabToWindow(tabId, targetWindowId, typeof expectedRevision === 'number' ? expectedRevision : undefined);
-    if (success) await waitForTabCdpIdle();
+    if (success) {
+      await waitForTabCdpIdle();
+      const currentOwner = getAuthorizedDomainWindow(event, targetWindowId);
+      const transferredTab = getBrowserTab(tabId);
+      if (!isTrustedBrowserCallerCurrent(event, snapshot.caller) || currentOwner?.context.id !== snapshot.context.id ||
+          currentOwner.context.partition !== snapshot.context.partition || transferredTab?.windowId !== targetWindowId ||
+          transferredTab.view?.webContents === undefined || transferredTab.view.webContents.isDestroyed()) {
+        return { success: false, error: 'UNAUTHORIZED_CONTEXT' };
+      }
+    }
     return success ? { success: true } : { success: false, error: 'WINDOW_UNAVAILABLE' };
   });
 
   ipcMain.handle('tab-open-window', async (event, tabId: unknown) => {
-    if (typeof tabId !== 'string' || !tabId.trim() || !getAuthorizedTabContext(event, tabId)) return { success: false, error: 'UNAUTHORIZED_CONTEXT' };
+    if (!validateTabId(tabId)) return { success: false, error: 'INVALID_ARGUMENT' };
+    const snapshot = captureAuthorizedTab(event, tabId);
+    if (!snapshot) return { success: false, error: 'UNAUTHORIZED_CONTEXT' };
     const busy = rejectIfAgentBusy(event, tabId);
     if (busy) return busy;
     const success = await openTabInNewWindow(tabId);
-    if (success) await waitForTabCdpIdle();
+    if (success) {
+      await waitForTabCdpIdle();
+      if (!isTrustedBrowserCallerCurrent(event, snapshot.caller)) return { success: false, error: 'UNAUTHORIZED_CONTEXT' };
+    }
     return success ? { success: true } : { success: false, error: 'WINDOW_UNAVAILABLE' };
   });
 
   ipcMain.handle('tab-media-state', async (event, tabId: unknown) => {
-    if (typeof tabId !== 'string') return { success: false, error: 'INVALID_ARGUMENT' };
+    if (!validateTabId(tabId)) return { success: false, error: 'INVALID_ARGUMENT' };
     if (!getAuthorizedTabContext(event, tabId)) return { success: false, error: 'UNAUTHORIZED_CONTEXT' };
     return { success: true, mediaState: getTabMediaState(tabId) };
   });
@@ -646,10 +706,14 @@ export function registerIpcHandlers(deps: IpcDeps): void {
     if (!targetUrl) return { success: false, error: 'O destino da navegação é inválido ou bloqueado.' };
 
     const tab = getActiveTabForRequest(_event);
-    if (tab) {
+    const snapshot = tab ? captureAuthorizedTab(_event, tab.id) : null;
+    if (tab && snapshot) {
       try {
-        return await navigateTab(tab.id, targetUrl);
+        const result = await navigateTab(tab.id, targetUrl);
+        if (!isAuthorizedTabCurrent(_event, snapshot)) return { success: false, error: 'UNAUTHORIZED_CONTEXT' };
+        return result;
       } catch (error) {
+        if (!isAuthorizedTabCurrent(_event, snapshot)) return { success: false, error: 'UNAUTHORIZED_CONTEXT' };
         return {
           success: false,
           error: `Navigation failed (${safeErrorNameForLog(error)}).`,
@@ -773,7 +837,7 @@ export function registerIpcHandlers(deps: IpcDeps): void {
     const owner = getAuthorizedDomainWindow(event, undefined);
     if (!owner) return { success: false };
     const tabId = getActiveTabIdForWindow(owner.windowId);
-    const contents = tabId ? getBrowserTabs().get(tabId)?.view?.webContents : undefined;
+    const contents = tabId ? getBrowserTab(tabId)?.view?.webContents : undefined;
     if (!contents || contents.isDestroyed()) return { success: false };
     contents.focus();
     return { success: true };
@@ -818,9 +882,11 @@ export function registerIpcHandlers(deps: IpcDeps): void {
   });
 
   ipcMain.handle('browser-import-data', async (event, profile: BrowserProfile) => {
+    let initialCaller: ReturnType<typeof resolveTrustedBrowserCaller> = null;
     try {
       const caller = resolveTrustedBrowserCaller(event);
       if (!caller) return { success: false, error: 'UNAUTHORIZED_CONTEXT' };
+      initialCaller = caller;
       if (!validateBrowserImportProfile(profile)) {
         return { success: false, error: 'INVALID_PROFILE' };
       }
@@ -841,8 +907,10 @@ export function registerIpcHandlers(deps: IpcDeps): void {
         return { success: false, error: 'UNAUTHORIZED_CONTEXT' };
       }
       const data = await importAndPersistBrowserData(detectedProfile, historyStore, deps.getSidecar?.());
+      if (!isTrustedBrowserCallerCurrent(event, caller)) return { success: false, error: 'UNAUTHORIZED_CONTEXT' };
       return { success: true, data };
     } catch (error) {
+      if (!initialCaller || !isTrustedBrowserCallerCurrent(event, initialCaller)) return { success: false, error: 'UNAUTHORIZED_CONTEXT' };
       console.error('[BrowserImport] Error importing data:', safeErrorNameForLog(error));
       return { success: false, error: `Browser data import failed (${safeErrorNameForLog(error)}).` };
     }
@@ -860,7 +928,7 @@ export function registerIpcHandlers(deps: IpcDeps): void {
     }
 
     const activeId = getActiveTabIdForWindow(owner.windowId);
-    const activeTab = activeId ? getBrowserTabs().get(activeId) : undefined;
+    const activeTab = activeId ? getBrowserTab(activeId) : undefined;
     if (!activeTab) return { success: false, error: 'NO_ACTIVE_TAB' };
     const tabId = activeTab.id;
     const requestId = validation.requestId!;
@@ -872,7 +940,7 @@ export function registerIpcHandlers(deps: IpcDeps): void {
       const result = await handleChatInput(validation.text, initialTab.id);
       streamLifecycleManager.terminateStream(requestId, result.success ? 'completed' : 'error');
       if (!initialCaller || !isTrustedBrowserCallerCurrent(event, initialCaller)) return { success: false, error: 'UNAUTHORIZED_CONTEXT', requestId };
-      const currentTab = getBrowserTabs().get(tabId);
+      const currentTab = getBrowserTab(tabId);
       if (currentTab !== initialTab || currentTab.windowId !== owner.windowId) return { success: false, error: 'TAB_UNAVAILABLE', requestId };
       return { ...result, requestId };
     } catch (error) {

@@ -44,9 +44,41 @@ import {
   validateAgentSettingsPayload,
   validateEmbeddedModelId,
   validateModelProvider,
+  validateTabId,
+  validateNavigationCommandPayload,
+  validateNavigationSnapshotTabId,
+  validateNavigationSuggestionRequest,
 } from '../security/ipc_payload_schemas';
 
 describe('privileged IPC payload schemas', () => {
+  it('validates exact bounded navigation payloads before routing', () => {
+    expect(validateNavigationSnapshotTabId(undefined)).toBe(true);
+    expect(validateNavigationSnapshotTabId('tab_123')).toBe(true);
+    expect(validateNavigationSnapshotTabId(12)).toBe(false);
+    expect(validateNavigationSnapshotTabId('x'.repeat(161))).toBe(false);
+
+    expect(validateNavigationSuggestionRequest({ query: 'flights', sequenceId: 0, limit: 10 })).toBe(true);
+    expect(validateNavigationSuggestionRequest({ query: 'x', sequenceId: 0, profileId: 'other' })).toBe(false);
+    expect(validateNavigationSuggestionRequest({ query: 'x', sequenceId: -1 })).toBe(false);
+    expect(validateNavigationSuggestionRequest({ query: 'x', sequenceId: 1, limit: 101 })).toBe(false);
+    expect(validateNavigationSuggestionRequest({ query: 'x'.repeat(2049), sequenceId: 1 })).toBe(false);
+
+    expect(validateNavigationCommandPayload({ command: 'navigate', tabId: 'tab_1', url: 'https://example.test' })).toBe(true);
+    expect(validateNavigationCommandPayload({ command: 'back', tabId: 'tab_1' })).toBe(true);
+    expect(validateNavigationCommandPayload({ command: 'navigate', url: 'https://example.test', targetWindowId: 'other' })).toBe(false);
+    expect(validateNavigationCommandPayload({ command: 'reload', url: 'https://example.test' })).toBe(false);
+    expect(validateNavigationCommandPayload({ command: 'focus-location', tabId: 'tab_1' })).toBe(false);
+    expect(validateNavigationCommandPayload({ command: 'navigate', tabId: '../other', url: 'https://example.test' })).toBe(false);
+    expect(validateNavigationCommandPayload({ command: 'navigate', url: 'x'.repeat(8193) })).toBe(false);
+
+  });
+
+  it('validates bounded tab identifiers', () => {
+    expect(validateTabId('tab-1')).toBe(true);
+    expect(validateTabId('  ')).toBe(false);
+    expect(validateTabId('x'.repeat(161))).toBe(false);
+  });
+
   it('rejects unknown mutation keys while allowing the close-many tabIds field only there', () => {
     expect(validateTabMutationOptions({ confirmBeforeUnload: true })).toBe(true);
     expect(validateTabMutationOptions({ confirmBeforeUnload: true, ownerWindowId: 'window-b' })).toBe(false);

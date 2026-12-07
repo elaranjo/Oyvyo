@@ -4,6 +4,41 @@ export function isIpcRecord(value: unknown): value is RecordValue {
   return Boolean(value && typeof value === 'object' && !Array.isArray(value));
 }
 
+const NAVIGATION_COMMANDS = ['navigate', 'back', 'forward', 'reload', 'stop', 'home', 'focus-location'] as const;
+type NavigationCommandValue = typeof NAVIGATION_COMMANDS[number];
+
+export function validateNavigationSnapshotTabId(value: unknown): value is string | undefined {
+  return value === undefined || (typeof value === 'string' && /^[A-Za-z0-9_-]{1,160}$/.test(value));
+}
+
+export function validateNavigationSuggestionRequest(value: unknown): value is {
+  query: string;
+  sequenceId: number;
+  limit?: number;
+} {
+  return isIpcRecord(value) && hasOnlyIpcKeys(value, ['query', 'sequenceId', 'limit']) &&
+    typeof value.query === 'string' && value.query.length <= 2048 &&
+    Number.isSafeInteger(value.sequenceId) && Number(value.sequenceId) >= 0 &&
+    (value.limit === undefined || (Number.isSafeInteger(value.limit) && Number(value.limit) >= 1 && Number(value.limit) <= 100));
+}
+
+export function validateNavigationCommandPayload(value: unknown): value is {
+  command: NavigationCommandValue;
+  tabId?: string;
+  url?: string;
+} {
+  if (!isIpcRecord(value) || !NAVIGATION_COMMANDS.includes(value.command as NavigationCommandValue)) return false;
+  const command = value.command as NavigationCommandValue;
+  const allowedKeys = command === 'navigate'
+    ? ['command', 'tabId', 'url']
+    : command === 'focus-location'
+      ? ['command']
+      : ['command', 'tabId'];
+  return hasOnlyIpcKeys(value, allowedKeys) &&
+    (value.tabId === undefined || (typeof value.tabId === 'string' && /^[A-Za-z0-9_-]{1,160}$/.test(value.tabId))) &&
+    (value.url === undefined || (typeof value.url === 'string' && value.url.length <= 8192));
+}
+
 export function hasOnlyIpcKeys(value: RecordValue, allowedKeys: readonly string[]): boolean {
   return Object.keys(value).every((key) => allowedKeys.includes(key));
 }
@@ -83,6 +118,10 @@ export function validateNewTabShortcut(value: unknown): value is { title: string
 }
 
 export function validateNewTabShortcutId(value: unknown): value is string {
+  return typeof value === 'string' && value.trim().length > 0 && value.length <= 160;
+}
+
+export function validateTabId(value: unknown): value is string {
   return typeof value === 'string' && value.trim().length > 0 && value.length <= 160;
 }
 
@@ -315,7 +354,7 @@ export function validateTabCreateOptions(value: unknown): boolean {
 }
 
 export function validateTabIdList(value: unknown): value is string[] {
-  return Array.isArray(value) && value.length <= 500 && value.every(validateNewTabShortcutId) && new Set(value).size === value.length;
+  return Array.isArray(value) && value.length <= 500 && value.every(validateTabId) && new Set(value).size === value.length;
 }
 
 export function validateTabCycleOptions(value: unknown): boolean {

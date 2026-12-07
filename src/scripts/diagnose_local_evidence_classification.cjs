@@ -2,7 +2,7 @@
  * integrity/load/authority path. No planner replacement or task acceptance. */
 const fs = require('node:fs'), path = require('node:path'), os = require('node:os'), crypto = require('node:crypto'), assert = require('node:assert/strict');
 const { RustSidecarClient } = require('../../dist/core/rust_sidecar_client');
-const output = path.resolve(process.env.OYVYO_EVIDENCE_DIAGNOSTIC_DIR || 'docs/evidence/complete-agent-architecture/local-evidence-classification/native');
+const output = path.resolve(process.env.OYVYO_EVIDENCE_DIAGNOSTIC_DIR || '.local/evidence/complete-agent-architecture/local-evidence-classification/native');
 fs.mkdirSync(output, { recursive: true }); assert.ok(!fs.existsSync(path.join(output, 'frozen-before-run.json')), 'Use a fresh directory');
 const sha = p => crypto.createHash('sha256').update(fs.readFileSync(p)).digest('hex');
 const binary = path.resolve(process.env.OYVYO_SIDECAR_PATH || 'target/release/oyvyo-agent');

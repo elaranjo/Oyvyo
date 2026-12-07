@@ -9,7 +9,7 @@ const { Transform } = require('node:stream');
 const provider = process.env.OYVYO_TEST_FIXED_PROVIDER; assert.ok(['anthropic', 'gemini'].includes(provider));
 const { RustSidecarClient } = require('../../dist/core/rust_sidecar_client');
 const binary = path.resolve(process.env.OYVYO_TEST_FIXED_BIN || 'target/debug/deps/oyvyo_agent-5ea98483b96f53b2');
-const output = path.resolve(process.env.OYVYO_TEST_FIXED_REPORT_DIR || `docs/evidence/complete-agent-architecture/fixed-visual-native-rpc/sdk-${provider}`);
+const output = path.resolve(process.env.OYVYO_TEST_FIXED_REPORT_DIR || `.local/evidence/complete-agent-architecture/fixed-visual-native-rpc/sdk-${provider}`);
 fs.mkdirSync(output, { recursive: true }); assert.ok(!fs.existsSync(path.join(output, 'frozen-before-run.json')), 'Use a fresh report directory');
 const hash = p => crypto.createHash('sha256').update(fs.readFileSync(p)).digest('hex');
 const frame = fs.readFileSync('crates/oyvyo-agent-sidecar/tests/fixtures/showui-red-action-button.png').toString('base64');

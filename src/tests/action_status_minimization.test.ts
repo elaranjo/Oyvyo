@@ -131,8 +131,11 @@ describe('Action diagnostic boundaries', () => {
     else if (operation === 'loading') await perception.setCursorLoading(true);
     else await perception.scheduleCursorDismissal();
     const calls = [...error.mock.calls, ...warn.mock.calls];
-    expect(calls).toHaveLength(1);
-    expect(calls[0][1]).toEqual({ code: 'timeout', name: 'Error' });
+    if (operation === 'dismissal') expect(calls).toHaveLength(0);
+    else {
+      expect(calls).toHaveLength(1);
+      expect(calls[0][1]).toEqual({ code: 'timeout', name: 'Error' });
+    }
     expect(JSON.stringify(calls)).not.toContain(marker);
   });
 });

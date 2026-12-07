@@ -1,0 +1,145 @@
+{
+  "schemaVersion": 1,
+  "syntheticProvider": true,
+  "scope": "Selected fixture runs only; development attempts and other runs are not pooled. Different harnesses and provider delays are not comparable. p95 with three samples is the maximum, not a reliable tail estimate.",
+  "cases": [
+    {
+      "scenario": "conversation",
+      "evidence": "synthetic-chat-delayed.json",
+      "evidenceSha256": "64da236b81ea14958a6c9f90eb389e3699ed0f8d25e6dbb177c0ff7754e20464",
+      "harness": "rendered",
+      "runs": [
+        {
+          "status": "passed",
+          "outcome": "completed",
+          "correctDeliveryMs": 817.7000000476837
+        },
+        {
+          "status": "passed",
+          "outcome": "completed",
+          "correctDeliveryMs": 822.9000000953674
+        },
+        {
+          "status": "passed",
+          "outcome": "completed",
+          "correctDeliveryMs": 823.7999999523163
+        }
+      ]
+    },
+    {
+      "scenario": "page-read",
+      "evidence": "synthetic-page-read-delayed.json",
+      "evidenceSha256": "bdf47b39f5814478af1d85fb772f19d5057998ec63d98f7aa083e7f126a3a8fe",
+      "harness": "rendered",
+      "runs": [
+        {
+          "status": "passed",
+          "outcome": "completed",
+          "correctDeliveryMs": 823
+        },
+        {
+          "status": "passed",
+          "outcome": "completed",
+          "correctDeliveryMs": 834.5
+        },
+        {
+          "status": "passed",
+          "outcome": "completed",
+          "correctDeliveryMs": 837
+        }
+      ]
+    },
+    {
+      "scenario": "provider-failure",
+      "evidence": "synthetic-provider-failure.json",
+      "evidenceSha256": "6b4b7fabaaa369ecd14d4e5ea795eb510fb21bec9e438ed9548982f5aca57793",
+      "harness": "rendered",
+      "runs": [
+        {
+          "status": "passed",
+          "outcome": "failed",
+          "correctDeliveryMs": null
+        },
+        {
+          "status": "passed",
+          "outcome": "failed",
+          "correctDeliveryMs": null
+        },
+        {
+          "status": "passed",
+          "outcome": "failed",
+          "correctDeliveryMs": null
+        }
+      ]
+    },
+    {
+      "scenario": "form",
+      "evidence": "synthetic-form-suspension.json",
+      "evidenceSha256": "c4093e2061868364ddd940007b1a72594e84583885a75b5d94ba8bf40a7c317d",
+      "harness": "host-action",
+      "runs": [
+        {
+          "status": null,
+          "outcome": "suspended",
+          "correctDeliveryMs": null
+        },
+        {
+          "status": null,
+          "outcome": "suspended",
+          "correctDeliveryMs": null
+        },
+        {
+          "status": null,
+          "outcome": "suspended",
+          "correctDeliveryMs": null
+        }
+      ]
+    },
+    {
+      "scenario": "navigation",
+      "evidence": "synthetic-navigation-suspension.json",
+      "evidenceSha256": "ea9e4e099ab76a8da3446f099b8e68447606cb6c2a23d48d3279418995ad39a4",
+      "harness": "host-action",
+      "runs": [
+        {
+          "status": null,
+          "outcome": "suspended",
+          "correctDeliveryMs": null
+        },
+        {
+          "status": null,
+          "outcome": "suspended",
+          "correctDeliveryMs": null
+        },
+        {
+          "status": null,
+          "outcome": "suspended",
+          "correctDeliveryMs": null
+        }
+      ]
+    },
+    {
+      "scenario": "visual-effect",
+      "evidence": "synthetic-visual-frame-baseline.json",
+      "evidenceSha256": "90c3fb09167371178238e81b8bd162e3f0df9db7016cdcde92cf2cbfb68d65dd",
+      "harness": "runtime-visual",
+      "runs": [
+        {
+          "status": null,
+          "outcome": "suspended",
+          "correctDeliveryMs": null
+        },
+        {
+          "status": null,
+          "outcome": "suspended",
+          "correctDeliveryMs": null
+        },
+        {
+          "status": null,
+          "outcome": "suspended",
+          "correctDeliveryMs": null
+        }
+      ]
+    }
+  ]
+}

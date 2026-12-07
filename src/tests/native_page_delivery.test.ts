@@ -39,7 +39,7 @@ it('withholds agent page delivery when captured HTML or a related resource conta
  await expect(saveVerifiedNativePage(dest,'HTMLComplete',async file=>{
   folder=path.basename(assetsFor(file));await fs.mkdir(assetsFor(file));
   await fs.writeFile(path.join(assetsFor(file),'style.css'),'.x{--access_token:synthetic-export-secret}');
-  await fs.writeFile(file,Buffer.from('<!doctype html><html><link rel=\"stylesheet\" href=\"'+folder+'/style.css\"><p>Public receipt</p></html>'));
+  await fs.writeFile(file,Buffer.from(`<!doctype html><html><link rel="stylesheet" href="${folder}/style.css"><p>Public receipt</p></html>`));
  },()=>true,undefined,isAgentNativePageArtifactSafe)).rejects.toMatchObject({name:'NativePageDeliveryError',committed:false,assetsPublished:false});
  expect(await fs.readFile(dest,'utf8')).toBe('ORIGINAL');expect(await fs.readdir(root)).toEqual(['selected.html']);
 }));

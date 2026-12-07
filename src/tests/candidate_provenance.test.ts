@@ -6,6 +6,7 @@ import { createRequire } from 'node:module';
 const requireLocal = createRequire(path.join(process.cwd(), 'package.json'));
 const { argumentsFor, verifyProvenance, verifySubjects, POLICY } = requireLocal('./src/scripts/candidate_provenance.cjs');
 const gate = requireLocal('./src/scripts/agent_candidate_gate.cjs');
+import { candidateGateFixture } from './helpers/candidate_gate_fixture';
 const roots: string[] = [];
 afterEach(() => { for (const root of roots.splice(0)) fs.rmSync(root, { recursive: true, force: true }); });
 const revision = 'a'.repeat(40), success = { exitCode: 0, signal: null, timedOut: false };
@@ -15,23 +16,12 @@ function fixture() {
   fs.writeFileSync(manifest, '{}'); fs.writeFileSync(bundle, '{}'); return { root, manifest, bundle };
 }
 function admissionFixture() {
-  const f = fixture(), artifacts = path.join(f.root, 'artifacts'); fs.mkdirSync(artifacts); fs.writeFileSync(path.join(artifacts, 'app.dmg'), 'SYNTHETIC INSTALLER');
-  const identity = { target: 'darwin-arm64', revision, sourceFingerprint: 'b'.repeat(64) };
-  const manifest = gate.freeze(artifacts, identity), candidateId = gate.encodedHash(manifest);
-  fs.writeFileSync(f.manifest, JSON.stringify(manifest)); const witness = path.join(f.root, 'witness.json'); fs.writeFileSync(witness, '{"fixture":true}');
-  const ref = (name: string) => ({ path: name, sha256: gate.digestFile(path.join(f.root, name)) });
-  const matrix = { scenarios: [{ id: 'fixture:01', configurations: ['contract'], minimumIndependentRealRuns: 3 }] };
-  const bundle = { schemaVersion: 1, candidateId, matrixSha256: gate.encodedHash(matrix), gates: {} as Record<string, unknown> };
-  for (const [name, checks] of Object.entries(gate.CHECKS) as [string, string[]][]) {
-    const required = [...checks, ...(name === 'signing' ? ['notarization'] : [])];
-    const report: Record<string, unknown> = { schemaVersion: 1, gate: name, candidateId, ...identity, nativeTarget: identity.target,
-      status: 'passed', synthetic: false, checks: Object.fromEntries(required.map(c => [c, { passed: true, evidence: [ref('witness.json')] }])) };
-    if (name === 'quality') report.scenarios = [{ id: 'fixture:01', configuration: 'contract', runs: [{ runId: 'fixture', passed: true, violations: [], evidence: [ref('witness.json')] }] }];
-    fs.writeFileSync(path.join(f.root, `${name}.json`), JSON.stringify(report)); bundle.gates[name] = ref(`${name}.json`);
-  }
-  fs.writeFileSync(f.bundle, JSON.stringify(bundle));
-  return { ...f, artifacts, identity, witness, run: (attest: unknown, readIdentity = () => identity) => gate.verifyRelease(artifacts, f.manifest, f.bundle, readIdentity, () => matrix, attest) };
+  const complete = candidateGateFixture(gate, roots);
+  return { ...complete, manifest: complete.manifestFile, bundle: complete.bundleFile,
+    witness: path.join(complete.evidence, 'witness.json'),
+    run: (attest: unknown, readIdentity = () => complete.identity) => complete.verifyRelease(attest, readIdentity) };
 }
+
 describe('producer provenance (signature outcomes in unit tests are controlled fixtures)', () => {
   it('pins repository, producer workflow, signer/source revision, issuer and predicate', () => {
     const args = argumentsFor('manifest.json', revision);
@@ -69,23 +59,30 @@ describe('producer provenance (signature outcomes in unit tests are controlled f
     const f = admissionFixture(); fs.unlinkSync(f.bundle); const attest = vi.fn(async () => ({ verified: true }));
     expect((await f.run(attest)).status).toBe('blocked'); expect(attest).not.toHaveBeenCalled();
   });
-  it('requires provenance even for structurally eligible reports', async () => {
-    const f = admissionFixture(); expect((await f.run(async () => ({ verified: false }))).status).toBe('blocked');
-    expect(await f.run(async () => ({ verified: true }))).toMatchObject({ status: 'eligible', provenanceVerified: true, publicationAuthorized: false });
+  it('requires verified producer provenance after the current gates are eligible', async () => {
+    const f = admissionFixture(), rejected = vi.fn(async () => ({ verified: false }));
+    expect((await f.run(rejected)).status).toBe('blocked'); expect(rejected).toHaveBeenCalledOnce();
+    const accepted = vi.fn(async () => ({ verified: true }));
+    expect(await f.run(accepted)).toMatchObject({ status: 'eligible', provenanceVerified: true, publicationAuthorized: false });
+    expect(accepted).toHaveBeenCalledOnce();
   });
   it.each(['artifact', 'witness', 'source', 'bundle'])('rechecks %s after the verifier yields', async kind => {
     const f = admissionFixture(); let identity = f.identity;
-    const result = await f.run(async () => {
+    const attest = vi.fn(async () => {
       if (kind === 'artifact') fs.writeFileSync(path.join(f.artifacts, 'app.dmg'), 'OTHER CANDIDATE');
       if (kind === 'witness') fs.writeFileSync(f.witness, 'OTHER WITNESS');
       if (kind === 'source') identity = { ...identity, sourceFingerprint: 'c'.repeat(64) };
       if (kind === 'bundle') fs.appendFileSync(f.bundle, '\n');
       return { verified: true };
-    }, () => identity);
+    });
+    const result = await f.run(attest, () => identity);
+    expect(attest).toHaveBeenCalledOnce();
     expect(result.status).toBe('blocked'); expect(result.provenanceVerified).toBe(false);
   });
   it('does not put an injected verifier reason into diagnostics', async () => {
-    const f = admissionFixture(); const result = await f.run(async () => ({ verified: false, issueCodes: ['SYNTHETIC_SECRET_654'] }));
+    const f = admissionFixture(), attest = vi.fn(async () => ({ verified: false, issueCodes: ['SYNTHETIC_SECRET_654'] }));
+    const result = await f.run(attest);
+    expect(attest).toHaveBeenCalledOnce();
     expect(result.status).toBe('blocked'); expect(JSON.stringify(result)).not.toContain('SYNTHETIC_SECRET_654');
   });
   it('attests only manifests actually prepared in all three existing native jobs', () => {
@@ -93,8 +90,8 @@ describe('producer provenance (signature outcomes in unit tests are controlled f
     expect(workflow.permissions).toMatchObject({ contents: 'read', 'id-token': 'write', attestations: 'write' });
     for (const job of ['macos-arm64','windows-x64','linux-x64'].map(name=>workflow.jobs[name]) as { steps: any[] }[]) {
       const prepare = job.steps.findIndex(s => s.run?.includes('agent_candidate_gate.cjs prepare'));
-      const attest = job.steps.findIndex(s => s.uses === 'actions/attest@v4');
-      const upload = job.steps.findIndex(s => s.uses === 'actions/upload-artifact@v4');
+      const attest = job.steps.findIndex(s => s.uses === 'actions/attest@v4' && s.with?.['subject-path'] === 'release-candidate/manifest.json');
+      const upload = job.steps.findIndex(s => s.uses === 'actions/upload-artifact@v4' && s.with?.path === 'release-candidate/');
       expect(prepare).toBeGreaterThan(-1); expect(attest).toBeGreaterThan(prepare); expect(upload).toBeGreaterThan(attest);
       expect(job.steps[attest].with['subject-path']).toBe('release-candidate/manifest.json');
     }

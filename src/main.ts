@@ -1,4 +1,5 @@
 import { agentRuntimePaths } from './main/agent_runtime_paths';
+import { startSidecarAndDeferCredentialSync } from './main/sidecar_startup';
 import { RecoveredTaskDeliveryStore, registerRecoveredTaskDeliveryIpc } from './main/recovered_task_delivery';
 import { registerOperationalRecoveryIpc } from './main/operational_recovery_ipc';
 import { claimRecoveryDestination } from './main/operational_recovery_destination';
@@ -22,6 +23,7 @@ import { AIControl } from './ai/ai_control_mode';
 import { HumanInteraction } from './ai/human_interaction';
 import { ActionAgent } from './agents/action_agent';
 import { sharedPermissionManager } from './agents/agent_permissions';
+import { pageToolsDispatcher } from './tools/page_tools_dispatcher';
 
 import { VisualPerceptionLayer } from './ai/visual_perception';
 import { PageUnderstandingService } from './ai/page_understanding_service';
@@ -661,7 +663,6 @@ async function bootstrap(): Promise<void> {
       if (mainWindow && !mainWindow.isDestroyed()) mainWindow.webContents.send('rust-sidecar-status', status);
     },
   });
-  void rustSidecar.start();
   if (process.env.OYVYO_BENCHMARK_RESOURCE_METRICS === '1') {
     const emitResourceSample = () => {
       try {
@@ -916,7 +917,7 @@ async function bootstrap(): Promise<void> {
       const ownsTab = Array.from(getBrowserTabs().values()).some((tab) => tab.view?.webContents === sender);
       return ownsTab ? windowContextRegistry.getContextForSender(sender) ?? null : null;
     },
-    onSearch: async (query, sender) => {
+    onSearch: async (query, sender, isCurrent) => {
       const tabs = getBrowserTabs();
       const senderWindowId = getTabWindowIdForWebContents(sender) ?? undefined;
       const activeForSender = getActiveTabIdForWindow(senderWindowId);
@@ -929,10 +930,13 @@ async function bootstrap(): Promise<void> {
       let effectiveSearch;
       try {
         const settings = await profileSettingsService.getSettings(context);
+        if (!isCurrent()) throw new Error('UNAUTHORIZED_CONTEXT');
         effectiveSearch = settings.search?.providers?.find((p) => p.id === settings.search?.defaultProviderId) || settings.search?.providers?.[0];
         } catch {
           // Use the configured search provider fallback.
         }
+
+      if (!isCurrent()) throw new Error('UNAUTHORIZED_CONTEXT');
 
       const resolution = resolveOmniboxInput(query, effectiveSearch);
       const targetUrl = getNavigableUrl(resolution);
@@ -1248,9 +1252,12 @@ async function bootstrap(): Promise<void> {
     getExtensions: () => extensions,
     onProviderCredentialsChanged,
   });
-  void storedApiKeysLoaded.then(onProviderCredentialsChanged).catch((error: unknown) => {
-    console.warn('[Main] Could not load stored provider credentials:', safeErrorNameForLog(error));
-  });
+  startSidecarAndDeferCredentialSync(
+    () => rustSidecar?.start(),
+    storedApiKeysLoaded,
+    () => onProviderCredentialsChanged(),
+    (error) => console.warn('[Main] Could not load stored provider credentials:', safeErrorNameForLog(error)),
+  );
   registerTabsRuntime({
     getMainWindow: () => mainWindow,
     getWindowById: (windowId) => {
@@ -1259,9 +1266,10 @@ async function bootstrap(): Promise<void> {
       return BrowserWindow.fromId(rawId) ?? null;
     },
     isBusy: () => extensions?.isBusy ?? false,
-    getBrowserManager: () => browserManager,
-    getHistoryService: () => historyService,
-    getSessionCoordinator: () => sessionCoordinator,
+    getBrowserManager: () => browserManager ?? undefined,
+    getHistoryService: () => historyService ?? undefined,
+    getSessionCoordinator: () => sessionCoordinator ?? undefined,
+    getPageToolsDispatcher: () => pageToolsDispatcher,
     getBrowserSession: (partition) => {
       const effectivePartition = partition || 'default';
       if (!browserSessionRegistry) throw new Error('Browser session policies have not been initialized.');

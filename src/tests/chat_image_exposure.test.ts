@@ -17,7 +17,9 @@ vi.mock('../main/settings', () => ({ settingsCache: {
 } }));
 vi.mock('../profiles/window_context_registry', () => ({ windowContextRegistry: { getContextForSender: () => fixture.context, getWindowLifecycle: () => ({ revision:fixture.lifecycleRevision,state: fixture.lifecycleState, ownerProfileId: fixture.context.id, partition: fixture.context.partition }) } }));
 vi.mock('../main/tabs', () => ({
-  getActiveTabIdForWindow: () => fixture.tab.id, getActiveTab: () => fixture.tab, getBrowserTabs: () => new Map([[fixture.tab.id, fixture.tab]]),
+  getActiveTabIdForWindow: () => fixture.tab.id, getActiveTab: () => fixture.tab,
+  getBrowserTab: (id: string) => id === fixture.tab.id ? fixture.tab : undefined,
+  getBrowserTabs: () => new Map([[fixture.tab.id, fixture.tab]]),
   getMainWindowRef: () => fixture.ownerAvailable?fixture.window:null, pushTabMessage: fixture.push, suspendInactiveTabs: vi.fn(), updateOverlayState: vi.fn(),
   getTabInteractionSnapshot: () => ({ sequence: 0, lastAt: 0, origin: 'unknown' }), beginAgentTabAction: () => () => {},
   pinTabDebugger: () => true, releaseTabDebugger: async () => undefined, transferTabDebuggerPin: async () => true, waitForTabCdpIdle: async () => undefined,
@@ -588,8 +590,9 @@ describe('chat image exposure boundary', () => {
     fixture.run.mockResolvedValueOnce({ reply: 'Ação autorizada executada.', mode: 'parsed', execution: [], success: true, parsed: null });
     const result = await handleChatInput(objective, fixture.tab.id);
     expect(result.success).toBe(true);
-    expect(planWithProvider).toHaveBeenCalledTimes(2);
-    expect(planWithProvider.mock.calls[0][3]?.schema).toMatchObject({ properties: { kind: expect.anything() } });
+    expect(planWithProvider).toHaveBeenCalledOnce();
+    expect(isIntentTriage(planWithProvider.mock.calls[0][3])).toBe(false);
+    expect(planWithProvider.mock.calls[0][3]?.schema?.properties).toHaveProperty('deliveries');
     expect(fixture.run).toHaveBeenCalledOnce();
     const options = fixture.run.mock.calls[0][0];
     expect(options.instruction).toBe(objective);
@@ -612,8 +615,9 @@ describe('chat image exposure boundary', () => {
       actionAgent:{visualPerception:{unmarkElements:async()=>{}},scheduleCursorDismissal:async()=>{}}}) as any,
       getSidecar:()=>sidecar as any,appendSessionLog:log});
     const outcome=await handleChatInput('Abra a fonte e relate o conteúdo solicitado.',fixture.tab.id);
-    expect(planWithProvider).toHaveBeenCalledTimes(2);
-    expect(planWithProvider.mock.calls[1][2][0].content).toContain('Opening an observed link or document as a source to read is open_source');
+    expect(planWithProvider).toHaveBeenCalledOnce();
+    expect(isIntentTriage(planWithProvider.mock.calls[0][3])).toBe(false);
+    expect(planWithProvider.mock.calls[0][2][0].content).toContain('Opening an observed link or document as a source to read is open_source');
     expect(fixture.run,JSON.stringify([outcome,log.mock.calls])).toHaveBeenCalledOnce();
     expect(fixture.run.mock.calls[0][0].webContentOnly).toBe(readOnly);
   });
@@ -640,11 +644,13 @@ describe('chat image exposure boundary', () => {
     fixture.run.mockResolvedValueOnce({ reply: 'Resumo baseado na fonte aberta.', mode: 'parsed', execution: [], success: true, parsed: null });
     const result = await handleChatInput(objective, fixture.tab.id);
     expect(result.success).toBe(true);
-    expect(planWithProvider).toHaveBeenCalledTimes(2);
+    expect(planWithProvider).toHaveBeenCalledOnce();
+    expect(isIntentTriage(planWithProvider.mock.calls[0][3])).toBe(false);
     expect(fixture.run).toHaveBeenCalledOnce();
     expect(fixture.run.mock.calls[0][0].initialSearchUrl).toBe(expectedUrl);
     expect(fixture.run.mock.calls[0][0].instruction).toBe(objective);
     expect(fixture.run.mock.calls[0][0].browserScope).toMatchObject({ profileId: fixture.context.id, tabId: fixture.tab.id });
+    expect(fixture.run.mock.calls[0][0].navigationRequested).toBe(true);
   });
 
   it.each(['unconfirmed', 'cancelled', 'verified'] as const)(

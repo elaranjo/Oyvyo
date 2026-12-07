@@ -6,7 +6,7 @@ const mocks = vi.hoisted(() => {
   const frame = { id: 8 };
   const window = { id: 1, webContents: sender };
   const context = { id: 'profile-test', partition: 'persist:profile-test' };
-  const tab = { id: 'tab-test', windowId: 'window-1' };
+  const tab = { id: 'tab-test', windowId: 'window-1', view: { webContents: { isDestroyed: () => false } } };
   const handleChatInput = vi.fn();
   const navigateTab = vi.fn();
   const getSidecar = vi.fn();
@@ -20,6 +20,9 @@ vi.mock('../security/trusted_browser_caller', () => ({
   resolveTrustedBrowserCaller: () => ({ sender: mocks.sender, frame: mocks.frame, window: mocks.window, context: mocks.context }),
   isTrustedBrowserCallerCurrent: () => true,
 }));
+vi.mock('../profiles/window_context_registry', () => ({
+  windowContextRegistry: { getContextForSender: () => mocks.context },
+}));
 vi.mock('../main/chat', () => ({
   handleChatInput: mocks.handleChatInput,
   abortCurrentChat: () => false,
@@ -29,6 +32,7 @@ vi.mock('../browserImporter', () => ({ detectBrowsers: mocks.detectBrowsers, imp
 vi.mock('../main/tabs', () => ({
   getActiveTabIdForWindow: () => 'tab-test',
   getTabWindowIdForWebContents: () => 'window-1',
+  getBrowserTab: (id: string) => id === 'tab-test' ? mocks.tab : undefined,
   getBrowserTabs: () => new Map([['tab-test', mocks.tab]]),
   navigateTab: mocks.navigateTab,
   getWindowRefForTab: () => null,

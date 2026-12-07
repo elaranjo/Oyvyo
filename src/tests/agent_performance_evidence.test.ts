@@ -153,7 +153,8 @@ describe('agent performance evidence producer', () => {
     const input = fixture();
     const runs = input.candidateInput.checks['prolonged-release'].runs as Array<{ runId: string; metrics: Record<string, number>; providerRequestSequences?: number[] }>;
     runs[2].metrics.postReleaseGrowthMiB = 1000;
-    const soak = input.candidateInput.checks['prolonged-release'].soakRuns?.[2]!;
+    const soak = input.candidateInput.checks['prolonged-release'].soakRuns?.[2];
+    if (!soak) throw new Error('Expected the third prolonged-release soak fixture.');
     soak.cycles.slice(-3).forEach((cycle: { postRelease: Array<{ rssMiB: number }> }) => cycle.postRelease.forEach(sample => { sample.rssMiB += 897; }));
     const result = evidence.buildEvidence(input);
     expect(result.receipts['performance-prolonged-release.json'].status).toBe('failed');

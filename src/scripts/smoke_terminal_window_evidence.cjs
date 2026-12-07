@@ -7,7 +7,7 @@ const temp = fs.mkdtempSync(path.join(os.tmpdir(), 'oyvyo-terminal-window-eviden
 const { captureTerminalWindowClose } = require('../../dist/main/tabs');
 const { confirmsTerminalWindowClose, isTerminalWindowCloseEvidence } = require('../../dist/tools/terminal_window_close');
 const { browserToolCommandDigest } = require('../../dist/tools/browser_task_contracts');
-const { createTab, registerTabsRuntime, getBrowserTabs, getTabDomainWindowId, setTabPreferences, closeTabAndWait, navigateTab } = require('../../dist/main/tabs');
+const { createTab, registerTabsRuntime, getBrowserTabs, getTabDomainWindowId, setTabPreferences, closeTabAndWait, navigateTab , resetBrowserTabsForTests} = require('../../dist/main/tabs');
 const { windowContextRegistry } = require('../../dist/profiles/window_context_registry');
 let server; const owners = [], witnesses = [];
 process.on('uncaughtException', error => { console.error(error); app.exit(1); });
@@ -66,5 +66,5 @@ process.on('uncaughtException', error => { console.error(error); app.exit(1); })
    platform: process.platform, arch: process.arch, results, acceptance: 'not-attested' };
   if (process.env.OYVYO_TERMINAL_WINDOW_REPORT) fs.writeFileSync(process.env.OYVYO_TERMINAL_WINDOW_REPORT, JSON.stringify(report, null, 2)+'\n'); console.log(JSON.stringify(report));
  } catch (error) { console.error('Terminal window evidence smoke failed:', error); process.exitCode = 1; }
- finally { for (const witness of witnesses) witness.dispose(); for (const tab of getBrowserTabs().values()) if (!tab.view.webContents.isDestroyed()) tab.view.webContents.close({ waitForBeforeUnload: false }); getBrowserTabs().clear(); registerTabsRuntime({ getMainWindow: () => null, isBusy: () => false }); for (const owner of owners) if (!owner.isDestroyed()) owner.destroy(); if (server) await new Promise(resolve => server.close(resolve)); fs.rmSync(temp, { recursive: true, force: true }); app.exit(process.exitCode || 0); }
+ finally { for (const witness of witnesses) witness.dispose(); for (const tab of getBrowserTabs().values()) if (!tab.view.webContents.isDestroyed()) tab.view.webContents.close({ waitForBeforeUnload: false }); resetBrowserTabsForTests(); registerTabsRuntime({ getMainWindow: () => null, isBusy: () => false }); for (const owner of owners) if (!owner.isDestroyed()) owner.destroy(); if (server) await new Promise(resolve => server.close(resolve)); fs.rmSync(temp, { recursive: true, force: true }); app.exit(process.exitCode || 0); }
 })().catch(error => { console.error(error); app.exit(1); });

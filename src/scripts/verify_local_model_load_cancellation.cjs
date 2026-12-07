@@ -4,7 +4,7 @@ const fs=require('node:fs'),path=require('node:path'),os=require('node:os'),cryp
 const {execFileSync}=require('node:child_process');
 const {RustSidecarClient}=require('../../dist/core/rust_sidecar_client');const {EmbeddedModels}=require('../../dist/ai/embedded_models');
 const binary=process.env.OYVYO_SIDECAR_PATH;assert.ok(binary&&fs.existsSync(binary));assert.ok(['darwin','linux'].includes(process.platform));
-const output=path.resolve(process.env.OYVYO_LOAD_CANCEL_REPORT_DIR||'docs/evidence/complete-agent-architecture/local-model-load-cancellation');fs.mkdirSync(output,{recursive:true});assert.ok(!fs.existsSync(path.join(output,'frozen-before-run.json')),'Use a fresh report directory');
+const output=path.resolve(process.env.OYVYO_LOAD_CANCEL_REPORT_DIR||'.local/evidence/complete-agent-architecture/local-model-load-cancellation');fs.mkdirSync(output,{recursive:true});assert.ok(!fs.existsSync(path.join(output,'frozen-before-run.json')),'Use a fresh report directory');
 const hash=f=>crypto.createHash('sha256').update(fs.readFileSync(f)).digest('hex');
 const report={schemaVersion:1,createdAt:new Date().toISOString(),acceptance:'not-attested',scriptSha256:hash(__filename),candidateSha256:hash(binary),sdkSha256:hash('dist/core/rust_sidecar_client.js'),embeddedSha256:hash('dist/ai/embedded_models.js'),actualColdWorkers:true,noReplyBarriersOrFakeModels:true,noBrowserUiOrQualityClaim:true,
  criteria:{observeBornWorkerBeforeAbort:true,loadStillInFlightAtAbort:true,rejectLoad:true,workerAbsentBeforeCleanup:true,noReadinessAfterAbort:true,sameConnectionReloadAndInference:true,forcedInitializationRelease:true,shutdownWithoutCallerAbort:true,boundMs:5000,boundIsNotPerformanceBaseline:true},trials:[],emergencyCleanup:0};

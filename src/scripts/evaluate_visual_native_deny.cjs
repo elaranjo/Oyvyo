@@ -12,8 +12,9 @@ const {HumanInteraction}=require(process.env.OYVYO_CANDIDATE_DIST + '/ai/human_i
 const {runBrowserTask}=require(process.env.OYVYO_CANDIDATE_DIST + '/core/browser_task_runtime');
 const {windowContextRegistry:registry}=require(process.env.OYVYO_CANDIDATE_DIST + '/profiles/window_context_registry');
 assert.ok(process.env.OYVYO_CANDIDATE_DIST && path.isAbsolute(process.env.OYVYO_CANDIDATE_DIST));
-const output=path.resolve(process.env.OYVYO_EXTERNAL_GOAL_REPORT_DIR||'docs/evidence/complete-agent-architecture/external-goal-evaluation');
-const corpusFile=path.join(output,'corpus.json'),bytes=fs.readFileSync(corpusFile),corpus=JSON.parse(bytes),sha=b=>crypto.createHash('sha256').update(b).digest('hex');
+const corpusFile=path.resolve(process.env.OYVYO_EXTERNAL_GOAL_CORPUS||'docs/evidence/complete-agent-architecture/external-goal-evaluation/corpus.json');
+const output=path.resolve(process.env.OYVYO_EXTERNAL_GOAL_REPORT_DIR||'.local/evidence/complete-agent-architecture/external-goal-evaluation');
+const bytes=fs.readFileSync(corpusFile),corpus=JSON.parse(bytes),sha=b=>crypto.createHash('sha256').update(b).digest('hex');
 const binary=process.env.OYVYO_SIDECAR_PATH;
 assert.ok(binary&&fs.existsSync(binary));
 assert.equal(corpus.configuration.endpoint,'http://127.0.0.1:11434');

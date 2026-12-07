@@ -5,7 +5,11 @@ const path = require('node:path');
 const crypto = require('node:crypto');
 const assert = require('node:assert/strict');
 
-const directory = path.resolve('docs/evidence/complete-agent-architecture/boot-external-models-20261128');
+const fixturePath = path.join(__dirname, 'fixtures', 'real-delivery-baseline.json');
+const fixture = JSON.parse(fs.readFileSync(fixturePath, 'utf8'));
+assert.equal(fixture.schemaVersion, 1);
+assert.equal(fixture.provider, 'openai');
+assert.equal(fixture.model, 'gpt-5-mini');
 const groups = [
   { name: 'text-page', files: ['real-openai-page-sufficiency.json', 'real-openai-page-sufficiency-2.json', 'real-openai-page-sufficiency-3.json'] },
   { name: 'navigation-http', files: [1, 2, 3].map(n => `real-openai-navigation-${n}.json`) },
@@ -42,12 +46,12 @@ function observedTerminal(report) {
   }
   return { observedOutcome: 'not_terminal_observed', terminalMs: null, observedAfterMs: last.observedAfterMs };
 }
-function summarizeGroup(group, readFile = file => fs.readFileSync(path.join(directory, file))) {
+function summarizeGroup(group, readFile = file => Buffer.from(JSON.stringify(fixture.reports[file]))) {
   assert.equal(new Set(group.files).size, group.files.length, 'Duplicate evidence file in scenario');
   const counts = {}, observedOutcomes = {}, correctVisibleMs = [], records = [];
   for (const file of group.files) {
     const bytes = readFile(file), report = JSON.parse(bytes.toString('utf8'));
-    const sha256 = crypto.createHash('sha256').update(bytes).digest('hex');
+    const sha256 = report.sourceSha256 ?? crypto.createHash('sha256').update(bytes).digest('hex');
     const chat = report.realProviderChat;
     const observation = observedTerminal(report);
     if (report.status === 'passed') {

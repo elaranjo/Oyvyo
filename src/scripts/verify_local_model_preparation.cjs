@@ -8,7 +8,7 @@ const assert = require('node:assert/strict');
 const { RustSidecarClient } = require('../../dist/core/rust_sidecar_client');
 const { EmbeddedModels } = require('../../dist/ai/embedded_models');
 const hash = file => crypto.createHash('sha256').update(fs.readFileSync(file)).digest('hex');
-const output = path.resolve(process.env.OYVYO_PREPARATION_REPORT_DIR || 'docs/evidence/complete-agent-architecture/local-model-preparation');
+const output = path.resolve(process.env.OYVYO_PREPARATION_REPORT_DIR || '.local/evidence/complete-agent-architecture/local-model-preparation');
 fs.mkdirSync(output, { recursive: true });
 assert.ok(!fs.existsSync(path.join(output, 'frozen-before-run.json')), 'Use a fresh report directory');
 const binary = process.env.OYVYO_SIDECAR_PATH;

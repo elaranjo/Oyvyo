@@ -75,6 +75,7 @@ import {
   createTab,
   switchToTab,
   getBrowserTabs,
+  resetBrowserTabsForTests,
   getActiveTabId,
   registerTabsRuntime,
   categorizeErrorCode,
@@ -102,8 +103,7 @@ describe('Navigation Snapshot and Tab Events (Tasks 2.1, 2.2, 2.3, 2.4, 2.5)', (
       getBrowserSession: () => ({ protocol: { handle: vi.fn() } } as any),
     });
 
-    const tabs = getBrowserTabs();
-    tabs.clear();
+    resetBrowserTabsForTests();
   });
 
   it('maintains increasing revisions and full snapshot metadata on tab', () => {

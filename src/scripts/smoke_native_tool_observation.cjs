@@ -11,7 +11,7 @@ const { TASK_OBSERVATION } = require('../core/browser_task_runtime');
 const { browserToolCommandDigest } = require('../tools/browser_task_contracts');
 const { nativeToolObservationDigest } = require('../../dist/tools/native_tool_observation');
 const { pageToolsDispatcher } = require('../tools/page_tools_dispatcher');
-const { getBrowserTabs, registerTabsRuntime } = require('../main/tabs');
+const { getBrowserTabs, registerTabsRuntime , resetBrowserTabsForTests, registerBrowserTabForTests} = require('../main/tabs');
 const { windowContextRegistry } = require('../profiles/window_context_registry');
 const { RustSidecarClient } = require('../../dist/core/rust_sidecar_client');
 let owner, view, client, server, command, taskCounter = 0, modelCalls = 0, zoomWrites = 0, findRequests = 0;
@@ -36,7 +36,7 @@ const originalClipboardWrite = clipboard.writeText, originalSaveDialog = dialog.
     owner.contentView.addChildView(view); view.setBounds({ x: 0, y: 0, width: 800, height: 600 }); await view.webContents.loadURL(endpoint);
     windowContextRegistry.bindWindow(owner, profile); windowContextRegistry.bindWebContents(view.webContents, profile); assert.ok(windowContextRegistry.activateWindow(owner, profile));
     registerTabsRuntime({ getMainWindow: () => owner, getWindowById: id => id === windowId ? owner : null, isBusy: () => true });
-    getBrowserTabs().set(tabId, { id: tabId, profileId: profile.id, partition: profile.partition, windowId, view, url: endpoint, title: 'Native fixture', messages: [] });
+    registerBrowserTabForTests(tabId, { id: tabId, profileId: profile.id, partition: profile.partition, windowId, view, url: endpoint, title: 'Native fixture', messages: [] });
     const actualZoom = view.webContents.setZoomFactor.bind(view.webContents), actualFind = view.webContents.findInPage.bind(view.webContents);
     view.webContents.setZoomFactor = factor => { zoomWrites++; return actualZoom(factor); };
     view.webContents.findInPage = (text, options) => { findRequests++; return actualFind(text, options); };
@@ -143,7 +143,7 @@ const originalClipboardWrite = clipboard.writeText, originalSaveDialog = dialog.
     console.log(JSON.stringify(report));
   } catch (error) { console.error('Native observation smoke failed:', error); process.exitCode = 1; }
   finally {
-    if (client) await client.stop(1500); clipboard.writeText = originalClipboardWrite; dialog.showSaveDialog = originalSaveDialog; pageToolsDispatcher.setAgentStatus(false, 'USER'); getBrowserTabs().clear(); registerTabsRuntime({ getMainWindow: () => null, isBusy: () => false });
+    if (client) await client.stop(1500); clipboard.writeText = originalClipboardWrite; dialog.showSaveDialog = originalSaveDialog; pageToolsDispatcher.setAgentStatus(false, 'USER'); resetBrowserTabsForTests(); registerTabsRuntime({ getMainWindow: () => null, isBusy: () => false });
     if (view && !view.webContents.isDestroyed()) view.webContents.close(); if (owner && !owner.isDestroyed()) owner.destroy();
     if (server) await new Promise(resolve => server.close(resolve)); fs.rmSync(temp, { recursive: true, force: true }); app.exit(process.exitCode || 0);
   }

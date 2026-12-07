@@ -3,7 +3,7 @@
 const fs = require('node:fs'), path = require('node:path'), os = require('node:os'), http = require('node:http'), assert = require('node:assert/strict'), crypto = require('node:crypto');
 const { RustSidecarClient } = require('../../dist/core/rust_sidecar_client');
 const binary = path.resolve(process.env.OYVYO_SIDECAR_PATH || 'target/release/oyvyo-agent');
-const output = path.resolve(process.env.OYVYO_FINISH_PROPOSAL_REPORT_DIR || 'docs/evidence/complete-agent-architecture/finish-proposal-contract/native-final');
+const output = path.resolve(process.env.OYVYO_FINISH_PROPOSAL_REPORT_DIR || '.local/evidence/complete-agent-architecture/finish-proposal-contract/native-final');
 fs.mkdirSync(output, { recursive: true }); assert.ok(!fs.existsSync(path.join(output, 'frozen-before-run.json')), 'Use a fresh report directory');
 const hash = p => crypto.createHash('sha256').update(fs.readFileSync(p)).digest('hex');
 const report = { schemaVersion: 1, createdAt: new Date().toISOString(), scriptSha256: hash(__filename), candidateSha256: hash(binary), sdkSha256: hash('dist/core/rust_sidecar_client.js'), acceptance: 'not-attested', planner: 'synthetic loopback finish proposal', modelInference: false, browserActions: false, trials: [] };

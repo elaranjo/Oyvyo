@@ -223,6 +223,36 @@ describe('Restricted IPC and System Actions (Group 5)', () => {
       expect(commandSpy).not.toHaveBeenCalled();
     });
 
+    it.each(['download-query', 'download-command'] as const)(
+      'discards %s result if the trusted sender is destroyed during the coordinator await',
+      async (channel) => {
+        const sender = new EventEmitter() as any;
+        const frame = { isDestroyed: () => false, parent: null };
+        sender.id = 989;
+        sender.mainFrame = frame;
+        sender.isDestroyed = () => false;
+        const ownerWindow = { id: 989, webContents: sender, isDestroyed: () => false } as any;
+        windowContextRegistry.bindWindow(ownerWindow, profileContext1);
+
+        let complete!: (value: any) => void;
+        const resultPromise = new Promise<any>((resolve) => { complete = resolve; });
+        if (channel === 'download-query') {
+          vi.spyOn(coordinator, 'queryDownloads').mockReturnValueOnce(resultPromise as any);
+        } else {
+          vi.spyOn(coordinator, 'executeCommand').mockReturnValueOnce(resultPromise as any);
+        }
+        const invoke = handleMap.get(channel)!;
+        const pending = channel === 'download-query'
+          ? invoke({ sender, senderFrame: frame }, {})
+          : invoke({ sender, senderFrame: frame }, { id: 'dl-race', command: 'cancel' });
+
+        sender.isDestroyed = () => true;
+        complete({ success: true, items: [] });
+
+        await expect(pending).resolves.toMatchObject({ success: false, error: 'UNAUTHORIZED_CONTEXT' });
+      }
+    );
+
     it('routes progress to every authorized owner window and no other profile or partition', () => {
       const makeOwner = (id: number, context: typeof profileContext1) => {
         const webContents = new EventEmitter() as any;
@@ -254,6 +284,42 @@ describe('Restricted IPC and System Actions (Group 5)', () => {
       expect(secondary.webContents.send).toHaveBeenCalledWith('download-updated', expect.any(Object));
       expect(otherPartition.webContents.send).not.toHaveBeenCalled();
       expect(other.webContents.send).not.toHaveBeenCalled();
+    });
+
+    it('delivers events only to the matching persistent or private owner and stops after private teardown', () => {
+      const makeOwner = (id: number, context: typeof profileContext1) => {
+        const webContents = new EventEmitter() as any;
+        webContents.id = id;
+        webContents.isDestroyed = () => false;
+        webContents.send = vi.fn();
+        const owner = { id, webContents, isDestroyed: () => false } as any;
+        windowContextRegistry.bindWindow(owner, context);
+        return { owner, webContents };
+      };
+      const persistentA = makeOwner(985, profileContext1);
+      const persistentB = makeOwner(986, profileContext1);
+      const privatePartition = 'transient:private-window-985';
+      const privateOwner = makeOwner(987, { ...profileContext1, partition: privatePartition });
+      const deliver = (partition: string) => (coordinator as any).onDownloadEventCallback({
+        item: { id: `event-${partition}`, profileId: profileContext1.id, partition },
+      });
+
+      deliver(profileContext1.partition);
+      expect(persistentA.webContents.send).toHaveBeenCalledOnce();
+      expect(persistentB.webContents.send).toHaveBeenCalledOnce();
+      expect(privateOwner.webContents.send).not.toHaveBeenCalled();
+
+      deliver(privatePartition);
+      expect(privateOwner.webContents.send).toHaveBeenCalledOnce();
+      expect(persistentA.webContents.send).toHaveBeenCalledOnce();
+      expect(persistentB.webContents.send).toHaveBeenCalledOnce();
+
+      privateOwner.webContents.emit('destroyed');
+      expect(windowContextRegistry.getBrowserWindowsForProfile(profileContext1.id)).not.toContain(privateOwner.owner);
+      deliver(privatePartition);
+      expect(privateOwner.webContents.send).toHaveBeenCalledOnce();
+      expect(persistentA.webContents.send).toHaveBeenCalledOnce();
+      expect(persistentB.webContents.send).toHaveBeenCalledOnce();
     });
 
     it('rejects missing browser context and same-profile cross-partition commands at IPC', async () => {

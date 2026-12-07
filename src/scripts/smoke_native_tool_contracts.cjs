@@ -10,7 +10,7 @@ const http = require('node:http');
 const temp = fs.mkdtempSync(path.join(os.tmpdir(), 'oyvyo-native-contracts-'));
 app.setPath('userData', temp);
 const { pageToolsDispatcher } = require('../tools/page_tools_dispatcher');
-const { getBrowserTabs, registerTabsRuntime } = require('../main/tabs');
+const { getBrowserTabs, registerTabsRuntime , resetBrowserTabsForTests, registerBrowserTabForTests} = require('../main/tabs');
 const { windowContextRegistry } = require('../profiles/window_context_registry');
 let owner, view, client, server, sideEffects = 0;
 const originalDialog = dialog.showSaveDialog, originalClipboard = clipboard.writeText;
@@ -28,7 +28,7 @@ const originalDialog = dialog.showSaveDialog, originalClipboard = clipboard.writ
     assert.ok(windowContextRegistry.activateWindow(owner, context));
     const tabId = 'contract-tab', windowId = 'contract-window';
     registerTabsRuntime({ getMainWindow: () => owner, getWindowById: id => id === windowId ? owner : null, isBusy: () => true });
-    getBrowserTabs().set(tabId, { id: tabId, profileId: context.id, partition: context.partition, windowId, view,
+    registerBrowserTabForTests(tabId, { id: tabId, profileId: context.id, partition: context.partition, windowId, view,
       url: view.webContents.getURL(), title: 'Public fixture', messages: [] });
     const scope = { task_id: 'fixture-task', profile_id: context.id, window_id: windowId, tab_id: tabId,
       objective_revision: 1, generation: 1, observation_fingerprint: 'a'.repeat(64) };
@@ -100,7 +100,7 @@ const originalDialog = dialog.showSaveDialog, originalClipboard = clipboard.writ
   finally {
     if (client) await client.stop(1500);
     dialog.showSaveDialog = originalDialog; clipboard.writeText = originalClipboard;
-    pageToolsDispatcher.setAgentStatus(false, 'USER'); getBrowserTabs().clear();
+    pageToolsDispatcher.setAgentStatus(false, 'USER'); resetBrowserTabsForTests();
     registerTabsRuntime({ getMainWindow: () => null, isBusy: () => false });
     if (view && !view.webContents.isDestroyed()) view.webContents.close();
     if (owner && !owner.isDestroyed()) owner.destroy();

@@ -7,7 +7,7 @@ const fs = require('node:fs'), os = require('node:os'), path = require('node:pat
 const assert = require('node:assert/strict');
 const temp = fs.mkdtempSync(path.join(os.tmpdir(), 'oyvyo-native-tab-creation-chat-')); app.setPath('userData', temp);
 const { pageToolsDispatcher } = require('../../dist/tools/page_tools_dispatcher');
-const { getBrowserTabs, registerTabsRuntime, createTab, switchToTab, closeTab, activateTabForTask, createTabForTask, closeTabAndWait, getActiveTabIdForWindow, getTabDomainWindowId } = require('../../dist/main/tabs');
+const { getBrowserTabs, registerTabsRuntime, createTab, switchToTab, closeTab, activateTabForTask, createTabForTask, closeTabAndWait, getActiveTabIdForWindow, getTabDomainWindowId , resetBrowserTabsForTests} = require('../../dist/main/tabs');
 const { windowContextRegistry } = require('../../dist/profiles/window_context_registry');
 const { RustSidecarClient } = require('../../dist/core/rust_sidecar_client');
 const { BrowserManager } = require('../../dist/core/browser_manager');
@@ -229,7 +229,7 @@ process.on('uncaughtException', failFixture); process.on('unhandledRejection', f
     clipboard.writeText = originalClipboardWrite; dialog.showSaveDialog = originalSaveDialog; pageToolsDispatcher.setAgentStatus(false, 'USER');
     registerChatRuntime({ getExtensions: () => null, appendSessionLog: () => {} });
     for (const tab of getBrowserTabs().values()) if (!tab.view.webContents.isDestroyed()) tab.view.webContents.close({ waitForBeforeUnload: false });
-    getBrowserTabs().clear(); registerTabsRuntime({ getMainWindow: () => null, isBusy: () => false });
+    resetBrowserTabsForTests(); registerTabsRuntime({ getMainWindow: () => null, isBusy: () => false });
     if (owner && !owner.isDestroyed()) owner.destroy(); if (server) await new Promise(resolve => server.close(resolve));
     fs.rmSync(temp, { recursive: true, force: true }); app.exit(process.exitCode || 0);
   }

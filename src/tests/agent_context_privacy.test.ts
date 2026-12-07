@@ -382,10 +382,11 @@ describe('agent observation privacy before reasoning', () => {
     const result = redactAgentText(`Log: ${key}; Bearer synthetic_access_token_123 ${jwt} api_key=private-material`);
     for (const value of [key, jwt, 'synthetic_access_token_123', 'private-material']) expect(result).not.toContain(value);
   });
-  it.each([
-    ['Google API', 'AIzaSyB8lV9Q2wR6tY3uI7oP1aS5dF8gH2jK4mN'],
-    ['Slack', 'xoxb-123456789012-123456789012-abcdefABCDEF1234567890'],
-    ['Stripe', 'sk_live_1234567890abcdefghijklmnop'],
+// Format-recognizable synthetic sentinels only; these tests make no provider requests.
+    it.each([
+    ['Google API', 'AIzaSySYNTHETIC000000000000000000000000'],
+    ['Slack', 'xoxb-SYNTHETIC-TEST-TOKEN-00000000000000000000000000000000'],
+    ['Stripe', 'sk_live_SYNTHETICTESTKEY00000000'],
     ['npm', 'npm_1234567890abcdefghijklmnopqrstuvXYZ'],
   ])('redacts a recognizable %s credential from page text and blocks raw export', (_label, secret) => {
     const text = `Public receipt. Credential: ${secret}`;

@@ -107,13 +107,13 @@ import {
   isGoogleAuthUrl,
   parseWindowFeatures,
   isPopupRequest,
-} from '../main/tabs';
+  resetBrowserTabsForTests,} from '../main/tabs';
 
 function resetMocks() {
   vi.clearAllMocks();
   mockIsDestroyed.mockReturnValue(false); // fresh WebContentsViews are alive
   mockIsDestroyedWin.mockReturnValue(false);
-  getBrowserTabs().clear();
+  resetBrowserTabsForTests();
   registerTabsRuntime({
     getMainWindow: () => mockMainWindow as any,
     isBusy: () => false,
@@ -777,12 +777,14 @@ describe('settings.configureModelsOnStartup', () => {
   it('reports sidecar unavailability as deferred model discovery, not an Ollama connection failure', async () => {
     const warn = vi.spyOn(console, 'warn').mockImplementation(() => undefined);
     const error = vi.spyOn(console, 'error').mockImplementation(() => undefined);
+    const privateDetails = 'SYNTHETIC_PRIVATE_SIDECAR_ERROR_9174';
     try {
       await configureModelsOnStartup(async () => {
-        throw new Error('Rust sidecar does not provide provider adapters');
+        throw new Error(`Rust sidecar unavailable: ${privateDetails}`);
       });
 
-      expect(warn).toHaveBeenCalledWith(expect.stringContaining('Descoberta de modelos adiada'));
+      expect(warn).toHaveBeenCalledWith('[Main] Descoberta de modelos adiada:', 'Error');
+      expect(JSON.stringify(warn.mock.calls)).not.toContain(privateDetails);
       expect(error).not.toHaveBeenCalled();
     } finally {
       warn.mockRestore();

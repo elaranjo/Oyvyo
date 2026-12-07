@@ -133,4 +133,46 @@ describe('Privacy IPC context isolation', () => {
     expect(result).toMatchObject({ success: false, error: 'UNAUTHORIZED_CONTEXT' });
     expect(resolveSession).not.toHaveBeenCalled();
   });
+
+  it.each(['privacy-data-inventory', 'privacy-data-clear'] as const)(
+    'discards %s result if its trusted sender is destroyed while the service is running',
+    async (channel) => {
+      let complete!: (value: any) => void;
+      const resultPromise = new Promise<any>((resolve) => { complete = resolve; });
+      if (channel === 'privacy-data-inventory') inventoryMock.mockReturnValueOnce(resultPromise);
+      else clearDataMock.mockReturnValueOnce(resultPromise);
+
+      const invoke = handlers.get(channel)!;
+      const pending = channel === 'privacy-data-inventory'
+        ? invoke({ sender, senderFrame: sender.mainFrame }, {})
+        : invoke({ sender, senderFrame: sender.mainFrame }, { categories: ['cookies'] });
+      sender.isDestroyed = () => true;
+      complete({ success: true });
+
+      await expect(pending).resolves.toMatchObject({ success: false, error: 'UNAUTHORIZED_CONTEXT' });
+    }
+  );
+
+  it.each(['privacy-cookie-policy-get', 'privacy-cookie-policy-set'] as const)(
+    'does not update cookie policy state when %s loses its sender during persistence',
+    async (channel) => {
+      let complete!: (value: boolean) => void;
+      const pendingSetting = new Promise<boolean>((resolve) => { complete = resolve; });
+      registerPrivacyIpc({
+        getSessionForPartition: resolveSession,
+        getCookiePolicyForProfile: async () => pendingSetting,
+        setCookiePolicyForProfile: async () => { await pendingSetting; },
+      });
+      const invoke = handlers.get(channel)!;
+      const pending = channel === 'privacy-cookie-policy-get'
+        ? invoke({ sender, senderFrame: sender.mainFrame })
+        : invoke({ sender, senderFrame: sender.mainFrame }, { blockThirdPartyCookies: true });
+
+      sender.isDestroyed = () => true;
+      complete(true);
+
+      await expect(pending).resolves.toMatchObject({ success: false, error: 'UNAUTHORIZED_CONTEXT' });
+      expect(policyValues.get(context.partition)).toBeUndefined();
+    }
+  );
 });

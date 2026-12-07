@@ -54,15 +54,29 @@ describe('browser benchmark identity and process ownership', () => {
     try {
       const directory = platform === 'darwin' ? path.join(root, 'Custom.app/Contents/MacOS') : root;
       const executable = path.join(directory, platform === 'win32' ? 'Custom.exe' : 'Custom');
-      const archive = platform === 'darwin' ? path.join(directory, '../Resources/app.asar') : path.join(directory, 'resources/app.asar');
-      fs.mkdirSync(path.dirname(archive), { recursive: true }); fs.mkdirSync(directory, { recursive: true });
+      const resources = platform === 'darwin' ? path.resolve(directory, '../Resources') : path.join(directory, 'resources');
+      const archive = path.join(resources, 'app.asar');
+      const sidecar = path.join(resources, 'bin', platform === 'win32' ? 'oyvyo-agent.exe' : 'oyvyo-agent');
+      fs.mkdirSync(path.dirname(archive), { recursive: true }); fs.mkdirSync(path.dirname(sidecar), { recursive: true }); fs.mkdirSync(directory, { recursive: true });
       fs.writeFileSync(executable, 'public executable'); fs.writeFileSync(archive, 'first selected archive');
+      fs.writeFileSync(sidecar, 'first selected sidecar');
       const first = packagedIdentity(executable, platform);
       fs.writeFileSync(archive, 'different selected archive');
       const second = packagedIdentity(executable, platform);
       expect(second.executableSha256).toBe(first.executableSha256);
       expect(second.asarSha256).not.toBe(first.asarSha256);
+      expect(second.sidecarSha256).toBe(first.sidecarSha256);
+
+      fs.writeFileSync(sidecar, 'different selected sidecar');
+      const third = packagedIdentity(executable, platform);
+      expect(third.asarSha256).toBe(second.asarSha256);
+      expect(third.sidecarSha256).not.toBe(second.sidecarSha256);
+
       fs.unlinkSync(archive); expect(() => packagedIdentity(executable, platform)).toThrow();
+      fs.writeFileSync(archive, 'restored selected archive');
+      fs.unlinkSync(sidecar); expect(() => packagedIdentity(executable, platform)).toThrow();
+      fs.writeFileSync(sidecar, 'restored selected sidecar');
+      fs.unlinkSync(executable); expect(() => packagedIdentity(executable, platform)).toThrow();
     } finally { fs.rmSync(root, { recursive: true, force: true }); }
   });
 

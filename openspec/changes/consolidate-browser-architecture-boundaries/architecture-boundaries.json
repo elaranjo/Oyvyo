@@ -1,0 +1,63 @@
+{
+  "schemaVersion": 1,
+  "typescript": {
+    "protectedModules": [
+      {
+        "path": "src/core/typed_effect_expectation.ts",
+        "role": "pure-wire-contract",
+        "runtimeImports": "deny",
+        "forbiddenTargets": ["electron", "src/main/**", "src/renderer/**", "src/ui/**", "src/providers/**", "src/storage/**"]
+      },
+      {
+        "path": "src/core/effect_assessment.ts",
+        "role": "pure-effect-projection",
+        "runtimeImports": "deny",
+        "allowedTypeImports": ["src/core/rust_sidecar_client.ts"],
+        "forbiddenTargets": ["electron", "src/main/**", "src/renderer/**", "src/ui/**", "src/providers/**", "src/storage/**"]
+      },
+      {
+        "path": "src/core/completion_delivery_projection.ts",
+        "role": "pure-accepted-completion-projection",
+        "runtimeImports": "deny",
+        "forbiddenTargets": ["electron", "src/main/**", "src/renderer/**", "src/ui/**", "src/providers/**", "src/storage/**"]
+      }
+    ],
+    "forbiddenRuntimeTargets": {
+      "electron": "Only Electron adapters and composition may import Electron runtime APIs.",
+      "src/renderer/**": "Main and core code may not depend on renderer implementation modules.",
+      "src/providers/**": "Pure contracts and projections may not depend on provider transport or SDKs.",
+      "src/storage/**": "Pure contracts and projections may not depend on concrete persistence."
+    },
+    "tabDispatcherBoundary": {
+      "composition": "src/main.ts",
+      "compositionMustProvide": "PageToolsDispatcher to registerTabsRuntime",
+      "dispatcher": "src/tools/page_tools_dispatcher.ts",
+      "dispatcherMayImportRuntime": ["src/main/tabs.ts"],
+      "tabsMayImportDispatcher": "type-only",
+      "prohibitedRuntimeEdge": "src/main/tabs.ts -> src/tools/page_tools_dispatcher.ts",
+      "reason": "The dispatcher owns Electron-backed tab operations; tabs receive only the two callbacks through TabsRuntime, so a value import would recreate the runtime cycle removed by task 2.2."
+    },
+    "adapterAndCompositionRules": [
+      {
+        "compositionRoot": "src/main.ts",
+        "rule": "Construct and connect Electron, provider, persistence, tab and sidecar adapters here; core policy modules receive capabilities through typed dependencies."
+      },
+      {
+        "adapterExamples": ["src/core/browser_manager.ts", "src/core/rust_sidecar_client.ts", "src/tools/page_tools_dispatcher.ts"],
+        "rule": "Adapters may depend on their external boundary and domain contracts; pure projections and contracts may not import adapters at runtime."
+      }
+    ]
+  },
+  "rust": {
+    "modules": [
+      {
+        "path": "crates/oyvyo-agent-sidecar/src/jsonl_framing.rs",
+        "role": "bounded-jsonl-transport-framing",
+        "allowedDependencies": ["crate::protocol::MAX_LINE_BYTES", "zeroize"],
+        "prohibitedReverseDependency": "crates/oyvyo-agent-sidecar/src/protocol.rs -> jsonl_framing"
+      }
+    ],
+    "verification": "Rust dependency direction remains covered by the existing verify_sidecar_dependencies.cjs job check."
+  },
+  "exceptions": []
+}

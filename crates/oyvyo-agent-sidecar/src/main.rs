@@ -1,3 +1,4 @@
+mod action_field_projection;
 mod assistance_review;
 mod before_frame_witness;
 mod browser_import;
@@ -7,6 +8,7 @@ mod effect_expectation;
 mod fixed_visual_rpc_tests;
 mod ipc_inbox;
 mod ipc_outbox;
+mod jsonl_framing;
 mod laya_request;
 #[cfg(test)]
 mod laya_runtime;
@@ -47,6 +49,8 @@ mod visual_wire_fixture;
 mod worker_process;
 
 use model_runtime::{LocalModel, ModelRuntime};
+use action_field_projection::{compact_action_fields, quoted_action_fields};
+use jsonl_framing::{read_bounded_line, write_json_line, ZeroizingBufReader};
 use oyvyo_core::action::{
     evaluate_protected_action_permission_for_intent, ActionRisk, PermissionDecision, PermissionRule,
 };
@@ -63,16 +67,15 @@ use oyvyo_core::types::{
 use page_content::PageContentEvidence;
 use protocol::{
     validate_request, ActionPlannerConfig, ErrorEnvelope, Event, EventEnvelope, RecoveryImage,
-    Request, RequestEnvelope, Response, ResponseEnvelope, MAX_LINE_BYTES, PROTOCOL_VERSION,
+    Request, RequestEnvelope, Response, ResponseEnvelope, PROTOCOL_VERSION,
 };
 use serde::{Deserialize, Serialize};
 use sha2::{Digest, Sha256};
 use std::collections::{HashMap, VecDeque};
-use std::io::{self, BufRead, Read, Write};
+use std::io::{self, Read, Write};
 use std::path::PathBuf;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{mpsc, Arc, Mutex};
-use zeroize::Zeroize;
 
 #[derive(Clone)]
 struct LayaState {
@@ -391,117 +394,6 @@ fn set_laya_progress(state: &Mutex<LayaState>, file: &str, received: u64, total:
     }
 }
 
-fn read_bounded_line<R: BufRead>(
-    reader: &mut R,
-) -> io::Result<Option<zeroize::Zeroizing<Vec<u8>>>> {
-    let mut line = zeroize::Zeroizing::new(Vec::new());
-    loop {
-        let available = reader.fill_buf()?;
-        if available.is_empty() {
-            return if line.is_empty() {
-                Ok(None)
-            } else {
-                Ok(Some(line))
-            };
-        }
-        let newline = available.iter().position(|byte| *byte == b'\n');
-        let take = newline.map_or(available.len(), |idx| idx + 1);
-        if line.len().saturating_add(take) > MAX_LINE_BYTES {
-            reader.consume(take);
-            if newline.is_none() {
-                loop {
-                    let (consumed, found_newline) = {
-                        let chunk = reader.fill_buf()?;
-                        if chunk.is_empty() {
-                            break;
-                        }
-                        match chunk.iter().position(|byte| *byte == b'\n') {
-                            Some(idx) => (idx + 1, true),
-                            None => (chunk.len(), false),
-                        }
-                    };
-                    reader.consume(consumed);
-                    if found_newline {
-                        break;
-                    }
-                }
-            }
-            return Err(io::Error::new(
-                io::ErrorKind::InvalidData,
-                "protocol line exceeds 1 MiB",
-            ));
-        }
-        line.extend_from_slice(&available[..take]);
-        reader.consume(take);
-        if newline.is_some() {
-            return Ok(Some(line));
-        }
-    }
-}
-
-/// Small JSONL input buffer that wipes bytes as the protocol reader consumes
-/// them. The standard `BufReader` retains consumed input until a later refill.
-struct ZeroizingBufReader<R> {
-    inner: R,
-    buffer: Vec<u8>,
-    position: usize,
-    filled: usize,
-}
-
-impl<R: Read> ZeroizingBufReader<R> {
-    const CAPACITY: usize = 8 * 1024;
-
-    fn new(inner: R) -> Self {
-        Self {
-            inner,
-            buffer: vec![0; Self::CAPACITY],
-            position: 0,
-            filled: 0,
-        }
-    }
-}
-
-impl<R: Read> BufRead for ZeroizingBufReader<R> {
-    fn fill_buf(&mut self) -> io::Result<&[u8]> {
-        if self.position >= self.filled {
-            self.buffer.as_mut_slice().zeroize();
-            self.position = 0;
-            self.filled = self.inner.read(&mut self.buffer)?;
-        }
-        Ok(&self.buffer[self.position..self.filled])
-    }
-
-    fn consume(&mut self, amount: usize) {
-        let end = self.position.saturating_add(amount).min(self.filled);
-        self.buffer[self.position..end].zeroize();
-        self.position = end;
-    }
-}
-
-impl<R: Read> Read for ZeroizingBufReader<R> {
-    fn read(&mut self, output: &mut [u8]) -> io::Result<usize> {
-        if output.is_empty() {
-            return Ok(0);
-        }
-        let available = self.fill_buf()?;
-        let count = available.len().min(output.len());
-        output[..count].copy_from_slice(&available[..count]);
-        self.consume(count);
-        Ok(count)
-    }
-}
-
-impl<R> Drop for ZeroizingBufReader<R> {
-    fn drop(&mut self) {
-        self.buffer.as_mut_slice().zeroize();
-    }
-}
-
-fn write_json_line<W: Write, T: serde::Serialize>(writer: &mut W, value: &T) -> io::Result<()> {
-    serde_json::to_writer(&mut *writer, value)?;
-    writer.write_all(b"\n")?;
-    writer.flush()
-}
 
 #[derive(Clone)]
 struct AgentObservation {
@@ -1710,113 +1602,6 @@ fn relevant_page_text(text: &str, query: &str, max_bytes: usize) -> String {
         .map(|(start, end)| &text[start..end])
         .collect::<Vec<_>>()
         .join("\n")
-}
-
-fn compact_action_fields(fields: &[serde_json::Value], max_bytes: usize) -> String {
-    // The host already ranks sanitized fields by the task. Preserve that order,
-    // but reserve room for coverage and put name/value ahead of optional hints.
-    let escaped_bytes = |value: &str| {
-        serde_json::to_string(value)
-            .expect("string serialization")
-            .len()
-            .saturating_sub(2)
-    };
-    let header_size = escaped_bytes(&format!(
-        "received={}; included={}; omitted={}; partial=false\n",
-        fields.len(),
-        fields.len(),
-        fields.len()
-    )) + 2;
-    let row_budget = max_bytes.saturating_sub(header_size);
-    let mut output = String::new();
-    let mut included = 0;
-    let mut partial = false;
-    for (index, field) in fields.iter().take(20).enumerate() {
-        let Some(object) = field.as_object() else {
-            partial = true;
-            continue;
-        };
-        let mut line = format!("[{}]", index + 1);
-        let mut row_partial = field.get("projection").is_some_and(|projection| {
-            ["namePartial", "valuePartial"]
-                .iter()
-                .any(|key| projection.get(key).and_then(serde_json::Value::as_bool) == Some(true))
-        });
-        let mut attributes = 0;
-        for key in [
-            "name",
-            "value",
-            "type",
-            "role",
-            "placeholder",
-            "autocomplete",
-        ] {
-            let Some(value) = object.get(key).and_then(serde_json::Value::as_str) else {
-                continue;
-            };
-            let selected = clean_context(
-                value,
-                if matches!(key, "name" | "value") {
-                    64
-                } else {
-                    32
-                },
-            );
-            row_partial |=
-                selected.len() < value.split_whitespace().collect::<Vec<_>>().join(" ").len();
-            let attribute = format!(
-                " {key}={}",
-                serde_json::to_string(&selected).expect("string serialization")
-            );
-            if escaped_bytes(&output)
-                + escaped_bytes(&line)
-                + escaped_bytes(&attribute)
-                + escaped_bytes(" partial=true\n")
-                > row_budget
-            {
-                row_partial = true;
-                continue;
-            }
-            line.push_str(&attribute);
-            attributes += 1;
-        }
-        if attributes == 0 {
-            partial = true;
-            continue;
-        }
-        if row_partial {
-            line.push_str(" partial=true");
-        }
-        line.push('\n');
-        output.push_str(&line);
-        included += 1;
-        partial |= row_partial;
-    }
-    partial |= included < fields.len();
-    let header = format!(
-        "received={}; included={included}; omitted={}; partial={partial}\n",
-        fields.len(),
-        fields.len() - included
-    );
-    if header.len() > max_bytes {
-        return truncate_utf8(&header, max_bytes).to_string();
-    }
-    format!("{header}{output}")
-}
-
-// Recompute field coverage at the final escaped budget instead of cutting a
-// previously complete header/attribute after its counts have been calculated.
-fn quoted_action_fields(fields: &[serde_json::Value], budget: usize) -> String {
-    let value = compact_action_fields(fields, budget);
-    if value.split_once('\n').is_none() {
-        return "\"\"".into();
-    }
-    let encoded = serde_json::to_string(&value).unwrap();
-    if encoded.len() <= budget {
-        encoded
-    } else {
-        "\"\"".into()
-    }
 }
 
 // An actually shortened advisory candidate is labelled as such; if there is
@@ -10225,6 +10010,8 @@ fn main() {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::protocol::MAX_LINE_BYTES;
+    use std::io::BufRead;
 
     #[test]
     fn unauthorized_vision_does_not_prepare_before_frame_witness() {
@@ -13596,7 +13383,11 @@ mod tests {
     fn external_provider_errors_and_rejected_proposals_have_distinct_monotonic_counters() {
         for (bad, provider_error) in [("__HTTP_503__", true), ("not a structured action", false)] {
             let good = r#"{"action_type":"scroll","target_id":null,"x":null,"y":null,"value":"400","thought":"Additional current details become visible","effect_dependency":"independent"}"#;
-            let (endpoint, server) = spawn_action_planner_sequence(vec![bad, good]);
+            // HTTP 503 is retried once by the transport. Keep the second
+            // physical response failed so the logical provider attempt is
+            // counted, then allow the next logical attempt to succeed.
+            let responses = if provider_error { vec![bad, bad, good] } else { vec![bad, good] };
+            let (endpoint, server) = spawn_action_planner_sequence(responses);
             let mut service = AgentService::default();
             service.start_task(
                 "counter".into(),
@@ -16645,6 +16436,18 @@ mod tests {
         let task = service.tasks.get("task-repeat").unwrap();
         assert!(task.pending_action.is_none());
         assert_eq!(task.core.state().status, "Suspended");
+        assert!(task
+            .diagnostic_trace
+            .events
+            .iter()
+            .any(|event| event.reason == recovery_diagnostics::Reason::RepeatedAction));
+        assert_eq!(
+            task.diagnostic_trace
+                .events
+                .last()
+                .map(|event| &event.reason),
+            Some(&recovery_diagnostics::Reason::UnprovenHumanDependency)
+        );
     }
 
     #[test]
@@ -17491,50 +17294,6 @@ mod tests {
         assert!(retry.contains("do not repeat the rejected action without new material evidence"));
         assert!(retry.contains("request_help is only an independently reviewed proposal"));
         assert!(retry.len() <= MAX_ACTION_PROMPT_BYTES);
-    }
-
-    #[test]
-    fn reads_fragmented_lines_and_preserves_following_message() {
-        let data = b"{\"protocol_version\":1}\nsecond\n";
-        let mut reader = Cursor::new(data);
-        assert_eq!(
-            read_bounded_line(&mut reader).unwrap().unwrap().as_slice(),
-            b"{\"protocol_version\":1}\n"
-        );
-        assert_eq!(
-            read_bounded_line(&mut reader).unwrap().unwrap().as_slice(),
-            b"second\n"
-        );
-    }
-
-    #[test]
-    fn zeroizing_protocol_reader_scrubs_consumed_input_before_refill() {
-        let mut reader = ZeroizingBufReader::new(Cursor::new(b"synthetic-secret\nnext\n"));
-        assert!(reader
-            .fill_buf()
-            .unwrap()
-            .starts_with(b"synthetic-secret\n"));
-
-        reader.consume(b"synthetic-secret\n".len());
-        assert!(reader.buffer[..b"synthetic-secret\n".len()]
-            .iter()
-            .all(|byte| *byte == 0));
-        assert!(reader.fill_buf().unwrap().starts_with(b"next\n"));
-    }
-
-    #[test]
-    fn rejects_oversized_line_and_recovers_at_next_frame() {
-        let mut data = vec![b'a'; MAX_LINE_BYTES + 1];
-        data.extend_from_slice(b"\nnext\n");
-        let mut reader = Cursor::new(data);
-        assert_eq!(
-            read_bounded_line(&mut reader).unwrap_err().kind(),
-            io::ErrorKind::InvalidData
-        );
-        assert_eq!(
-            read_bounded_line(&mut reader).unwrap().unwrap().as_slice(),
-            b"next\n"
-        );
     }
 
     #[test]
@@ -18456,12 +18215,19 @@ mod tests {
         );
         provider.join().unwrap();
 
-        assert!(matches!(
-            result,
-            Response::AgentAction { action, .. }
-                if action.action_type == "wait"
-                    && action.effect_dependency == Some(ActionEffectDependency::Independent)
-        ));
+        let Response::AgentAction {
+            action,
+            generation,
+            ..
+        } = result
+        else {
+            panic!("expected independent recovery action, got {result:?}");
+        };
+        assert_eq!(action.action_type, "wait");
+        assert_eq!(
+            action.effect_dependency,
+            Some(ActionEffectDependency::Independent)
+        );
         let task = service.tasks.get("task-independent-investigation").unwrap();
         assert_eq!(task.inference_failures.external_attempts, 2);
         assert_eq!(task.inference_failures.external_failures, 1);
@@ -18470,6 +18236,87 @@ mod tests {
             ExternalRecoveryStatus::ProposalReceived
         );
         assert!(task.pending_effect_expectation.is_some());
+        let recovery_before_fingerprint = task
+            .pending_effect_expectation
+            .as_ref()
+            .unwrap()
+            .observation_fingerprint
+            .clone();
+        assert_eq!(generation, 2);
+        assert!(matches!(
+            service.action_result(
+                "task-independent-investigation".into(),
+                generation,
+                action.clone(),
+                r#"{"pageChanged":true}"#.into(),
+                "https://example.test/start".into(),
+                true,
+            ),
+            Response::AgentActionResultAccepted { .. }
+        ));
+        let Response::AgentObserved {
+            observation_fingerprint: recovery_after_fingerprint,
+            ..
+        } = service.observe(
+            "task-independent-investigation".into(),
+            "profile-independent".into(),
+            "tab-independent".into(),
+            3,
+            "https://example.test/start".into(),
+            "Start".into(),
+            "The loading indicator disappeared".into(),
+            vec![],
+            vec![],
+        )
+        else {
+            panic!("expected the observation after the independent recovery action");
+        };
+        assert!(matches!(
+            service.assess_effect(
+                "task-independent-investigation".into(),
+                EffectAssessment {
+                    task_id: "task-independent-investigation".into(),
+                    objective_revision: 1,
+                    action_id: action.action_id.clone(),
+                    before_generation: generation,
+                    after_generation: 3,
+                    effect: EffectStatus::Confirmed,
+                    impact: TaskImpact::Nonblocking,
+                    evidence: vec![
+                        oyvyo_core::types::EffectEvidence {
+                            generation,
+                            source: "page_observation".into(),
+                            fingerprint: recovery_before_fingerprint,
+                        },
+                        oyvyo_core::types::EffectEvidence {
+                            generation: 3,
+                            source: "page_observation".into(),
+                            fingerprint: recovery_after_fingerprint,
+                        },
+                    ],
+                    assessor: "local_reasoning".into(),
+                    uncertainty: None,
+                },
+            ),
+            Response::AgentEffectAssessmentAccepted { .. }
+        ));
+        let task = service.tasks.get("task-independent-investigation").unwrap();
+        assert!(!task.requires_independent_recovery);
+        assert_eq!(task.repeated_without_progress, 0);
+        assert_eq!(
+            task.attempt_ledger
+                .iter()
+                .filter(|attempt| attempt.action_id == action.action_id)
+                .count(),
+            1
+        );
+        assert_eq!(
+            task.attempt_ledger
+                .iter()
+                .find(|attempt| attempt.action_id == action.action_id)
+                .and_then(|attempt| attempt.close_reason.as_deref()),
+            Some("effect_confirmed")
+        );
     }
 
     #[test]

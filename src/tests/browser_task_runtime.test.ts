@@ -127,6 +127,25 @@ function independentReviewResponse(requestedDelivery: 'obtain_or_change' | 'stat
     explanation: `Fixture review: ${verdict}.`,
     claims: [{ answer_segment: answerSegment, evidence_quote: verdict === 'supported' ? evidenceQuote : null, support: verdict }] }) };
 }
+function independentReviewForPrompt(requestedDelivery: 'obtain_or_change' | 'status_report' | 'explicit_alternative' | 'other',
+  prompt: string, verdict: 'supported' | 'contradicted' | 'uncertain' = 'supported') {
+  const dataLine = prompt.split('\n').find(line => line.startsWith('DATA '));
+  const data = dataLine ? JSON.parse(dataLine.slice(5)) : {};
+  const answer = String(data.proposed_answer ?? 'Busca de voos');
+  const evidence = String(data.current_evidence ?? '').split('\n').filter(Boolean).map(line => {
+    try { return JSON.parse(line) as unknown; } catch { return line; }
+  });
+  const sourceStrings: string[] = [];
+  const collect = (value: unknown) => {
+    if (typeof value === 'string') sourceStrings.push(value);
+    else if (Array.isArray(value)) value.forEach(collect);
+    else if (value && typeof value === 'object') Object.values(value).forEach(collect);
+  };
+  collect(evidence);
+  const anchoredAnswer = sourceStrings.find(value => value.length >= 4 && value.length <= 600 && (value.includes(answer) || answer.includes(value)));
+  const quote = anchoredAnswer ?? sourceStrings.find(value => value.length >= 4 && value.length <= 600) ?? 'Busca de voos';
+  return independentReviewResponse(requestedDelivery, verdict, answer, quote);
+}
 function independentIntentResponse(requestedDelivery: 'obtain_or_change' | 'status_report' | 'explicit_alternative' | 'other') {
   return { response: JSON.stringify({ requested_delivery: requestedDelivery, explanation: 'Fixture intent classification.' }) };
 }
@@ -156,6 +175,8 @@ const textGroundedReasoning = {
   ...testReasoning,
   chat: async (request: any) => {
     const prompt = String(request.messages?.[0]?.content ?? '');
+    if (request.diagnosticPurpose === 'task_review_intent') return independentIntentResponse('status_report');
+    if (request.diagnosticPurpose === 'task_review') return independentReviewForPrompt('status_report', prompt, 'supported');
     if (!prompt.includes('TASK COMPLETION ASSESSMENT')) return testReasoning.chat(request);
     const page = JSON.parse(prompt.match(/CURRENT PAGE \(reference page_after\): (.*)/)?.[1] ?? '{}');
     return { response: JSON.stringify({ next_requirement: null, status: 'complete', completed: true, quote: page.text,
@@ -1306,8 +1327,8 @@ describe("Rust sidecar browser task integration", () => {
       expect(chat.mock.calls.filter(([request]) => String(request.messages?.[0]?.content)
         .startsWith('Decide whether verifying this planned action'))).toHaveLength(0);
       expect(deps.log).toHaveBeenCalledWith(expect.objectContaining({ event: 'pre-action-visual-triage', source: 'planner_hint', decision: hint }));
-      if (hint === 'structured_or_current') expect(capture).not.toHaveBeenCalled();
-      else expect(capture).toHaveBeenCalled();
+      if (hint === 'before_after') expect(capture).toHaveBeenCalled();
+      else expect(capture).not.toHaveBeenCalled();
     });
 
   it('does not capture a pre-action frame when triage selects structured evidence', async () => {
@@ -1828,7 +1849,7 @@ describe("Rust sidecar browser task integration", () => {
 
   it.each(['unchanged article', 'new article', 'uncertain effect'] as const)(
     'reviews a late navigation against the current text when a frame is replaced: %s', async mode => {
-      const f = setup([{ action: 'click', target_id: 10, thought: 'Open the archive entry' }]);
+      const f = setup([{ action: 'click', target_id: 10, thought: 'Open the archive entry', visual_comparison_hint: 'before_after' }]);
       const url = 'https://library.example/entry';
       const quote = 'The archive holds nine letters.';
       f.navigate('https://index.example/');
@@ -1853,6 +1874,9 @@ describe("Rust sidecar browser task integration", () => {
         const raw = await read(expression, ...args);
         if (expression !== TASK_OBSERVATION || raw?.url !== url) return raw;
         const id = (replaced && mode === 'new article' ? 'd' : 'b').repeat(32);
+        if (replaced && mode === 'new article') return { ...raw, title: 'A different archive entry',
+          text: 'The replacement article does not contain the requested archive detail.',
+          documentStats: { ...raw.documentStats, documentId: id, documentRoots: [id, 'e'.repeat(32)] } };
         return { ...raw, documentStats: { ...raw.documentStats, documentId: id,
           documentRoots: [id, (replaced ? 'e' : 'c').repeat(32)] } };
       };
@@ -1862,12 +1886,12 @@ describe("Rust sidecar browser task integration", () => {
         browserScope: { profileId: 'profile-test', tabId: 'tab-test' }, instruction: 'Read the selected archive entry.',
         deps: f.deps, sidecar: f.sidecar, webContentOnly: true, reasoningSource: 'external_reasoning',
         reasoning: { ...testReasoning, chat: async (request: any) => {
+          if (request.diagnosticPurpose === 'task_review_intent') return independentIntentResponse('status_report');
           if (request.schema?.properties?.answer_accurate) {
             expect(request.messages[0].content).toContain('Archive entry');
             reviews++;
             replaced = true;
-            return { response: JSON.stringify({ requested_delivery: 'status_report', observed_delivery: 'present',
-              answer_accurate: true, verdict: 'supported', explanation: 'The entry contains the quoted text.' }) };
+            return independentReviewForPrompt('status_report', request.messages[0].content, 'supported');
           }
           if (request.messages[0].content.includes('TASK COMPLETION ASSESSMENT')) { if (opened) replaced = true; return { response: JSON.stringify({
             completed: true, status: 'complete', quote, confidence: 1, evidence: ['page_after'],
@@ -1880,10 +1904,13 @@ describe("Rust sidecar browser task integration", () => {
           return testReasoning.chat(request);
         } },
       });
+      // The replacement is discovered before independent review, so no review
+      // may certify the superseded quote from the prior document.
       expect(reviews).toBe(0);
       expect(sessionEvidence.arrival).toMatchObject({ tabId: 'tab-test', url, documentId: 'b'.repeat(32) });
       expect(Boolean(result.success)).toBe(mode !== 'new article');
       if (result.success) expect(result.reply).toContain(quote);
+      else expect(result.reply).not.toContain(quote);
     });
 
   it.each(['same checkpoint', 'other task', 'other tab', 'other document'] as const)(
@@ -2072,11 +2099,11 @@ describe("Rust sidecar browser task integration", () => {
     const result = await runBrowserTask({ browserScope: { profileId: 'profile-test', tabId: 'tab-test' },
       instruction: 'Pesquise no Google os resultados da missão DART da NASA.', independentWebNavigation: 'search_web', reasoning: incompleteSearchReasoning, deps, sidecar, exerciseInitialAssessment: true });
 
-    expect(result.success).toBe(false); // The fixture has no second proposal; the first one must be discarded before approval.
+    expect(result.success).toBe(false); // The fixture ends after the discarded proposal is replanned.
     expect(deps.requestApproval).not.toHaveBeenCalled();
     expect(sidecar.discardTaskAction).toHaveBeenCalledWith(expect.any(String), expect.any(Number), expect.any(String),
       'Click has no observed target');
-    expect(sidecar.nextTaskAction).toHaveBeenCalledTimes(1);
+    expect(sidecar.nextTaskAction).toHaveBeenCalledTimes(2);
     expect(execute).not.toHaveBeenCalled();
     expect(sidecar.setTaskStrategy).toHaveBeenCalledWith(expect.any(String), expect.stringContaining('grounded next step'));
   });
@@ -2219,7 +2246,7 @@ describe("Rust sidecar browser task integration", () => {
   });
 
   it.each(['effect','completion'])('accepts a resized PNG from a larger viewport for visual %s assessment',async phase=>{
-    const {sidecar,deps}=setup([click,finish]);const frame=capturePngFixture('resized-native-shape',320,180);let cancelled=false;
+    const {sidecar,deps}=setup([{...click, ...(phase === 'effect' ? {visual_comparison_hint:'before_after' as const} : {})},finish]);const frame=capturePngFixture('resized-native-shape',320,180);let cancelled=false;
     deps.isCancelled=()=>cancelled;deps.browserManager!.captureScreenshot=vi.fn(async()=>frame);
     (deps.decisionGate!.evaluate as any).mockImplementation(async({gate,fallback}:any)=>({applied:true,effectiveBranch:gate===`${phase}-triage`?'visual_needed':fallback}));
     const timer=setTimeout(()=>{cancelled=true;},5000);
@@ -2294,7 +2321,7 @@ describe("Rust sidecar browser task integration", () => {
   });
 
   it.each(['unchanged', 'changed', 'unavailable', 'error'] as const)('revalidates visual effect locally after inference: %s', async state => {
-    const { sidecar, deps } = setup([click, finish]);
+    const { sidecar, deps } = setup([{ ...click, visual_comparison_hint: 'before_after' }, finish]);
     const before = capturePngFixture('guard-before'), after = capturePngFixture('guard-after');
     const capture = deps.browserManager!.captureScreenshot as ReturnType<typeof vi.fn>;
     capture.mockResolvedValue(after).mockResolvedValueOnce(before).mockResolvedValueOnce(after);
@@ -2488,7 +2515,7 @@ describe("Rust sidecar browser task integration", () => {
     });
 
   it("declares an unavailable pre-action frame and never invents a visual comparison", async () => {
-    const { sidecar, deps } = setup([click, finish]);
+    const { sidecar, deps } = setup([{ ...click, visual_comparison_hint: 'before_after' }, finish]);
     const capture = (deps.browserManager as any).captureScreenshot as ReturnType<typeof vi.fn>;
     capture.mockResolvedValue(capturePngFixture('after-frame-only')).mockResolvedValueOnce(undefined);
     (deps.decisionGate!.evaluate as any).mockImplementation(async ({ gate, fallback }: any) => ({
@@ -2525,7 +2552,7 @@ describe("Rust sidecar browser task integration", () => {
   });
 
   it('rejects an invented visual_before citation when only an after-frame was attached', async () => {
-    const {sidecar,deps,reasoning}=setup([click,finish]);let cancelled=false;
+    const {sidecar,deps,reasoning}=setup([{...click,visual_comparison_hint:'before_after'},finish]);let cancelled=false;
     deps.isCancelled=()=>cancelled;
     const capture=(deps.browserManager as any).captureScreenshot as ReturnType<typeof vi.fn>;
     capture.mockResolvedValueOnce(undefined).mockResolvedValue(capturePngFixture('after-only-hallucination'));
@@ -2541,7 +2568,7 @@ describe("Rust sidecar browser task integration", () => {
   });
 
   it("drops a captured pre-action frame when cancellation arrives before dispatch", async () => {
-    const { sidecar, deps, execute } = setup([click, finish]);
+    const { sidecar, deps, execute } = setup([{ ...click, visual_comparison_hint: 'before_after' }, finish]);
     let captureCompleted = false;
     (deps.browserManager as any).captureScreenshot = vi.fn(async () => {
       captureCompleted = true;
@@ -2973,7 +3000,8 @@ describe("Rust sidecar browser task integration", () => {
       { ...click, permission: "ask", risk: "mutating" },
       click
     ]);
-    deps.requestApproval = async () => ({ approved: false, reason: "Recusado pelo usuário" });
+    const privateReason = "SYNTHETIC_PRIVATE_DENIAL_REASON_3721";
+    deps.requestApproval = async () => ({ approved: false, reason: privateReason });
     const res = await runBrowserTask({
       browserScope: { profileId: "profile-test", tabId: "tab-test" },
       instruction: "Abra Passagens",
@@ -2982,7 +3010,11 @@ describe("Rust sidecar browser task integration", () => {
       sidecar
     });
     expect(res.success).toBe(false);
-    expect(res.reply).toContain("Recusado");
+    expect(res.reply).toBe("A autorização solicitada foi negada. Nenhuma ação foi executada. A tarefa foi encerrada; envie uma nova instrução se quiser tentar outro caminho.");
+    expect(res.reply).not.toContain(privateReason);
+    expect(sidecar.resolveTaskActionPermission).toHaveBeenCalledWith(
+      expect.any(String), 1, "action-1", false, privateReason
+    );
     expect(execute).not.toHaveBeenCalled();
     expect(sidecar.nextTaskAction).toHaveBeenCalledTimes(1);
   });
@@ -3009,9 +3041,9 @@ describe("Rust sidecar browser task integration", () => {
     });
 
     expect(result.success).toBe(false);
-    // The approval adapter only returns a boolean, so it cannot distinguish
-    // an explicit denial from an expiry in the terminal message.
-    expect(result.reply).toContain("não foi autorizada");
+    // The adapter returns only a boolean, so denial and expiry share the same
+    // terminal, non-sensitive message while remaining non-retryable.
+    expect(result.reply).toBe("A autorização solicitada foi negada. Nenhuma ação foi executada. A tarefa foi encerrada; envie uma nova instrução se quiser tentar outro caminho.");
     expect(sidecar.resolveTaskActionPermission).toHaveBeenCalledWith(
       expect.any(String),
       1,
@@ -3111,6 +3143,17 @@ describe("Rust sidecar browser task integration", () => {
 
     expect(execute).toHaveBeenCalledOnce();
     expect(sidecar.assessTaskEffect).toHaveBeenCalledOnce();
+    expect(sidecar.assessTaskEffect).toHaveBeenCalledWith(expect.objectContaining({
+      actionId: 'action-1', objectiveRevision: 1, beforeGeneration: 1, afterGeneration: 2,
+      effect: 'confirmed', impact: 'nonblocking',
+      evidence: expect.arrayContaining([
+        expect.objectContaining({ generation: 1, source: 'page_observation' }),
+        expect.objectContaining({ generation: 2, source: 'page_observation' }),
+      ]),
+    }));
+    expect(vi.mocked(sidecar.assessTaskEffect).mock.invocationCallOrder[0])
+      .toBeLessThan(vi.mocked(sidecar.assessTaskCompletion).mock.invocationCallOrder.at(-1)!);
+    expect((sidecar.observeTask as any).mock.calls.map((call: any[]) => call[1].generation)).toEqual([1, 2, 3]);
     expect(deps.log).not.toHaveBeenCalledWith(expect.objectContaining({ event: 'effect-assessment-invalidated' }));
     expect(result.success, result.reply).toBe(true);
   });
@@ -3240,8 +3283,8 @@ describe("Rust sidecar browser task integration", () => {
     ];
     let frameIndex = 0;
     const { sidecar, deps, execute, setPage } = setup([
-      { action: "visual_ground", thought: "Locate first control", value: "First button" },
-      { action: "visual_ground", thought: "Locate second control", value: "Second button" },
+      { action: "visual_ground", thought: "Locate first control", value: "First button", visual_comparison_hint: 'before_after' },
+      { action: "visual_ground", thought: "Locate second control", value: "Second button", visual_comparison_hint: 'before_after' },
       finish
     ]);
     let visualStep = 0;
@@ -4093,6 +4136,16 @@ describe("Rust sidecar browser task integration", () => {
       expect.any(String),
       expect.stringContaining("LATEST RECOVERY FEEDBACK:")
     );
+    expect(sidecar.assessTaskEffect).toHaveBeenNthCalledWith(1, expect.objectContaining({
+      actionId: 'action-1', objectiveRevision: 1, beforeGeneration: 1, afterGeneration: 2,
+      effect: 'not_confirmed', impact: 'nonblocking',
+      evidence: expect.arrayContaining([
+        expect.objectContaining({ generation: 1, source: 'page_observation' }),
+        expect.objectContaining({ generation: 2, source: 'page_observation' }),
+      ]),
+    }));
+    expect(vi.mocked(sidecar.assessTaskEffect).mock.invocationCallOrder[0])
+      .toBeLessThan(vi.mocked(sidecar.nextTaskAction).mock.invocationCallOrder[1]);
     expect((sidecar.observeTask as any).mock.calls.map((call: any[]) => call[1].generation)).toEqual([1, 2, 3]);
   });
 
@@ -5139,7 +5192,7 @@ describe("runtime screenshot consent", () => {
   });
 
   it.each(['local', 'external', 'visual'].flatMap(route => ['metadata', 'field'].map(source => ({ route, source }))))('re-minimizes historical effect evidence after a value is classified by $source on the $route path', async ({ route, source }) => {
-    const { sidecar, deps, execute, setPage } = setup([click, finish]);
+    const { sidecar, deps, execute, setPage } = setup([...(route === 'visual' ? [{ ...click, visual_comparison_hint: 'before_after' }] : [click]), finish]);
     const secret = 'SYNTHETIC_LATE_CLASSIFIED_52847';
     setPage(`Public initial record: ${secret}. Hospedagens Passagens`);
     let classified = false;
@@ -5176,9 +5229,14 @@ describe("runtime screenshot consent", () => {
     expect(gateCalls).toHaveLength(0);
     if (route === 'visual') {
       expect(manager.captureScreenshot).toHaveBeenCalled();
-      expect(effectVisual).toHaveLength(0);
+      if (source === 'metadata') {
+        expect(effectVisual).toHaveLength(1);
+        expect(effectVisual[0][4]).toBe(frame);
+        expect(effectVisual[0][3]).toContain('historical before evidence was minimized again');
+        expect(effectVisual[0][5].beforeImageBase64).toBeUndefined();
+      } else expect(effectVisual).toHaveLength(0);
     }
-    expect(JSON.stringify([effectLocal, effectExternal])).toContain('historical before evidence was minimized again');
+    if (route !== 'visual') expect(JSON.stringify([effectLocal, effectExternal])).toContain('historical before evidence was minimized again');
   });
 
   it.each(['local', 'external'])('minimizes accepted effect history newly classified before later effect/completion on the %s path', async route => {
@@ -5495,7 +5553,7 @@ describe("verification when Laya cannot decide", () => {
   });
 
   it('retains the pending expectation through an inconclusive structured effect review', async () => {
-    const { sidecar, deps } = setup([click, finish]);
+    const { sidecar, deps, execute } = setup([click, finish]);
     (deps.decisionGate!.evaluate as any).mockImplementation(async () => ({
       applied: true, effectiveBranch: 'uncertain', reason: 'applied'
     }));
@@ -5512,10 +5570,10 @@ describe("verification when Laya cannot decide", () => {
       return testReasoning.chat(request);
     }) };
 
-    await runBrowserTask({ instruction: 'Open Passagens', reasoningSource: 'external_reasoning',
+    const result = await runBrowserTask({ instruction: 'Open Passagens', reasoningSource: 'external_reasoning',
       browserScope: { profileId: 'profile-test', tabId: 'tab-test' }, reasoning,
       planner: { provider: 'ollama' }, plannerModel: 'configured-reasoning', deps, sidecar,
-      maxSteps: 1, globalActionBudget: 1,
+      maxSteps: 2, globalActionBudget: 2,
       getImageExposurePolicy: () => ({ profileId: 'profile-test', revision: 'denied', allowRemoteScreenshots: false }) });
 
     const effectReview = reasoning.chat.mock.calls.find(([request]: any[]) => request.diagnosticPurpose === 'task_effect');
@@ -5526,10 +5584,16 @@ describe("verification when Laya cannot decide", () => {
     expect(deps.log).toHaveBeenCalledWith(expect.objectContaining({ event: 'verification-triage-fallback',
       phase: 'effect', reason: 'applied' }));
     expect(sidecar.assessTaskEffect).toHaveBeenCalledWith(expect.objectContaining({
+      actionId: 'action-1', objectiveRevision: 1, beforeGeneration: 1, afterGeneration: 2,
       effect: 'uncertain', impact: 'uncertain', assessor: 'external_reasoning',
       evidence: expect.arrayContaining([expect.objectContaining({ source: 'page_observation' })]),
       uncertainty: expect.any(String),
     }));
+    expect(result.suspended, result.reply).toBe(true);
+    expect(sidecar.nextTaskAction).toHaveBeenCalledTimes(2);
+    expect(vi.mocked(sidecar.assessTaskEffect).mock.invocationCallOrder[0])
+      .toBeLessThan(vi.mocked(sidecar.nextTaskAction).mock.invocationCallOrder[1]);
+    expect(execute).toHaveBeenCalledOnce();
     expect(capture).not.toHaveBeenCalled();
     expect(sidecar.assessWithProviderVision).not.toHaveBeenCalled();
     expect(sidecar.requestTaskHelp).not.toHaveBeenCalled();
@@ -5736,38 +5800,43 @@ describe("verification when Laya cannot decide", () => {
     f.setPage(quote, variant === 'protected' ? [{name:'password',type:'password',value:'SECRET_947'}] : [], 'Public source');
     f.sidecar.status.capabilities.push('agent.completion-answer.v1');
     if(variant==='changed')vi.mocked(f.sidecar.pauseTask).mockImplementation(async()=>{f.setPage('The document was replaced.');return {...f.taskState,status:'Suspended'};});
-    const reasoning={...testReasoning,chat:async()=>({response:JSON.stringify({status:'complete',completed:true,quote,confidence:1,
-      evidence:['page_after'],explanation:'The model claims completion.',next_requirement:null,
-      answer:{schema_version:1,text:'MODEL_PROPOSED_CLAIM'}})})};
+    const reasoning={...testReasoning,chat:async(request: any)=>{
+      if (request.diagnosticPurpose === 'task_review_intent') return independentIntentResponse('obtain_or_change');
+      if (request.diagnosticPurpose === 'task_review') return independentReviewForPrompt('obtain_or_change', request.messages[0].content, 'uncertain');
+      return {response:JSON.stringify({status:'complete',completed:true,quote,confidence:1,
+        evidence:['page_after'],explanation:'The model claims completion.',next_requirement:null,
+        answer:{schema_version:1,text:'MODEL_PROPOSED_CLAIM'}})};
+    }};
     const result=await runBrowserTask({exerciseInitialAssessment:true,instruction:'Read the source and perform the requested operation.',
       browserScope:{profileId:'profile-test',tabId:'tab-test'},sidecar:f.sidecar,deps:f.deps,reasoning,reasoningSource:'external_reasoning'});
     expect(result.success).toBe(false); expect(result.mode).toBe('suspended');
     expect(result.reply).not.toContain('MODEL_PROPOSED_CLAIM'); expect(result.reply).not.toContain('SECRET_947');
-    if(variant==='current') { expect(result.reply).toContain(quote); expect(result.reply).toContain('não confirma a conclusão'); expect(result.reply).toContain('https://example.com/'); }
-    else expect(result.reply).not.toContain(quote);
+    if (variant === 'protected') expect(result.reply).toContain('A revisão independente falhou');
+    else expect(result.reply).toContain('não conseguiu confirmar a conclusão');
+    if(variant==='current') { expect(result.reply).toContain(quote); expect(result.reply).toContain('https://example.com/'); }
+    else expect(result.reply).not.toContain('MODEL_PROPOSED_CLAIM');
     expect(f.sidecar.assessTaskCompletion).not.toHaveBeenCalledWith(expect.objectContaining({completed:true}));
   });
 
-  it('returns the suspended outcome when the optional public evidence reread stalls', async () => {
+  it('returns the suspended outcome without starting another public evidence reread', async () => {
     const f = setup([]), quote = 'Public source states the amount is 37.';
     f.setPage(quote, [], 'Public source');
     f.sidecar.status.capabilities.push('agent.completion-answer.v1');
-    let release!: () => void;
-    vi.mocked(f.sidecar.pauseTask).mockImplementation(async () => {
-      f.deps.browserManager!.evaluateAgent = <T>() => new Promise<T | undefined>(resolve => { release = () => resolve(undefined); });
-      return { ...f.taskState, status: 'Suspended' };
-    });
-    const reasoning = { ...testReasoning, chat: async () => ({ response: JSON.stringify({ status: 'complete', completed: true,
-      quote, confidence: 1, evidence: ['page_after'], explanation: 'Proposed conclusion.', next_requirement: null,
-      answer: { schema_version: 1, text: 'MODEL_PROPOSED_CLAIM' } }) }) };
+    vi.mocked(f.sidecar.pauseTask).mockResolvedValue({ ...f.taskState, status: 'Suspended' });
+    const reasoning = { ...testReasoning, chat: async (request: any) => {
+      if (request.diagnosticPurpose === 'task_review_intent') return independentIntentResponse('obtain_or_change');
+      if (request.diagnosticPurpose === 'task_review') return independentReviewForPrompt('obtain_or_change', request.messages[0].content, 'uncertain');
+      return { response: JSON.stringify({ status: 'complete', completed: true,
+        quote, confidence: 1, evidence: ['page_after'], explanation: 'Proposed conclusion.', next_requirement: null,
+        answer: { schema_version: 1, text: 'MODEL_PROPOSED_CLAIM' } }) };
+    } };
     const result = await runBrowserTask({ exerciseInitialAssessment: true, instruction: 'Read the source and perform the requested operation.',
       browserScope: { profileId: 'profile-test', tabId: 'tab-test' }, sidecar: f.sidecar, deps: f.deps, reasoning, reasoningSource: 'external_reasoning' });
     expect(result.mode).toBe('suspended');
     expect(result.success).toBe(false);
-    expect(result.reply).toContain('não pôde ser confirmada');
-    expect(result.reply).not.toContain(quote);
+    expect(result.reply).toContain('não conseguiu confirmar a conclusão');
+    expect(result.reply).toContain(quote);
     expect(result.reply).not.toContain('MODEL_PROPOSED_CLAIM');
-    release();
     expect(f.sidecar.assessTaskCompletion).not.toHaveBeenCalledWith(expect.objectContaining({ completed: true }));
   }, 3000);
 
@@ -5775,6 +5844,17 @@ describe("verification when Laya cannot decide", () => {
     const { sidecar, deps } = setup([click, finish]);
     deps.decisionGate = undefined;
     deps.browserManager!.captureScreenshot = vi.fn(async () => capturePngFixture('synthetic-original-frame'));
+    (sidecar.assessWithProviderVision as any).mockImplementation(async (_provider: string, _model: string, _provenance: any, prompt: string) => {
+      if (prompt.startsWith('Independently inspect the attached original image')) return JSON.stringify({
+        status: 'observed', observation: 'The flight results are not visible in the original image.'
+      });
+      if (prompt.includes('Independent completion review.')) return JSON.stringify({ requested_delivery: 'status_report',
+        observed_delivery: 'present', answer_accurate: false, verdict: 'uncertain', explanation: 'The original image does not confirm the requested visual result.',
+        independent_reading_consistent: false });
+      if (prompt.startsWith('TASK COMPLETION ASSESSMENT')) return JSON.stringify({ next_requirement: null, status: 'complete', completed: true,
+        quote: 'Busca de voos', confidence: 0.96, evidence: ['page_after', 'visual_after'], explanation: 'The requested delivery is visible.' });
+      return JSON.stringify({ effect: 'confirmed', impact: 'nonblocking', evidence: ['before_page', 'after_page', 'visual_after'], uncertainty: null });
+    });
     const uncertain = (prompt: string) => prompt.startsWith('Classify the evidence needed to assess this browser task.')
       ? JSON.stringify({ path: 'pixels_needed' }) : prompt.includes('TASK COMPLETION ASSESSMENT')
       ? JSON.stringify({ next_requirement: null, status: 'uncertain', completed: false, quote: null, confidence: 0.4, evidence: ['page_after'], explanation: 'Text cannot verify the image-dependent delivery.' })
@@ -5785,7 +5865,12 @@ describe("verification when Laya cannot decide", () => {
       browserScope: { profileId: 'profile-test', tabId: 'tab-test' }, reasoning, deps, sidecar,
       planner: { provider: 'ollama' }, plannerModel: 'configured-reasoning' });
     expect(result.success, result.reply).toBe(false);
-    expect(sidecar.assessWithProviderVision).toHaveBeenCalledTimes(2);
+    // One visual effect check plus the independent reading/review pair for the
+    // completion assessment; the latter share the original frame.
+    expect(sidecar.assessWithProviderVision).toHaveBeenCalledTimes(4);
+    expect((sidecar.assessWithProviderVision as any).mock.calls
+      .map((call: any[]) => call[5]?.visualRequestStage).filter(Boolean))
+      .toEqual(['primary_assessment', 'primary_assessment', 'independent_visual_reading', 'independent_completion_review']);
     expect(sidecar.assessTaskEffect).toHaveBeenCalledTimes(1);
     expect(sidecar.recordTaskActionResult).toHaveBeenCalledTimes(1);
     for (const call of (sidecar.assessWithProviderVision as any).mock.calls) expect(call[4]).toBe(capturePngFixture('synthetic-original-frame'));
@@ -5843,23 +5928,31 @@ describe("verification when Laya cannot decide", () => {
     const vision = { analyzeImage: vi.fn(async () => { throw new Error('grounder unavailable'); }) };
     const visualReasoning = { ...testReasoning, chat: async (request: any) => String(request.messages?.[0]?.content).startsWith('Classify the evidence needed to assess this browser task.')
       ? { response: JSON.stringify({ path: 'pixels_needed' }) } : testReasoning.chat(request) };
+    const next = (sidecar.nextTaskAction as any).getMockImplementation();
+    const sentImages: any[] = [];
+    const imageReferences: any[] = [];
+    (sidecar.nextTaskAction as any).mockImplementation(async (...args: any[]) => {
+      sentImages.push(structuredClone(args[5]));
+      if (args[5]) imageReferences.push(args[5]);
+      return next(...args);
+    });
     const result = await runBrowserTask({ browserScope: { profileId: 'profile-test', tabId: 'tab-test' },
       instruction: 'Open results', reasoning: visualReasoning, vision, sidecar, deps,
       planner: { provider: 'ollama', endpoint: 'http://localhost:11434' }, plannerModel: 'recovery-model', actionPlannerModel: 'action-model',
       getImageExposurePolicy: () => ({ profileId: 'profile-test', revision: 'consent', allowRemoteScreenshots: mode !== 'denied' }) });
     expect(result.success, result.reply).toBe(mode === 'denied' || mode === 'no-visual-model');
-    const calls = (sidecar.nextTaskAction as any).mock.calls;
-    expect(calls[0][5]).toBeUndefined(); expect(calls[1][5]).toBeUndefined();
+    expect(sentImages[0]).toBeUndefined(); expect(sentImages[1]).toBeUndefined();
     if (mode === 'enabled') {
-      expect(calls[2][5]).toMatchObject({ imageBase64: png, generation: 3, objectiveRevision: 1,
+      expect(sentImages[2]).toMatchObject({ imageBase64: png, generation: 3, objectiveRevision: 1,
         observationFingerprint: '3'.padStart(64, '0'), imageExposure: { revision: 'consent', allowRemoteScreenshots: true } });
-      expect(calls[2][4]).toBeInstanceOf(AbortSignal);
-      expect(calls.slice(3).every((call: any[]) => call[5] === undefined)).toBe(true);
-    } else expect(calls.every((call: any[]) => call[5] === undefined)).toBe(true);
+      expect((sidecar.nextTaskAction as any).mock.calls[2][4]).toBeInstanceOf(AbortSignal);
+      expect(sentImages.slice(3).every(image => image === undefined)).toBe(true);
+    } else expect(sentImages.every(image => image === undefined)).toBe(true);
     expect(execute).toHaveBeenCalledTimes(1);
     expect(sidecar.startTask).toHaveBeenCalledTimes(1);
     expect(JSON.stringify((sidecar.setTaskStrategy as any).mock.calls)).not.toContain(png);
     expect(JSON.stringify((sidecar.observeTask as any).mock.calls)).not.toContain(png);
+    expect(imageReferences.every(image => image.imageBase64 === '')).toBe(true);
   });
 
   it.each(['pair', 'missing-capability', 'policy-change'])(
@@ -5884,9 +5977,21 @@ describe("verification when Laya cannot decide", () => {
       });
       let failures=0;
       const vision={analyzeImage:vi.fn(async()=>{failures++;if(mode==='policy-change'&&failures===3)policyRevision='changed';throw new Error('grounder unavailable');})};
-      const visualReasoning={...testReasoning,chat:async(request:any)=>String(request.messages?.[0]?.content).startsWith('Classify the evidence needed to assess this browser task.')
-        ?{response:JSON.stringify({path:'pixels_needed'})}:testReasoning.chat(request)};
-      const result=await runBrowserTask({browserScope:{profileId:'profile-test',tabId:'tab-test'},instruction:'Open results',reasoning:visualReasoning,
+      const visualReasoning={...testReasoning,chat:async(request:any)=>{
+        if(request.diagnosticPurpose==='task_review_intent')return independentIntentResponse('obtain_or_change');
+        if(request.diagnosticPurpose==='task_review')return independentReviewForPrompt('obtain_or_change',request.messages[0].content,'supported');
+        return String(request.messages?.[0]?.content).startsWith('Classify the evidence needed to assess this browser task.')
+          ?{response:JSON.stringify({path:'pixels_needed'})}:testReasoning.chat(request);
+      }};
+      const originalVisionReview=(sidecar.assessWithProviderVision as any).getMockImplementation();
+      (sidecar.assessWithProviderVision as any).mockImplementation(async(...args:any[])=>{
+        const prompt=String(args[3]??'');
+        if(prompt.startsWith('Independently inspect the attached original image'))return JSON.stringify({status:'observed',observation:'The browser results are visible.'});
+        if(prompt.startsWith('Independent completion review.'))return JSON.stringify({requested_delivery:'obtain_or_change',observed_delivery:'present',
+          answer_accurate:true,verdict:'supported',explanation:'The requested results are visible in the supplied image.',independent_reading_consistent:true});
+        return originalVisionReview(...args);
+      });
+      const result=await runBrowserTask({browserScope:{profileId:'profile-test',tabId:'tab-test'},instruction:'Open results',reasoningSource:'local_reasoning',reasoning:visualReasoning,
         vision,sidecar,deps,planner:{provider:'ollama',endpoint:'http://localhost:11434'},plannerModel:'recovery-model',actionPlannerModel:'action-model',
         getImageExposurePolicy:()=>({profileId:'profile-test',revision:policyRevision,allowRemoteScreenshots:true})});
       if(mode==='policy-change') {
@@ -5985,20 +6090,22 @@ describe("verification when Laya cannot decide", () => {
         if(prompt.includes('TASK COMPLETION ASSESSMENT')) {if(mode==='unavailable')throw new Error('visual assessor unavailable');return uncertain;}
         return JSON.stringify({effect:'uncertain',impact:'uncertain',evidence:['before_page','after_page','visual_after'],uncertainty:'Current pixels do not establish the expected effect.'});
       });
+      const next=(sidecar.nextTaskAction as any).getMockImplementation();const sentImages:any[]=[];const imageReferences:any[]=[];
+      (sidecar.nextTaskAction as any).mockImplementation(async(...args:any[])=>{sentImages.push(structuredClone(args[5]));if(args[5])imageReferences.push(args[5]);return next(...args);});
       await runBrowserTask({browserScope:{profileId:'profile-test',tabId:'tab-test'},instruction:'Inspect visual delivery',reasoning,sidecar,deps,
         planner:{provider:'ollama'},plannerModel:'recovery-model',actionPlannerModel:'action-model',
         getImageExposurePolicy:()=>({profileId:'profile-test',revision:'consent',allowRemoteScreenshots:mode!=='denied'})});
-      const calls=(sidecar.nextTaskAction as any).mock.calls;
-      expect(calls[0][5]).toBeUndefined();
+      expect(sentImages[0]).toBeUndefined();
       if(mode==='resolved')expect(sidecar.assessWithProviderVision).toHaveBeenCalled();
-      if(mode==='missing-capability'||mode==='denied'||mode==='resolved')expect(calls.every((call:any[])=>call[5]===undefined)).toBe(true);
+      if(mode==='missing-capability'||mode==='denied'||mode==='resolved')expect(sentImages.every(image=>image===undefined)).toBe(true);
       else {
-        const image=calls.find((call:any[])=>call[5])?.[5];
+        const image=sentImages.find(Boolean);
         expect(image).toMatchObject({imageBase64:png,reason:mode==='effect'?'effect_inconclusive':mode==='goal'?'goal_inconclusive':'assessment_unavailable'});
         expect(image.imageExposure.allowRemoteScreenshots).toBe(true);
       }
       expect(execute).toHaveBeenCalledTimes(1);
       expect((sidecar.setTaskStrategy as any).mock.calls.every((call:any[])=>call[2]?.kind!=='grounding_unavailable')).toBe(true);
+      expect(imageReferences.every(image=>image.imageBase64==='')).toBe(true);
     });
 
   it('does not cancel text planning when only image exposure has been invalidated', async () => {
@@ -6010,7 +6117,7 @@ describe("verification when Laya cannot decide", () => {
     expect(result.success,result.reply).toBe(true);expect(next).toHaveBeenCalled();
   });
 
-  it('avoids repeated full-page reads while external planning is pending and revalidates before dispatch', async () => {
+  it('polls the DOM during external planning and revalidates before dispatch', async () => {
     const {sidecar,deps,execute}=setup([click,finish]);
     const evaluateAgent=vi.spyOn(deps.browserManager!,'evaluateAgent');
     const observationReads=()=>evaluateAgent.mock.calls.filter(([expression])=>expression===TASK_OBSERVATION).length;
@@ -6018,7 +6125,8 @@ describe("verification when Laya cannot decide", () => {
     next.mockImplementation(async(...args:any[])=>{
       const before=observationReads();
       await new Promise(resolve=>setTimeout(resolve,650));
-      expect(observationReads()).toBe(before);
+      expect(observationReads()).toBeGreaterThan(before);
+      expect(observationReads()-before).toBeLessThanOrEqual(8);
       return original(...args);
     });
     const result=await runBrowserTask({browserScope:{profileId:'profile-test',tabId:'tab-test'},instruction:'Abra Passagens',
@@ -6417,7 +6525,7 @@ describe('native tools in the task runtime', () => {
     (f.options as any).privateInputs = inputs;
     f.deps.requestApproval = vi.fn(async () => ({ approved: true }));
 
-    const outcome = await runBrowserTask(f.options);
+    await runBrowserTask(f.options);
 
     expect(f.sidecar.observeTask).toHaveBeenCalled();
     expect(JSON.stringify(vi.mocked(f.sidecar.observeTask).mock.calls)).not.toContain(secret);
@@ -6712,7 +6820,7 @@ describe('native tools in the task runtime', () => {
     (f.options as any).privateInputs = inputs;
     if (tool === 'copy_url') f.sidecar.status.capabilities.push('agent.native-clipboard-observation.v1');
 
-    const outcome = await runBrowserTask(f.options);
+    await runBrowserTask(f.options);
     const nativeContext = vi.mocked(f.sidecar.nextTaskAction).mock.calls[0][6];
     expect(nativeContext?.available_tools ?? []).not.toContain(tool);
     const capabilityArgs = f.nativeTools.getTaskToolExecutionCapabilities.mock.calls[0] as any[];
@@ -6874,7 +6982,11 @@ describe('operational recovery through the existing browser runtime', () => {
   it('delivers the typed answer after recovered completion without exposing verifier reasoning',async()=>{
     const f=recovered();f.sidecar.status.capabilities.push('agent.completion-answer.v1');
     const quote='Comprovante público: tarifa 37 unidades.',answer='A tarifa no comprovante público é 37 unidades.';f.setPage(quote);
-    f.options.reasoning={...textGroundedReasoning,chat:async()=>({response:JSON.stringify({status:'complete',completed:true,quote,confidence:1,evidence:['page_after'],explanation:'INTERNAL_RECOVERY_VERIFIER',next_requirement:null,answer:{schema_version:1,text:answer}})})};
+    f.options.reasoning={...textGroundedReasoning,chat:async(request: any)=>{
+      if (request.diagnosticPurpose === 'task_review_intent') return independentIntentResponse('status_report');
+      if (request.diagnosticPurpose === 'task_review') return independentReviewForPrompt('status_report', request.messages[0].content, 'supported');
+      return {response:JSON.stringify({status:'complete',completed:true,quote,confidence:1,evidence:['page_after'],explanation:'INTERNAL_RECOVERY_VERIFIER',next_requirement:null,answer:{schema_version:1,text:answer}})};
+    }};
     const outcome=await runBrowserTask(f.options);expect(outcome.success,outcome.reply).toBe(true);
     expect(outcome.reply).toContain(answer);expect(outcome.reply).toContain(quote);expect(outcome.reply).not.toContain('INTERNAL_RECOVERY_VERIFIER');
     expect(f.s.assessRecoveredTaskGoal).toHaveBeenCalledWith('window-test',expect.objectContaining({answer:{schemaVersion:1,text:answer}}),expect.any(AbortSignal));
@@ -6961,11 +7073,17 @@ describe('operational recovery through the existing browser runtime', () => {
     expect(result.success).toBe(true); expect(f.events[0]).toBe('catalog'); expect(f.events[1]).toBe('admit');
     expect(f.s.getOperationalRecoveryInputs).toHaveBeenCalledWith('profile-test', f.entry);
     expect(f.s.admitOperationalRecovery.mock.calls[0][5]).toEqual(f.restored);
-    expect(f.chat).toHaveBeenCalledTimes(2);
-    for (const [request] of f.chat.mock.calls) {
-      expect(String(request.messages[0].content)).toContain(JSON.stringify(f.restored.fields));
-      expect(String(request.messages[0].content)).not.toContain(f.value);
+    expect(f.chat).toHaveBeenCalledTimes(4); // recovery impact/goal plus independent completion intent/evidence review
+    const prompts = f.chat.mock.calls.map(([request]: any[]) => String(request.messages[0].content));
+    const recoveryAssessmentRequests = prompts.filter(prompt => prompt.startsWith('RECOVERY CURRENT IMPACT') || prompt.includes('TASK COMPLETION ASSESSMENT'));
+    expect(recoveryAssessmentRequests).toHaveLength(2);
+    for (const prompt of recoveryAssessmentRequests) {
+      expect(prompt).toContain(JSON.stringify(f.restored.fields));
+      expect(prompt).not.toContain(f.value);
     }
+    expect(JSON.stringify(f.chat.mock.calls)).not.toContain(f.value);
+    const independentReview = prompts.find(prompt => prompt.startsWith('Independent completion review.'));
+    expect(independentReview).toBeDefined(); expect(independentReview).not.toContain(JSON.stringify(f.restored.fields));
     expect(f.s.assessRecoveredTaskEffect.mock.calls[0][1].effect).toBe('uncertain'); expect(f.execute).not.toHaveBeenCalled();
     expect(JSON.stringify(result)).not.toContain(f.value);
   });
@@ -7394,6 +7512,8 @@ it.each(['current', 'external-current', 'no-capability', 'scope-restored', 'epoc
   (sidecar.nextTaskAction as any).mockImplementation(async (...args: any[]) => { if (++proposals > 2) cancelled = true; return next(...args); });
   let assessments = 0;
   const reasoning = { ...testReasoning, chat: async (request: any) => {
+    if (request.diagnosticPurpose === 'task_review_intent') return independentIntentResponse('status_report');
+    if (request.diagnosticPurpose === 'task_review') return independentReviewForPrompt('status_report', request.messages[0].content, 'uncertain');
     const prompt = request.messages[0].content;
     if (!prompt.startsWith('TASK COMPLETION ASSESSMENT')) return testReasoning.chat(request);
     assessments++;
@@ -7415,7 +7535,7 @@ it.each(['current', 'external-current', 'no-capability', 'scope-restored', 'epoc
   expect(assessments).toBe(2);
   if (variant === 'current') expect(outcome.reply).toContain(line);
   if (variant === 'external-current') {
-    expect(sidecar.pauseTask).toHaveBeenCalledWith(expect.any(String), 'Completion review not qualified or inconclusive', true);
+    expect(sidecar.pauseTask).toHaveBeenCalledWith(expect.any(String), 'Independent completion review needs user clarification', true);
     expect(outcome.reply).not.toContain(line);
   }
 });
@@ -7527,10 +7647,12 @@ describe('initial objective reconciliation before planning', () => {
   it.each(['provider failure', 'invalid JSON'])('retries one unavailable external goal assessment before planning: %s', async mode => {
     const { sidecar, deps, execute, setPage } = setup([]);
     setPage('Categoria Jacarandá: tarifa 68 unidades.');
-    let calls = 0;
-    const reasoning = { chat: vi.fn(async () => {
-      calls++;
-      if (calls === 1) {
+    let completionCalls = 0;
+    const reasoning = { chat: vi.fn(async (request: any) => {
+      if (request.diagnosticPurpose === 'task_review_intent') return independentIntentResponse('status_report');
+      if (request.diagnosticPurpose === 'task_review') return independentReviewForPrompt('status_report', request.messages[0].content, 'uncertain');
+      completionCalls++;
+      if (completionCalls === 1) {
         if (mode === 'provider failure') throw new Error('Synthetic provider outage');
         return { response: '{invalid' };
       }
@@ -7539,14 +7661,14 @@ describe('initial objective reconciliation before planning', () => {
     const outcome = await runBrowserTask({ exerciseInitialAssessment: true, browserScope: scope,
       instruction: 'Informe a tarifa da categoria Jacarandá na fonte atual.', reasoning,
       reasoningSource: 'external_reasoning', deps, sidecar });
-    expect(calls).toBe(2);
+    expect(completionCalls).toBe(2);
     expect(deps.log).toHaveBeenCalledWith(expect.objectContaining({ event: 'goal-assessment-retry', reason: 'external_assessment_unavailable' }));
     expect(deps.log).toHaveBeenCalledWith(expect.objectContaining({ event: 'verification-error', stage: 'completion_external_reasoning',
       reasonCode: mode === 'invalid JSON' ? 'completion_contract_invalid' : 'operation_failed' }));
     if (mode === 'invalid JSON') expect(deps.log).toHaveBeenCalledWith(expect.objectContaining({ reason: 'completion_json_invalid' }));
     // External completion is deliberately unqualified and must remain blocked.
     expect(outcome.success).toBe(false);
-    expect(sidecar.pauseTask).toHaveBeenCalledWith(expect.any(String), 'Completion review not qualified or inconclusive', true);
+    expect(sidecar.pauseTask).toHaveBeenCalledWith(expect.any(String), 'Independent completion review needs user clarification', true);
     expect(sidecar.nextTaskAction).not.toHaveBeenCalled();
     expect(execute).not.toHaveBeenCalled();
   });
@@ -7833,6 +7955,55 @@ it.each(['effect','completion'] as const)('waits for the actual visual %s SDK se
   expect(sidecar.recordTaskIntervention).toHaveBeenCalledTimes(1);
   expect(execute).toHaveBeenCalledTimes(1);
   expect(sidecar.startTask).toHaveBeenCalledTimes(1);
+});
+
+it('discards a late visual effect after consent revocation and retires its frame once', async () => {
+  const { sidecar, deps, execute } = setup([click, finish]);
+  const frame = capturePngFixture('revoked-in-flight-effect');
+  deps.browserManager!.captureScreenshot = vi.fn(async () => frame);
+  (deps.decisionGate!.evaluate as any).mockImplementation(async ({ gate, fallback }: any) => ({
+    applied: true, effectiveBranch: gate === 'effect-triage' ? 'visual_needed' : fallback,
+  }));
+  let allowed = true, notify!: () => void, entered!: () => void, finishSdk!: () => void;
+  let signal!: AbortSignal;
+  const started = new Promise<void>(resolve => { entered = resolve; });
+  (sidecar.assessWithProviderVision as any).mockImplementation(async (
+    _provider: string, _model: string, _provenance: unknown, _prompt: string, _image: string, options: any,
+  ) => {
+    signal = options.signal;
+    entered();
+    await new Promise<void>(resolve => { finishSdk = resolve; });
+    return JSON.stringify({ effect: 'confirmed', impact: 'nonblocking',
+      evidence: ['before_page', 'after_page', 'visual_after'], uncertainty: null });
+  });
+
+  const running = runBrowserTask({ browserScope: { profileId: 'profile-test', tabId: 'tab-test' },
+    instruction: 'Show Busca de voos', reasoning: textGroundedReasoning, deps, sidecar,
+    planner: { provider: 'ollama' }, plannerModel: 'fixture-visual',
+    getImageExposurePolicy: () => ({ profileId: 'profile-test', revision: allowed ? 'granted' : 'revoked',
+      allowRemoteScreenshots: allowed }),
+    subscribeImageExposurePolicy: (listener: () => void) => { notify = listener; return () => {}; },
+  });
+
+  await started;
+  allowed = false;
+  notify();
+  await vi.waitFor(() => expect(signal.aborted).toBe(true));
+  expect(execute).toHaveBeenCalledTimes(1); // only the action preceding this assessment
+  finishSdk(); // emulate a provider that returns a confirmed answer after abort
+  const result = await running;
+
+  expect(result.success, result.reply).toBe(true);
+  expect(sidecar.assessWithProviderVision).toHaveBeenCalledTimes(1);
+  expect((sidecar.assessTaskEffect as any).mock.calls.every(([assessment]: any[]) => assessment.effect !== 'confirmed')).toBe(true);
+  expect(execute).toHaveBeenCalledTimes(1);
+  const trace = vi.mocked(deps.log!).mock.calls.map(([event]: any[]) => event);
+  const capture = trace.find((event: any) => event.event === 'visual-frame-capture' &&
+    event.phase === 'effect' && event.captureRole === 'provider_evidence' && event.outcome === 'captured');
+  expect(capture).toBeDefined();
+  expect(trace.filter((event: any) => event.event === 'visual-frame-release' && event.phase === 'effect' &&
+    event.captureRole === 'provider_evidence' && event.captureId === capture.captureId &&
+    event.base64Bytes === capture.base64Bytes)).toHaveLength(1);
 });
 
 it('binds the host action fence to runtime activity rather than adopting a newer activity snapshot at entry', async()=>{
@@ -8305,6 +8476,8 @@ it.each([false, true])('does not treat a public quote as proof of a mutation, ev
   sidecar.status.capabilities.push('agent.completion-answer.v1');
   let completionCalls = 0;
   const reasoning = { ...testReasoning, chat: async (request: any) => {
+    if (request.diagnosticPurpose === 'task_review_intent') return independentIntentResponse('obtain_or_change');
+    if (request.diagnosticPurpose === 'task_review') return independentReviewForPrompt('obtain_or_change', request.messages[0].content, 'uncertain');
     const prompt = String(request.messages?.[0]?.content ?? '');
     if (!prompt.includes('TASK COMPLETION ASSESSMENT')) return testReasoning.chat(request);
     completionCalls++;
@@ -8321,7 +8494,7 @@ it.each([false, true])('does not treat a public quote as proof of a mutation, ev
   expect(execute).toHaveBeenCalledOnce();
   expect(outcome.success).toBe(false);
   expect(outcome.reply).not.toContain('A transferência foi concluída.');
-  expect(sidecar.pauseTask).toHaveBeenCalledWith(expect.any(String), 'Completion review not qualified or inconclusive', true);
+  expect(sidecar.pauseTask).toHaveBeenCalledWith(expect.any(String), 'Independent completion review needs user clarification', true);
 });
 
 it('does not use a later navigation arrival to certify an earlier click as read-only', async () => {
@@ -8360,6 +8533,8 @@ it('does not certify a resumed task using only its current public page', async (
   setPage('Public source text.', [], 'Public source');
   sidecar.status.capabilities.push('agent.completion-answer.v1');
   const reasoning = { ...testReasoning, chat: async (request: any) => {
+    if (request.diagnosticPurpose === 'task_review_intent') return independentIntentResponse('obtain_or_change');
+    if (request.diagnosticPurpose === 'task_review') return independentReviewForPrompt('obtain_or_change', request.messages[0].content, 'uncertain');
     if (!String(request.messages?.[0]?.content ?? '').includes('TASK COMPLETION ASSESSMENT')) return testReasoning.chat(request);
     return { response: JSON.stringify({ status: 'complete', completed: true, quote: 'Public source text.',
       confidence: 1, evidence: ['page_after'], explanation: 'The model claims the operation was completed.',
@@ -8373,7 +8548,7 @@ it('does not certify a resumed task using only its current public page', async (
   expect(execute).not.toHaveBeenCalled();
   expect(outcome.success).toBe(false);
   expect(outcome.reply).not.toContain('The transfer was completed.');
-  expect(sidecar.pauseTask).toHaveBeenCalledWith('retained', 'Completion review not qualified or inconclusive', true);
+  expect(sidecar.pauseTask).toHaveBeenCalledWith('retained', 'Independent completion review needs user clarification', true);
 });
 
 

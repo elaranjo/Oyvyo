@@ -12,7 +12,8 @@ import { validatePageToolRequest } from '../security/ipc_payload_schemas';
 
 function executeForCaller(event: Electron.IpcMainInvokeEvent, command: Parameters<typeof pageToolsDispatcher.executeCommand>[0], options?: unknown) {
   const caller = resolveTrustedBrowserCaller(event);
-  return pageToolsDispatcher.executeCommand(command, caller?.sender ?? null, options as any);
+  if (!caller) return { status: 'error', error: 'UNAUTHORIZED_CONTEXT' };
+  return pageToolsDispatcher.executeCommand(command, caller.sender, options as any);
 }
 
 export function registerPageToolsIpc(): void {

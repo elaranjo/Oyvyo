@@ -91,7 +91,7 @@ export class NewTabStore {
     return JSON.parse(JSON.stringify(this.ensureData()));
   }
 
-  public async addShortcut(shortcut: { title: string; url: string; bookmarkId?: string; favicon?: string }): Promise<NewTabShortcut> {
+  public async addShortcut(shortcut: { title: string; url: string; bookmarkId?: string; favicon?: string }, isCurrent: () => boolean = () => true): Promise<NewTabShortcut> {
     if (this.isClosed) throw new Error('Store is closed.');
     const data = this.ensureData();
     const nextData: NewTabData = JSON.parse(JSON.stringify(data));
@@ -111,11 +111,11 @@ export class NewTabStore {
     nextData.lastUpdated = Date.now();
 
     validateNewTabData(nextData);
-    await this.persist(nextData);
+    await this.persist(nextData, isCurrent);
     return newShortcut;
   }
 
-  public async removeShortcut(id: string): Promise<boolean> {
+  public async removeShortcut(id: string, isCurrent: () => boolean = () => true): Promise<boolean> {
     if (this.isClosed) throw new Error('Store is closed.');
     const data = this.ensureData();
     const nextData: NewTabData = JSON.parse(JSON.stringify(data));
@@ -126,11 +126,11 @@ export class NewTabStore {
 
     nextData.revision += 1;
     nextData.lastUpdated = Date.now();
-    await this.persist(nextData);
+    await this.persist(nextData, isCurrent);
     return true;
   }
 
-  public async reorderShortcuts(orderedIds: string[]): Promise<boolean> {
+  public async reorderShortcuts(orderedIds: string[], isCurrent: () => boolean = () => true): Promise<boolean> {
     if (this.isClosed) throw new Error('Store is closed.');
     const data = this.ensureData();
     const nextData: NewTabData = JSON.parse(JSON.stringify(data));
@@ -156,11 +156,11 @@ export class NewTabStore {
     nextData.lastUpdated = Date.now();
 
     validateNewTabData(nextData);
-    await this.persist(nextData);
+    await this.persist(nextData, isCurrent);
     return true;
   }
 
-  public async updatePreferences(prefs: Partial<NewTabPreferences>): Promise<NewTabPreferences> {
+  public async updatePreferences(prefs: Partial<NewTabPreferences>, isCurrent: () => boolean = () => true): Promise<NewTabPreferences> {
     if (this.isClosed) throw new Error('Store is closed.');
     const data = this.ensureData();
     const nextData: NewTabData = JSON.parse(JSON.stringify(data));
@@ -173,13 +173,15 @@ export class NewTabStore {
     nextData.lastUpdated = Date.now();
 
     validateNewTabData(nextData);
-    await this.persist(nextData);
+    await this.persist(nextData, isCurrent);
     return nextData.preferences;
   }
 
-  private async persist(nextData: NewTabData): Promise<void> {
+  private async persist(nextData: NewTabData, isCurrent: () => boolean = () => true): Promise<void> {
+    if (!isCurrent()) throw new Error('UNAUTHORIZED_CONTEXT');
     this.inMemoryData = nextData;
     if (this.handle) {
+      if (!isCurrent()) throw new Error('UNAUTHORIZED_CONTEXT');
       await this.handle.write(nextData);
     }
   }
