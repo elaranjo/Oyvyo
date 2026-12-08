@@ -53,12 +53,21 @@ export interface AttachmentEgressGrant {
   expires_at_ms: number;
 }
 
+export interface AttachmentProgress {
+  id: string;
+  stage: 'preparing' | 'reading' | 'read' | 'partial' | 'failed';
+  mode?: 'text' | 'visual';
+  reader?: string;
+  detail?: string;
+}
 export interface AttachmentReview extends AttachmentInfo {
+  progress?: AttachmentProgress;
   state: 'unverified' | 'verified' | 'unknown' | 'incompatible';
   reason?: string;
   validUntil?: number;
 }
 export interface AttachmentReviewResult {
+  retention?: 'session' | 'profile';
   configurationKey?: string;
   revision?: string;
   files: AttachmentReview[];

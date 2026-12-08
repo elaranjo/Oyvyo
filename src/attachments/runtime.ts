@@ -1,3 +1,4 @@
+import { awaitModelPreparation } from '../ai/model_abort';
 import type { RustSidecarClient } from '../core/rust_sidecar_client';
 import type { AttachmentAccess, AttachmentUse } from './access';
 import type { AttachmentCapability, AttachmentDestination } from './contracts';
@@ -12,30 +13,71 @@ export type AttachmentClient = Pick<
 export function capabilityFailure(error: unknown): string {
   const message = error instanceof Error ? error.message : '';
   if (/401|403|authenticat|API key|credentials/i.test(message)) return 'PROVIDER_AUTHENTICATION';
-  if (/timeout|timed out/i.test(message)) return 'PROVIDER_TIMEOUT';
+  if (
+    (error instanceof Error && error.name === 'TimeoutError') ||
+    /timeout|timed out|deadline exceeded/i.test(message)
+  )
+    return 'PROVIDER_TIMEOUT';
+  if (
+    /HTTP (400|404|415|422)\b.*\bcode=(model_not_found|unsupported_modality|unsupported_image_input)\b/i.test(
+      message
+    )
+  )
+    return 'MODEL_REPRESENTATION_UNAVAILABLE';
   if (/expired|cancel|interrupted/i.test(message)) return 'ATTACHMENT_ACCESS_EXPIRED';
   return 'CAPABILITY_UNAVAILABLE';
 }
+
+interface PendingProbe {
+  controller: AbortController;
+  promise: Promise<AttachmentCapability>;
+  waiters: number;
+}
+const probes = new WeakMap<AttachmentClient, Map<string, PendingProbe>>();
 
 export async function effectiveAttachmentCapability(
   client: AttachmentClient,
   destination: AttachmentDestination,
   mode: AttachmentUse['mode'],
   signal: AbortSignal,
-  current: () => void
+  current: () => void,
+  timeoutMs = 15_000
 ): Promise<AttachmentCapability> {
   signal.throwIfAborted();
   current();
   const cached = client.getAttachmentCapability(destination, mode);
-  let cap: AttachmentCapability;
+  if (cached && cached.expires_at_ms > Date.now() + 1000) return cached;
+  const key = JSON.stringify([
+    destination.provider,
+    destination.endpoint,
+    destination.model,
+    destination.profile_id,
+    destination.revision,
+    mode
+  ]);
+  const pending = probes.get(client) ?? new Map<string, PendingProbe>();
+  probes.set(client, pending);
+  let probe = pending.get(key);
+  if (!probe) {
+    const controller = new AbortController();
+    const promise = client.probeAttachmentCapability(destination, mode, controller.signal, timeoutMs);
+    probe = { controller, promise, waiters: 0 };
+    pending.set(key, probe);
+  }
+  probe.waiters++;
   try {
-    cap = cached ?? (await client.probeAttachmentCapability(destination, mode, signal));
+    const cap = await awaitModelPreparation(probe.promise, signal);
+    signal.throwIfAborted();
+    current();
+    return cap;
   } catch (error) {
     throw new AttachmentError(capabilityFailure(error));
+  } finally {
+    if (--probe.waiters === 0) {
+      pending.delete(key);
+      probe.controller.abort();
+    }
   }
-  signal.throwIfAborted();
-  current();
-  return cap;
 }
 
 export async function* readAuthorizedAttachment(
@@ -45,13 +87,13 @@ export async function* readAuthorizedAttachment(
   turn: AbortSignal,
   pages?: number[],
   earlierQuestions: string[] = [],
-  fields: string[] = []
+  fields: string[] = [],
+  destination = access.destination
 ) {
   const signal = AbortSignal.any([turn, access.signal]);
-  const proof = () =>
-    effectiveAttachmentCapability(client, access.destination, use.mode, signal, access.check);
+  const proof = () => effectiveAttachmentCapability(client, destination, use.mode, signal, access.check);
   const route = await routeAttachment(use.file, use.mode, [await proof()], {
-    destination: access.destination,
+    destination,
     signal,
     pages,
     question: [access.question, ...earlierQuestions].join(' ')
@@ -65,15 +107,8 @@ export async function* readAuthorizedAttachment(
         : {})
     };
     const cap = await proof();
-    const grant = access.grantFor(part.source_id, use.mode);
-    const text = await client.readAttachmentPart(
-      access.destination,
-      cap,
-      access.question,
-      part,
-      grant,
-      signal
-    );
+    const grant = access.grantFor(part.source_id, use.mode, destination);
+    const text = await client.readAttachmentPart(destination, cap, access.question, part, grant, signal);
     signal.throwIfAborted();
     access.check();
     yield {

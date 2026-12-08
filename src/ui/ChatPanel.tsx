@@ -64,7 +64,6 @@ export interface ChatPanelProps {
   messages: ChatMessage[];
   onSendMessage: (message: ChatInput) => void | Promise<boolean | void>;
   conversationKey?: string;
-  onModelSettings?: () => void;
   onAbortAgent?: () => void;
   connectionStatus: 'connecting' | 'open' | 'closed' | 'error';
   agentBusy: boolean;
@@ -97,7 +96,7 @@ export function getPlanCompletionState(message: ChatMessage): ChatTaskOutcome | 
 export const ChatPanel: React.FC<ChatPanelProps> = ({
   messages,
   profileKey=null,
-  onSendMessage, conversationKey, onModelSettings,
+  onSendMessage, conversationKey,
   onAbortAgent,
   connectionStatus,
   agentBusy,
@@ -430,7 +429,7 @@ export const ChatPanel: React.FC<ChatPanelProps> = ({
       {/* Docked Agent Input Box */}
       <div className="agent-input-dock">
         <ChatComposer key={JSON.stringify([profileKey, conversationKey])} modelKey={JSON.stringify([currentModel?.provider, currentModel?.model, currentModel?.endpoint ?? ''])}
-          busy={agentBusy} abort={onAbortAgent} settings={onModelSettings}
+          busy={agentBusy} abort={onAbortAgent}
           send={input => { followLatest.current = true; return onSendMessage(input); }}/>
         <div className="agent-input-meta">
           <div className="model-selector" title="Modelo de IA ativo">

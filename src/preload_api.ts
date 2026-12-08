@@ -183,6 +183,11 @@ export function createPreloadApi(ipcRenderer: IpcRendererApi, allowSmokeDiagnost
     return()=>ipcRenderer.removeListener('agent-terminal-results-changed',handler);
   },
   selectChatAttachments: () => ipcRenderer.invoke('agent-select-attachments'),
+  onChatAttachmentProgress: (callback: (progress: import('./attachments/contracts').AttachmentProgress) => void) => {
+    const listener = (_event: unknown, progress: import('./attachments/contracts').AttachmentProgress) => callback(progress);
+    ipcRenderer.on('agent-attachment-progress', listener);
+    return () => { ipcRenderer.removeListener('agent-attachment-progress',listener); };
+  },
   reviewChatAttachments: (verify = false) => ipcRenderer.invoke('agent-review-attachments', verify),
   setAttachmentPdfMode: (id: string, mode: 'text' | 'visual') => ipcRenderer.invoke('agent-attachment-pdf-mode', id, mode),
   listChatAttachments: () => ipcRenderer.invoke('agent-list-attachments'),

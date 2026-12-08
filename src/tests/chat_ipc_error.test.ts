@@ -12,12 +12,13 @@ const mocks = vi.hoisted(() => {
   const tab = { messages: [], id: 'tab-test', windowId: 'window-1', view: { webContents: { isDestroyed: () => false } } };
   const showOpenDialog = vi.fn();
   const showMessageBox = vi.fn();
+  const taskCurrent = vi.fn(() => true);
   const handleChatInput = vi.fn();
   const navigateTab = vi.fn();
   const getSidecar = vi.fn();
   const detectBrowsers = vi.fn();
   const importAndPersistBrowserData = vi.fn();
-  return { showMessageBox, showOpenDialog, handlers, sender, frame, window, context, tab, handleChatInput, navigateTab, getSidecar, detectBrowsers, importAndPersistBrowserData };
+  return { taskCurrent, showMessageBox, showOpenDialog, handlers, sender, frame, window, context, tab, handleChatInput, navigateTab, getSidecar, detectBrowsers, importAndPersistBrowserData };
 });
 
 vi.mock('electron', () => ({ dialog: { showOpenDialog: mocks.showOpenDialog, showMessageBox: mocks.showMessageBox }, ipcMain: { handle: (channel: string, handler: (...args: any[]) => any) => mocks.handlers.set(channel, handler) } }));
@@ -29,6 +30,8 @@ vi.mock('../profiles/window_context_registry', () => ({
   windowContextRegistry: { getContextForSender: () => mocks.context },
 }));
 vi.mock('../main/chat', () => ({
+  suspendedSourceIds: () => [],
+  captureAttachmentTask: () => ({ current: mocks.taskCurrent }),
   handleChatInput: mocks.handleChatInput,
   abortCurrentChat: () => false,
   getChatStatusProgress: () => undefined,
@@ -48,6 +51,7 @@ import { registerIpcHandlers } from '../main/ipc';
 
 describe('chat IPC failure boundary', () => {
   beforeEach(() => {
+    mocks.taskCurrent.mockReturnValue(true);
     mocks.handlers.clear();
     mocks.handleChatInput.mockReset();
     mocks.navigateTab.mockReset();
@@ -90,6 +94,31 @@ describe('chat IPC failure boundary', () => {
       });
       expect(mocks.handleChatInput).toHaveBeenCalledTimes(2);
     } finally { await rm(root, {recursive: true, force: true}); }
+  });
+
+  it.each([true, false])('deduplicates a delivery and checks the original task after consent (%s)', async survives => {
+    const event = { sender: mocks.sender, senderFrame: mocks.frame };
+    const root = await mkdtemp(join(tmpdir(), 'oyvyo-update-ipc-'));
+    try {
+      const path = join(root, 'update.txt');
+      await writeFile(path, 'fixture');
+      mocks.showOpenDialog.mockResolvedValueOnce({ canceled: false, filePaths: [path] });
+      const { files } = await mocks.handlers.get('agent-select-attachments')!(event);
+      const input = { text: 'Use o anexo nesta tarefa', attachmentIds: [files[0].id], requestId: 'update-' + survives };
+      mocks.showMessageBox.mockClear().mockImplementationOnce(async () => {
+        mocks.taskCurrent.mockReturnValue(survives);
+        return { response: 0 };
+      });
+      mocks.handleChatInput.mockResolvedValue({ success: true });
+      const send = mocks.handlers.get('agent-send-chat')!;
+      const [first, retry] = await Promise.all([send(event, input), send(event, input)]);
+      expect(first).toEqual(retry);
+      expect(first.success).toBe(survives);
+      if (!survives) expect(first.error).toContain('terminou ou foi cancelada');
+      expect(mocks.showMessageBox).toHaveBeenCalledTimes(1);
+      expect(mocks.handleChatInput).toHaveBeenCalledTimes(survives ? 1 : 0);
+      expect((await send(event, { ...input, text: 'different' })).success).toBe(false);
+    } finally { await rm(root, { recursive: true, force: true }); }
   });
 
   it('reports failed capability verification per file without sending attachment bytes', async () => {

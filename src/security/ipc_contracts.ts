@@ -11,6 +11,7 @@ export interface ChatMessagePayload {
   text: string;
   attachmentIds?: string[];
   attachmentRevision?: string;
+  unavailableFiles?: boolean;
   requestId?: string;
 }
 
@@ -31,7 +32,7 @@ export interface StreamSession {
 /**
  * Validates chat message payload structure and size bounds.
  */
-export function validateChatPayload(payload: unknown): { valid: boolean; error?: string; text?: string; attachmentIds?: string[]; attachmentRevision?: string; requestId?: string } {
+export function validateChatPayload(payload: unknown): { valid: boolean; error?: string; text?: string; attachmentIds?: string[]; attachmentRevision?: string; unavailableFiles?: boolean; requestId?: string } {
   if (!payload || typeof payload !== 'object' && typeof payload !== 'string') {
     return { valid: false, error: 'INVALID_PAYLOAD_TYPE' };
   }
@@ -39,6 +40,7 @@ export function validateChatPayload(payload: unknown): { valid: boolean; error?:
   let text = '';
   let attachmentIds: string[] | undefined;
   let attachmentRevision: string | undefined;
+  let unavailableFiles = false;
   let requestId: string | undefined;
 
   if (typeof payload === 'string') {
@@ -58,6 +60,10 @@ export function validateChatPayload(payload: unknown): { valid: boolean; error?:
       }
       attachmentIds = [...ids];
     }
+    if (obj.unavailableFiles !== undefined) {
+      if (typeof obj.unavailableFiles !== 'boolean' || !attachmentIds?.length) return {valid:false,error:'INVALID_ATTACHMENT_REFERENCES'};
+      unavailableFiles = obj.unavailableFiles;
+    }
     if (obj.attachmentRevision !== undefined) {
       if (!attachmentIds?.length || typeof obj.attachmentRevision !== 'string' || !/^\d{1,16}$/.test(obj.attachmentRevision)) return {valid:false,error:'INVALID_ATTACHMENT_REVISION'};
       attachmentRevision = obj.attachmentRevision;
@@ -76,7 +82,7 @@ export function validateChatPayload(payload: unknown): { valid: boolean; error?:
     return { valid: false, error: 'PAYLOAD_OVERSIZED' };
   }
 
-  return { valid: true, text, attachmentIds, ...(attachmentRevision ? {attachmentRevision} : {}), requestId: requestId || `req-${Date.now()}-${Math.random().toString(36).substr(2, 6)}` };
+  return { valid: true, text, attachmentIds, ...(unavailableFiles ? {unavailableFiles} : {}), ...(attachmentRevision ? {attachmentRevision} : {}), requestId: requestId || `req-${Date.now()}-${Math.random().toString(36).substr(2, 6)}` };
 }
 
 /**

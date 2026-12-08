@@ -1,3 +1,4 @@
+import type { WindowInput } from '../session/session_serializer';
 import { chatAttachments } from '../attachments/store';
 import type { HumanActivitySnapshot } from '../core/human_quiet';
 import path from 'node:path';
@@ -209,6 +210,7 @@ export const TOOLBAR_HEIGHT = DEFAULT_TOOLBAR_HEIGHT; // Tab bar + Bookmark bar 
 // main.ts owns mainWindow/extensions state and registers accessors so this
 // module (and its peers) can reach them without a circular runtime import.
 export interface TabsRuntime {
+  eraseAttachmentConversation?: (scope: import('../attachments/store').AttachmentScope, id:string) => void;
   getMainWindow: () => BrowserWindow | null;
   getWindowById?: (windowId: string) => BrowserWindow | null;
   isBusy: () => boolean;
@@ -378,10 +380,11 @@ export const tabDomain = new TabDomain();
 // The individual conversation lives exactly as long as its tab. A grouped
 // conversation is owned by its live members, never by a session or URL.
 const individualChats = new WeakMap<BrowserTab, ChatMessage[]>();
-function releaseTabAttachments(tab: BrowserTab): void {
+function releaseTabAttachments(tab: BrowserTab, erase = false): void {
+  const cleanup = erase ? tabsRuntime.eraseAttachmentConversation : undefined;
   const individual = individualChats.get(tab);
-  if (individual && individual !== tab.messages) chatAttachments.dispose(individual);
-  if (![...browserTabs.values()].some(other => other !== tab && other.messages === tab.messages)) chatAttachments.dispose(tab.messages);
+  if (individual && individual !== tab.messages) chatAttachments.dispose(individual,cleanup);
+  if (![...browserTabs.values()].some(other => other !== tab && other.messages === tab.messages)) chatAttachments.dispose(tab.messages,cleanup);
 }
 function bindTabChat(tab: BrowserTab, groupId?: string): void {
   const individual = individualChats.get(tab) ?? tab.messages;
@@ -389,7 +392,7 @@ function bindTabChat(tab: BrowserTab, groupId?: string): void {
   const member = groupId && [...browserTabs.values()].find(other =>
     other !== tab && other.groupId === groupId && other.windowId === tab.windowId &&
     other.profileId === tab.profileId && other.partition === tab.partition);
-  if (tab.groupId && ![...browserTabs.values()].some(other => other !== tab && other.messages === tab.messages)) chatAttachments.dispose(tab.messages);
+  if (tab.groupId && ![...browserTabs.values()].some(other => other !== tab && other.messages === tab.messages)) chatAttachments.dispose(tab.messages,tabsRuntime.eraseAttachmentConversation);
   tab.messages = groupId ? (member ? member.messages : []) : individual;
   tab.groupId = groupId;
 }
@@ -733,6 +736,48 @@ export function beginAgentTabAction(tabId: string, isCurrent: () => boolean = ()
   };
 }
 
+export function getWindowSessionInput(ownerWindow: BrowserWindow, context: ProfileContext): WindowInput {
+  const windowId = `window-${ownerWindow.id}`;
+  const domainWindow = tabDomain.getWindow(windowId);
+  const domainSnapshot = tabDomain.snapshot(context.id).windows.find((window) => window.id === windowId);
+  const tabs = getTabsForContext(context.id, context.partition, windowId);
+  const byId = new Map(tabs.map((tab) => [tab.id, tab]));
+  const orderedTabs = (domainWindow?.orderedTabIds ?? tabs.map((tab) => tab.id))
+    .map((id) => byId.get(id)).filter((tab): tab is NonNullable<typeof tab> => Boolean(tab));
+  const activeTabId = domainWindow?.activeTabId ?? getActiveTabIdForWindow(windowId);
+  return {
+    id: `win-${ownerWindow.id}`,
+    partition: context.partition,
+    tabs: orderedTabs.map((tab) => ({
+      id: tab.id, url: tab.url, title: tab.title, favicon: tab.favicon,
+      pinned: Boolean(tab.isPinned), groupId: tab.groupId, muted: Boolean(tab.muted),
+      attachmentConversationId:chatAttachments.savedConversation(tab.messages),
+      ...(chatAttachments.hasFiles(tab.messages) ? {reattachFiles: true} : {}),
+      lastAccessed: tab.lastAccessed, partition: tab.partition,
+    })),
+    activeTabIndex: Math.max(0, orderedTabs.findIndex((tab) => tab.id === activeTabId)),
+    bounds: ownerWindow.getBounds(),
+    isMaximized: ownerWindow.isMaximized(),
+    groups: domainSnapshot?.groups,
+    mruTabIds: domainWindow?.mruTabIds,
+    closingPolicy: domainWindow?.closingPolicy,
+  };
+}
+
+// Window close waits for beforeunload and disk I/O while tab destruction emits changes.
+const closingWindowSnapshots = new WeakMap<BrowserWindow, WindowInput>();
+
+export function captureClosingWindow(window: BrowserWindow, context: ProfileContext): WindowInput {
+  const snapshot = getWindowSessionInput(window, context);
+  closingWindowSnapshots.set(window, snapshot);
+  return snapshot;
+}
+
+export function cancelClosingWindow(window: BrowserWindow): void {
+  closingWindowSnapshots.delete(window);
+  notifySessionChanged();
+}
+
 export function notifySessionChanged(): void {
   const sc = tabsRuntime.getSessionCoordinator?.();
   const mainWindow = getMainWindow();
@@ -789,6 +834,7 @@ export function notifySessionChanged(): void {
           pinned: Boolean(t.isPinned),
           groupId: t.groupId,
           muted: Boolean(t.muted),
+          attachmentConversationId:chatAttachments.savedConversation(t.messages),
           ...(chatAttachments.hasFiles(t.messages) ? {reattachFiles: true} : {}),
           lastAccessed: t.lastAccessed,
           partition: t.partition ?? ownerContext?.partition ?? context.partition,
@@ -3374,7 +3420,7 @@ export function closeTab(tabId: string, options: TabMutationOptions & { skipDoma
       }
     }
 
-    releaseTabAttachments(tab);
+    releaseTabAttachments(tab, !!owningWindow && !closingWindowSnapshots.has(owningWindow));
     browserTabs.delete(tabId);
     tabInteractions.delete(tabId);
 

@@ -1,7 +1,7 @@
 import { expect, it, vi } from 'vitest';
 import { resolveAttachmentTurn } from '../attachments/turn';
 import type { AttachmentAccess } from '../attachments/access';
-import type { AttachmentPart } from '../attachments/contracts';
+import type { AttachmentPart, AttachmentMode, AttachmentDestination } from '../attachments/contracts';
 import { providerModelFingerprint } from '../core/rust_sidecar_client';
 import { readAttachmentPdf, prepareAttachmentPng } from '../core/agent_pdf';
 vi.mock('../core/agent_pdf', () => ({ readAttachmentPdf: vi.fn(), prepareAttachmentPng: vi.fn() }));
@@ -20,6 +20,8 @@ function turn(kind: 'text' | 'pdf' | 'png', contents: string, question: string, 
     uses: [{ file, mode }],
     signal: file.lifetime.signal,
     check: vi.fn(),
+    assertTransfer: vi.fn(),
+    authorizeTransfer: vi.fn(),
     grantFor: vi.fn()
   } as unknown as AttachmentAccess;
   const client = {
@@ -29,12 +31,12 @@ function turn(kind: 'text' | 'pdf' | 'png', contents: string, question: string, 
         fields: [],
         preferred_file: null,
         fill_only: false,
-        visual: kind === 'png',
-        pages
+        reads: [{ visual: kind === 'png', pages, visual_pages: [] }]
       })
     ),
+    listProviderModels: vi.fn(),
     probeAttachmentCapability: vi.fn(),
-    getAttachmentCapability: vi.fn(() => ({
+    getAttachmentCapability: vi.fn((_dest: AttachmentDestination, mode: AttachmentMode) => ({
       mode,
       state: 'verified' as const,
       reason: 'synthetic_probe_matched' as const,
@@ -97,9 +99,25 @@ it('retains a late PDF page locator when ranking a document beyond the reading b
     text: i === 38 ? 'código X71' : 'Outros dados',
     partial: false
   }));
-  vi.mocked(readAttachmentPdf).mockResolvedValue({ status: 'read', partial: false, pageCount: 40, pages });
+  vi.mocked(readAttachmentPdf).mockResolvedValue({
+    status: 'read',
+    partial: false,
+    pageCount: 40,
+    pages
+  });
   const { answer } = await turn('pdf', '', 'Qual é o código?').read();
   expect(answer).toContain('X71');
   expect(answer).toContain('p. 39');
   expect(answer).toContain('leitura parcial');
+});
+
+it.each([
+  ['PROVIDER_AUTHENTICATION', 'credencial'],
+  ['PROVIDER_TIMEOUT', 'tempo de resposta'],
+  ['NO_VISUAL_ATTACHMENT_READER', 'Busque um modelo capaz de interpretar imagens'],
+  ['PDF_ENCRYPTED', 'senha']
+])('explains %s without requiring a manual capability check', async (reason, phrase) => {
+  const { readerFailure } = await import('../attachments/turn.js');
+  const { AttachmentError } = await import('../attachments/limits.js');
+  expect(readerFailure('visual',new AttachmentError(reason))).toContain(phrase);
 });

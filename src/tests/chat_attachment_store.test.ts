@@ -2,6 +2,8 @@ import { mkdtemp, mkdir, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { providerModelFingerprint } from '../core/rust_sidecar_client';
+import { routeAttachment } from '../attachments/route';
 import { ChatAttachmentStore } from '../attachments/store';
 
 describe('conversation attachment snapshots', () => {
@@ -55,6 +57,71 @@ describe('conversation attachment snapshots', () => {
     expect(retained.lifetime.signal.aborted).toBe(true);
     expect(retained.data.every((byte) => byte === 0)).toBe(true);
     expect(store.list(scope)).toEqual([b]);
+  });
+
+  it('keeps task sources and original locators through chat compaction with namesake files', async () => {
+    const conversation = [{ text: 'primeiro turno' }];
+    const owner = { ...scope, conversation };
+    await mkdir(join(root, 'outro'));
+    const first = join(root, 'ficha.txt');
+    const second = join(root, 'outro', 'ficha.txt');
+    await writeFile(first, 'Prazo: julho. Detalhe ainda não lido: lote AB-27.');
+    await writeFile(second, 'Prazo: março. Lote XY-81.');
+    const {
+      files: [a, b]
+    } = await store.select(
+      owner,
+      async () => [first, second],
+      () => true
+    );
+    const early = store.bindTaskSources(
+      owner,
+      't1',
+      [a.id],
+      [{ sourceId: a.id, mode: 'text', partial: true }]
+    );
+    store.bindTaskSources(owner, 't2', [b.id]);
+    conversation.splice(0, conversation.length, { text: 'resumo sem valores' });
+    expect(store.taskSources(owner, 't1')).toEqual(early);
+    const restoredFile = store.resolveTaskSource(owner, 't1', a.id)!;
+    const destination = {
+      provider: 'ollama' as const,
+      model: 'fixture',
+      profile_id: owner.profileId,
+      revision: '1'
+    };
+    const route = await routeAttachment(
+      restoredFile,
+      'text',
+      [
+        {
+          ...destination,
+          mode: 'text',
+          state: 'verified',
+          proof_id: 'a'.repeat(64),
+          expires_at_ms: Date.now() + 60_000,
+          reason: 'synthetic_probe_matched',
+          fingerprint: providerModelFingerprint('ollama', 'fixture')
+        }
+      ],
+      { destination, question: 'Qual é o lote?', signal: new AbortController().signal }
+    );
+    const evidence = [];
+    for await (const part of route.parts) evidence.push(part);
+    expect(evidence).toEqual([{ source_id: a.id, text: expect.stringContaining('AB-27') }]);
+    expect(store.resolveTaskSource(owner, 't1', b.id)).toBeUndefined();
+    expect(store.resolveTaskSource({ ...owner, profileId: 'outro' }, 't2', b.id)).toBeUndefined();
+    expect(store.resolveTaskSource({ ...owner, conversation: [] }, 't2', b.id)).toBeUndefined();
+    const duplicate = store.bindTaskSources(owner, 't1', [a.id]);
+    expect(duplicate.revision).toBe(early.revision);
+    duplicate.sourceIds.length = 0;
+    expect(store.remove(owner, a.id)).toBe(true);
+    expect(store.taskSources(owner, 't1')).toMatchObject({
+      revision: early.revision + 1,
+      sourceIds: [],
+      locations: []
+    });
+    expect(store.resolveTaskSource(owner, 't2', b.id)?.data.toString()).toContain('XY-81');
   });
 
   it('does not retain anything on native dialog cancellation or conversation change', async () => {

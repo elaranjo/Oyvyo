@@ -47,6 +47,9 @@ import {
   getActiveTab,
   getBrowserTabs,
   getTabsForContext,
+  getWindowSessionInput,
+  captureClosingWindow,
+  cancelClosingWindow,
   getWindowRefForTab,
   getActiveTabIdForWindow,
   getTabInteractionSnapshot,
@@ -64,7 +67,8 @@ import {
   detachTabDebugger,
 } from './main/tabs';
 export { suspendInactiveTabs };
-import { handleTerminalChatContinuation, handleOperationalChatRecovery, registerChatRuntime } from './main/chat';
+import { attachmentVault } from './main/attachment_continuity';
+import { retireAttachmentTasks, restoreAttachmentChat, handleTerminalChatContinuation, handleOperationalChatRecovery, registerChatRuntime } from './main/chat';
 import { registerIpcHandlers } from './main/ipc';
 import { migrateLegacyUserData } from './main/user_data_migration';
 import { resolveSessionLogDirectory } from './main/session_log_directory';
@@ -285,33 +289,6 @@ function registerShellShortcuts(win: BrowserWindow): void {
 
 const windowCloseState = new WeakMap<BrowserWindow, { handling: boolean; allowClose: boolean }>();
 
-function getWindowSessionInput(ownerWindow: BrowserWindow, context: ProfileContext): WindowInput {
-  const windowId = `window-${ownerWindow.id}`;
-  const domainWindow = tabDomain.getWindow(windowId);
-  const domainSnapshot = tabDomain.snapshot(context.id).windows.find((window) => window.id === windowId);
-  const tabs = getTabsForContext(context.id, context.partition, windowId);
-  const byId = new Map(tabs.map((tab) => [tab.id, tab]));
-  const orderedTabs = (domainWindow?.orderedTabIds ?? tabs.map((tab) => tab.id))
-    .map((id) => byId.get(id)).filter((tab): tab is NonNullable<typeof tab> => Boolean(tab));
-  const activeTabId = domainWindow?.activeTabId ?? getActiveTabIdForWindow(windowId);
-  return {
-    id: `win-${ownerWindow.id}`,
-    partition: context.partition,
-    tabs: orderedTabs.map((tab) => ({
-      id: tab.id, url: tab.url, title: tab.title, favicon: tab.favicon,
-      pinned: Boolean(tab.isPinned), groupId: tab.groupId, muted: Boolean(tab.muted),
-      ...(chatAttachments.hasFiles(tab.messages) ? {reattachFiles: true} : {}),
-      lastAccessed: tab.lastAccessed, partition: tab.partition,
-    })),
-    activeTabIndex: Math.max(0, orderedTabs.findIndex((tab) => tab.id === activeTabId)),
-    bounds: ownerWindow.getBounds(),
-    isMaximized: ownerWindow.isMaximized(),
-    groups: domainSnapshot?.groups,
-    mruTabIds: domainWindow?.mruTabIds,
-    closingPolicy: domainWindow?.closingPolicy,
-  };
-}
-
 function captureSessionByProfile() {
   const profiles = new Map<string, { context: ProfileContext; windows: WindowInput[] }>();
   for (const win of windowContextRegistry.getAllBrowserWindows()) {
@@ -339,7 +316,7 @@ function attachWindowCloseCoordinator(ownerWindow: BrowserWindow, context: Profi
   if (context.partition.startsWith('private:')) return;
   const state = attachNormalWindowCloseCoordinator(ownerWindow, {
     capture: () => {
-      const originalSnapshot = getWindowSessionInput(ownerWindow, context);
+      const originalSnapshot = captureClosingWindow(ownerWindow, context);
       return { tabIds: originalSnapshot.tabs.map(tab => tab.id), persist: async () => {
         if (shutdownCoordinator.completed || !sessionCoordinator) return;
         const quitting = quitSession?.get(context.id);
@@ -359,10 +336,12 @@ function attachWindowCloseCoordinator(ownerWindow: BrowserWindow, context: Profi
     },
     onRefused: async () => {
       cancelQuitSession();
+      cancelClosingWindow(ownerWindow);
       await sessionCoordinator?.flushPendingSaves();
     },
     onError: error => {
       cancelQuitSession();
+      cancelClosingWindow(ownerWindow);
       if (!ownerWindow.isDestroyed()) ownerWindow.webContents.send('tab-operation-error', {
         code: 'WINDOW_CLOSE_PERSISTENCE_FAILED', message: 'Não foi possível salvar a sessão; a janela permanece aberta.',
       });
@@ -742,6 +721,11 @@ async function bootstrap(): Promise<void> {
     const lease=claimRecoveryDestination(context,owner,current,{tabs:getBrowserTabs,activeTab:id=>getActiveTabIdForWindow(id)??undefined,owner:id=>getWindowRefForTab(id)??null,registry:windowContextRegistry,
       partitionOwned:(contents,partition)=>contents.session===session.fromPartition(partition),interactionSequence:id=>getTabInteractionSnapshot(id).sequence});
     try{return await handleOperationalChatRecovery(context,entry,lease,reentry);}finally{lease.release();}
+  },async(context,taskId)=>{
+    retireAttachmentTasks(context.id,taskId);
+    await attachmentVault.discardTask({profileId:context.id,partition:context.partition},taskId);
+    for (const tab of getBrowserTabs().values()) if(tab.profileId===context.id && tab.partition===context.partition && tab.windowId)
+      chatAttachments.discardTask({profileId:context.id,partition:context.partition,windowId:tab.windowId,conversation:tab.messages},taskId);
   });
   privateWindowCoordinator.setBeforeSessionReleaseHandler(async(profileId,partition)=>{
     await agentShutdownBarrier.runAfterScopeDrain({profileId,partition},async()=>{
@@ -750,6 +734,7 @@ async function bootstrap(): Promise<void> {
       await terminalJournal.releasePrivatePartition({...context,partition},30000);
       if(!rustSidecar)throw new Error('Operational storage service is unavailable');
       await rustSidecar.releaseOperationalStorage({kind:'private',profile_id:profileId,partition});
+      retireAttachmentTasks(profileId,undefined,partition);
       getAgentDataPolicies().releasePrivate({...context,partition});
       terminalResultInbox?.discardPrivate({...context,partition});
       terminalContinuations?.discardPrivate({...context,partition});
@@ -761,6 +746,7 @@ async function bootstrap(): Promise<void> {
     beforeProfileStorageRemoval: async(context)=>{
       await agentShutdownBarrier.runAfterScopeDrain({profileId:context.id},async()=>{
         if(!terminalJournal)throw new Error('Terminal journal is unavailable');
+        retireAttachmentTasks(context.id);
         await getAgentDataPolicies().retireProfile(context.id);
         terminalResultInbox?.discardProfile(context.id);
         terminalContinuations?.discardProfile(context.id);
@@ -855,7 +841,7 @@ async function bootstrap(): Promise<void> {
         restoredWindowIds.set(`${context.id}:${context.partition}:${savedId}`, targetId);
         if (targetId === `window-${mainWindow?.id}`) restoredPrimaryClaimed = true;
       },
-      openTab: (url, ctx, activate, options) => {
+      openTab: async (url, ctx, activate, options) => {
         const targetWindowId = resolveRestoredWindowId(options?.windowId, ctx);
         if (options?.closingPolicy) tabDomain.setClosingPolicy(targetWindowId, options.closingPolicy);
         const tabId = createTab(url, ctx, {
@@ -869,7 +855,8 @@ async function bootstrap(): Promise<void> {
         });
         const tab = getBrowserTabs().get(tabId);
         if (tab) {
-          if (options?.reattachFiles && !tab.messages.some(message => message.id === 'attachment-restore')) {
+          if (options?.attachmentConversationId) await restoreAttachmentChat(tabId, ctx, options.attachmentConversationId);
+          else if (options?.reattachFiles && !tab.messages.some(message => message.id === 'attachment-restore')) {
             tab.messages.push({id:'attachment-restore', role:'assistant', text:
               settingsCache.language === 'pt-BR' ? 'Para voltar a usar os arquivos desta conversa, anexe-os novamente.' : 'Attach the files again to use them in this conversation.'});
           }
@@ -1265,6 +1252,7 @@ async function bootstrap(): Promise<void> {
     (error) => console.warn('[Main] Could not load stored provider credentials:', safeErrorNameForLog(error)),
   );
   registerTabsRuntime({
+    eraseAttachmentConversation:(scope,id)=>attachmentVault.eraseConversation(scope,id),
     getMainWindow: () => mainWindow,
     getWindowById: (windowId) => {
       const rawId = windowId.startsWith('window-') ? Number(windowId.slice('window-'.length)) : Number.NaN;
@@ -1421,6 +1409,9 @@ async function bootstrap(): Promise<void> {
     }
   });
   registerChatRuntime({
+    claimAttachmentRecovery:(context,owner,current)=>claimRecoveryDestination(context,owner,current,{
+      tabs:getBrowserTabs,activeTab:id=>getActiveTabIdForWindow(id)??undefined,owner:id=>getWindowRefForTab(id)??null,registry:windowContextRegistry,
+      partitionOwned:(contents,partition)=>contents.session===session.fromPartition(partition),interactionSequence:id=>getTabInteractionSnapshot(id).sequence}),
     getSearchSettings: async context => (await profileSettingsService.getSettings(context)).search,
     operationalCheckpointsEnabled: true,
     recoveredTaskDeliveries,

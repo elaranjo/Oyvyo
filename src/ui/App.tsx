@@ -801,7 +801,7 @@ export const App: React.FC = () => {
         ]);
         return false;
       } finally {
-        if (!queuedSteering) setAgentBusy(false);
+        if (!queuedSteering && !alreadyBusy) setAgentBusy(false);
       }
     } else {
       setAgentBusy(false);
@@ -1043,7 +1043,6 @@ export const App: React.FC = () => {
             <ChatPanel
               profileKey={currentProfile?`${currentProfile.id}:${currentProfile.partition}`:null}
               conversationKey={activeTabId ? chatSelection.current.groups.get(activeTabId) ?? activeTabId : undefined}
-              onModelSettings={() => openSettings()}
               messages={messages}
               onSendMessage={handleSendMessage}
               onAbortAgent={handleAbortAgent}

@@ -116,6 +116,7 @@ declare global {
             acknowledgeTerminalTaskResult?:(reference:import('./tools/terminal_task_results').TerminalResultAcknowledgement)=>Promise<{success:boolean;error?:string}>;
             onTerminalTaskResultsChanged?:(callback:()=>void)=>()=>void;
             selectChatAttachments: () => Promise<({success: true} & import('./attachments/contracts').AttachmentSelection) | {success: false; error: string}>;
+            onChatAttachmentProgress?: (callback:(progress:import('./attachments/contracts').AttachmentProgress)=>void)=>()=>void;
             reviewChatAttachments: (verify?: boolean) => Promise<import('./attachments/contracts').AttachmentReviewResult>;
             setAttachmentPdfMode: (id: string, mode: 'text' | 'visual') => Promise<boolean>;
             listChatAttachments: () => Promise<import('./attachments/contracts').AttachmentInfo[]>;

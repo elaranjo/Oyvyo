@@ -4,6 +4,14 @@ export type Locale = 'en' | 'pt-BR';
 
 const enTranslations = {
   'attach.add': "Attach files",
+  'attach.ready': "Ready to use",
+  'attach.preparing': "Checking how to read this file",
+  'attach.reading': "Reading",
+  'attach.read': "Read",
+  'attach.partial': "Partially read",
+  'attach.failed': "Could not read",
+  'attach.retention': "Sent files are kept in this profile until removed or the task or conversation is deleted.",
+  'attach.volatile': "Sent files stay in memory until the private session ends.",
   'attach.files': "Attachments",
   'attach.mode': "Reading mode for",
   'attach.extracted': "Extracted text only",
@@ -408,6 +416,14 @@ export function attachmentErrorKey(reason: string): TranslationKey {
 
 const ptBRTranslations: Record<TranslationKey, string> = {
   'attach.add': "Anexar arquivos",
+  'attach.ready': "Pronto para usar",
+  'attach.preparing': "Preparando a leitura",
+  'attach.reading': "Lendo",
+  'attach.read': "Lido",
+  'attach.partial': "Leitura parcial",
+  'attach.failed': "Falha na leitura",
+  'attach.retention': "Arquivos enviados ficam neste perfil até sua retirada ou a exclusão da tarefa ou conversa.",
+  'attach.volatile': "Arquivos enviados ficam na memória até o fim da sessão privada.",
   'attach.files': "Anexos",
   'attach.mode': "Modo de leitura de",
   'attach.extracted': "Somente texto extraído",

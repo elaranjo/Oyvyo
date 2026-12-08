@@ -15,6 +15,7 @@ export interface SerializableTab {
   muted?: boolean;
   lastAccessed?: number;
   reattachFiles?: boolean;
+  attachmentConversationId?: string;
 }
 
 export interface SerializableGroup {
@@ -110,6 +111,7 @@ export function validateSerializableTab(data: unknown): SerializableTab {
     pinned: Boolean(t.pinned),
     groupId: typeof t.groupId === 'string' && t.groupId.trim() ? t.groupId.trim() : undefined,
     muted: Boolean(t.muted),
+    ...(isAttachmentConversationReference(t.attachmentConversationId) ? {attachmentConversationId:t.attachmentConversationId} : {}),
     ...(t.reattachFiles === true ? {reattachFiles:true} : {}),
     lastAccessed: typeof t.lastAccessed === 'number' ? t.lastAccessed : undefined,
   };
@@ -295,4 +297,8 @@ export function migrateSessionSnapshot(data: unknown): SessionSnapshot {
     })),
   };
   return { ...migrated, checksum: computeSessionSnapshotChecksum(migrated) };
+}
+
+export function isAttachmentConversationReference(value: unknown): value is string {
+  return typeof value === 'string' && /^[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$/.test(value);
 }

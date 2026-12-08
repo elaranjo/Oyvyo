@@ -746,6 +746,49 @@ describe("Rust sidecar browser task integration", () => {
     expect((sidecar.nextTaskAction as any).mock.calls[0][3]).toBe(210_000);
   });
 
+  it('reconciles an already dispatched action before incorporating a queued attachment', async () => {
+    const { sidecar, deps, execute, reasoning, setPage } = setup([click, finish]);
+    let pending = false;
+    execute.mockImplementationOnce(async () => {
+      pending = true;
+      setPage('Busca de voos');
+    });
+    const field = { source_id: 'source', page: 2, label: 'Field', reference: 'ref' };
+    const apply = vi.fn(async (install: (fields: typeof field[], fillOnly: boolean) => Promise<void>) => {
+      expect(sidecar.assessTaskEffect).toHaveBeenCalledTimes(1);
+      await install([field], false);
+      pending = false;
+    });
+    const result = await runBrowserTask({
+      browserScope: { profileId: 'profile-test', tabId: 'tab-test' }, instruction: 'Abra Passagens',
+      deps, sidecar, reasoning: reasoning as any,
+      attachmentUpdates: { wakeup: 'test-update', waiting: () => pending, apply }
+    });
+    expect(result.success, result.reply).toBe(true);
+    expect(execute).toHaveBeenCalledTimes(1);
+    expect(apply).toHaveBeenCalledTimes(1);
+    expect(sidecar.updateTaskObjective).not.toHaveBeenCalled();
+    expect(vi.mocked(sidecar.setTaskStrategy).mock.calls.some(call => call.at(-1) instanceof Array)).toBe(true);
+  });
+
+  it('pauses the same task for a source choice and blocks a proposed submission on resume', async () => {
+    const { sidecar, deps, execute, reasoning } = setup([{ ...click, thought: 'Enviar formulário', objective_revision: 3 }]);
+    const shared = { browserScope: { profileId: 'profile-test', tabId: 'tab-test' },
+      instruction: 'Preencha o formulário', deps, sidecar, reasoning: reasoning as any, attachmentFillOnly: true };
+    const ask = 'Qual ficha devo usar para Inscrição?';
+    const first = await runBrowserTask({ ...shared, attachmentClarification: ask });
+    expect(first.suspended).toBe(true);
+    expect(first.reply).toBe(ask);
+    expect(sidecar.nextTaskAction).not.toHaveBeenCalled();
+    const second = await runBrowserTask({ ...shared, resumeTaskId: first.taskId, resumeObjective: shared.instruction,
+      attachmentFields: [{ source_id: 'ficha', page: 2, label: 'Inscrição', reference: 'field' }] });
+    expect(sidecar.resumeTask).toHaveBeenCalledWith(first.taskId, expect.anything(), expect.anything());
+    expect(second.success).toBe(false);
+    expect(sidecar.discardTaskAction).toHaveBeenCalledWith(first.taskId, expect.any(Number), expect.any(String), 'Attachment fill request permits field entry only');
+    expect(execute).not.toHaveBeenCalled();
+    expect(sidecar.startTask).toHaveBeenCalledTimes(1);
+  });
+
   it("revises the objective only after reasoning classifies user guidance as a changed goal", async () => {
     const { sidecar, deps, execute } = setup([
       click,

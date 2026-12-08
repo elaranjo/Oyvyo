@@ -1,6 +1,9 @@
-import { attachmentTaskFields, type AttachmentField } from '../attachments/task';
+import { attachmentVault, saveAttachmentContext } from './attachment_continuity';
+import { TaskAttachmentInbox, finishedBeforeUpdate } from '../attachments/task_updates';
+import { chatAttachments } from '../attachments/store';
+import { AttachmentClarification, TaskAttachmentFields, type AttachmentField } from '../attachments/task';
 import { attachmentReplies, bindAttachmentReply } from '../attachments/replies';
-import { resolveAttachmentTurn, type AttachmentTurn } from '../attachments/turn';
+import { readerFailure, resolveAttachmentTurn, type AttachmentTurn } from '../attachments/turn';
 import type { AttachmentAccess } from '../attachments/access';
 import type { ChatInput } from '../security/ipc_contracts';
 import { readRenderedText, passageMessages, passageNotesSchema } from '../core/rendered_text_reading';
@@ -14,7 +17,7 @@ import { activityFromProgress, recoveryQuestionKey } from '../agents/agent_activ
 import { parseRecoveryInputCatalog, type RecoveryInputCatalog } from '../core/operational_recovery_inputs';
 import { clearRecoveryReentry, recoveryFieldValuesMatchCatalog, RECOVERY_FIELD_CAPABILITIES, parseRecoveryReentryInput, sameRecoveryDestination, RECOVERY_INPUT_CAPABILITIES, type OperationalRecoveryReentryInput } from '../tools/operational_recovery_catalog';
 import type { OperationalCaptureOwner } from '../core/automatic_operational_capture';
-import type { OperationalRecoveryEntry } from '../core/operational_recovery';
+import { parseOperationalRecoveryCatalog, type OperationalRecoveryEntry } from '../core/operational_recovery';
 import type { RecoveryDestinationLease } from './operational_recovery_destination';
 import type { RecoveredTaskDeliveryStore } from './recovered_task_delivery';
 import type { CommittedCheckpoint } from '../core/operational_checkpoint';
@@ -65,6 +68,7 @@ import { syncAgentChatOpenState } from './ipc';
 import { windowContextRegistry } from '../profiles/window_context_registry';
 
 export interface ChatRuntime {
+  claimAttachmentRecovery?: (context: ProfileContext, owner: BrowserWindow, current: () => boolean) => RecoveryDestinationLease;
   getSearchSettings?: (context: ProfileContext) => Promise<SearchSettings>;
   getExtensions: () => AgentExtensions | null;
   appendSessionLog: (entry: Record<string, unknown>) => void;
@@ -95,6 +99,8 @@ export function registerChatRuntime(runtime: ChatRuntime): void {
 let messageCounter = 0;
 
 interface ActiveChatControl {
+  attachments?: TaskAttachmentInbox;
+  taskId?: string;
   controller: AbortController;
   shutdownLease?: AgentTaskShutdownLease;
   rendererRetired?: boolean;
@@ -113,6 +119,10 @@ interface ActiveChatControl {
 }
 
 interface SuspendedTaskCheckpoint {
+  restoredFromDisk?: boolean;
+  partition?: string;
+  attachmentContext?: { facts: TaskAttachmentFields; fillOnly: boolean; awaitingSource: boolean };
+
   sessionEvidence: BrowserTaskSessionEvidence;
   privateInputs?: AgentPrivateInputs;
   taskId: string;
@@ -124,6 +134,66 @@ interface SuspendedTaskCheckpoint {
 }
 
 let activeCancellation: ActiveChatControl | null = null;
+let runGeneration = 0;
+/** Called by local session restoration. No model, provider or browser operation is started here. */
+export async function restoreAttachmentChat(tabId: string, context: ProfileContext, conversationId: string): Promise<void> {
+  const tab = getBrowserTab(tabId);
+  if (!tab?.windowId || tab.profileId !== context.id || tab.partition !== context.partition) return;
+  const scope = {windowId:tab.windowId, profileId:context.id, partition:context.partition,
+    conversation:tab.messages, conversationOwnerId:tab.groupId ? 'group-' + tab.groupId : 'tab-' + tab.id};
+  if (chatAttachments.savedConversation(tab.messages) === conversationId) return;
+  const current = () => getBrowserTab(tabId) === tab && tab.messages === scope.conversation && !tab.closing &&
+    tab.profileId === scope.profileId && tab.partition === scope.partition && context.status === 'active';
+  try {
+    const saved = await attachmentVault.load(scope, conversationId);
+    if (!saved) throw new Error('Missing attachment copy');
+    if (!current()) { for (const file of saved.files) file.data.fill(0); return; }
+    chatAttachments.restore(scope, saved.manifest, saved.files);
+    const active = saved.manifest.tasks.slice().reverse().find(task => task.status !== 'completed' && task.binding.sourceIds.length > 0);
+    if (active) suspendedTasksByTab.set(tabId, {taskId:active.binding.taskId, restoredFromDisk:true,partition:context.partition,
+      sessionEvidence:{attachmentSources:active.binding,confirmedAttachmentFields:active.confirmedFields}, objective:active.objective, strategy:active.objective,
+      stepCount:active.stepCount, profileId:context.id, objectiveRevision:1,
+      attachmentContext:{facts:new TaskAttachmentFields(),fillOnly:active.fillOnly,awaitingSource:active.status==='suspended'}});
+    pushTabMessage(tabId, {id:createMessageId('assistant'),role:'assistant',
+      text:active ? 'Os anexos da tarefa foram recuperados. Você pode fazer outra pergunta ou pedir para continuar.' :
+        'Os anexos desta conversa estão disponíveis novamente.'});
+  } catch {
+    if (current()) pushTabMessage(tabId,{id:createMessageId('assistant'),role:'assistant',
+      text:'A cópia protegida dos anexos está indisponível. Anexe os arquivos novamente para usá-los.'});
+  }
+}
+
+export function revokeAttachmentCheckpoint(scope: import('../attachments/store').AttachmentScope, source: string): void {
+  for (const [tabId, checkpoint] of suspendedTasksByTab) {
+    const binding = checkpoint.sessionEvidence.attachmentSources;
+    if (checkpoint.profileId !== scope.profileId || getBrowserTab(tabId)?.messages !== scope.conversation || !binding?.sourceIds.includes(source)) continue;
+    checkpoint.privateInputs?.clear();
+    delete checkpoint.privateInputs;
+    checkpoint.sessionEvidence.attachmentSources = chatAttachments.taskSources(scope,binding.taskId);
+    checkpoint.sessionEvidence.confirmedAttachmentFields = checkpoint.sessionEvidence.confirmedAttachmentFields?.filter(field => field.sourceId !== source);
+    if (checkpoint.attachmentContext) checkpoint.attachmentContext.facts = new TaskAttachmentFields();
+  }
+}
+
+export function retireAttachmentTasks(profileId: string, taskId?: string, partition?: string): void {
+  for (const [tabId, checkpoint] of suspendedTasksByTab) {
+    if (checkpoint.profileId !== profileId || (taskId && checkpoint.taskId !== taskId) ||
+        (partition && checkpoint.partition !== partition)) continue;
+    checkpoint.privateInputs?.clear();
+    suspendedTasksByTab.delete(tabId);
+  }
+}
+
+export function suspendedSourceIds(tabId: string): string[] {
+  return suspendedTasksByTab.get(tabId)?.sessionEvidence.attachmentSources?.sourceIds.slice() ?? [];
+}
+
+export function captureAttachmentTask(tabId: string) {
+  const run = activeCancellation, generation = runGeneration, taskId = run?.taskId;
+  return { current: () => generation === runGeneration && run === activeCancellation &&
+    (!run || (!!taskId && run.taskId === taskId && run.tabId === tabId && run.agentTaskActive &&
+      !run.controller.signal.aborted && !run.isFinishing && !run.rendererRetired)) };
+}
 let activeAutomationManager: AgentExtensions['browserManager'] | null = null;
 const suspendedTasksByTab = new Map<string, SuspendedTaskCheckpoint>();
 
@@ -273,11 +343,13 @@ export async function handleTerminalChatContinuation(
   finally { lease?.release(); }
 }
 
-export async function handleChatInput(input: ChatInput, targetTabId?: string, terminalResume?: TerminalChatResume, operationalResume?: OperationalChatResume, attachmentAccess?: AttachmentAccess): Promise<{ success: boolean; error?: string; queued?: boolean }> {
+export async function handleChatInput(input: ChatInput, targetTabId?: string, terminalResume?: TerminalChatResume, operationalResume?: OperationalChatResume, attachmentAccess?: AttachmentAccess, authorizeBound?: (ids: string[], question: string) => Promise<AttachmentAccess>): Promise<{ success: boolean; error?: string; queued?: boolean }> {
+  let recoveryLease: RecoveryDestinationLease | undefined;
+  const submittedAccess = attachmentAccess;
   let text = typeof input === 'string' ? input : input.text;
   if (typeof input !== 'string' && input.attachmentIds?.length && (!attachmentAccess || attachmentAccess.question !== text ||
       input.attachmentIds.length !== attachmentAccess.uses.length ||
-      input.attachmentIds.some((id, index) => id !== attachmentAccess.uses[index].file.info.id))) {
+      input.attachmentIds.some((id, index) => id !== submittedAccess?.uses[index].file.info.id))) {
     return { success: false, error: 'ATTACHMENTS_UNAVAILABLE' };
   }
   const extensions = chatRuntime.getExtensions();
@@ -292,7 +364,6 @@ export async function handleChatInput(input: ChatInput, targetTabId?: string, te
   if (terminalResume && (extensions.isBusy || !terminalResume.current())) return { success: false, error: 'terminal_continuation_unavailable' };
   if (operationalResume && (terminalResume || extensions.isBusy || !operationalResume.lease.current())) return { success:false,error:'operational_recovery_unavailable' };
   if (extensions.isBusy) {
-    if (attachmentAccess) return {success:false, error:'Aguarde a tarefa atual para enviar os anexos.'};
     const control = activeCancellation;
     const taskTab = control?.tabId ? getBrowserTab(control.tabId) : undefined;
     if (targetTabId && taskTab && taskTab.id !== targetTabId) {
@@ -305,6 +376,24 @@ export async function handleChatInput(input: ChatInput, targetTabId?: string, te
     try { prepared = control.privateInputs?.prepare(text) ?? { instruction: text, display: text }; }
     catch { return { success: false, error: 'O dado privado está indisponível ou excede o limite desta tarefa.' }; }
     const userMessage: ChatMessage = { id: createMessageId('user'), role: 'user', text: prepared.display };
+    if (attachmentAccess) {
+      if (!control.attachments || control.isCancelled || !control.taskId ||
+          attachmentAccess.scope.conversation !== taskTab.messages) return { success: false, error: finishedBeforeUpdate };
+      const receipt: ChatMessage = { id: createMessageId('assistant'), role: 'assistant',
+        text: '' };
+      const publish = () => sendChatEvent(getMainWindowRef(taskTab.id), 'tab-messages-updated', { tabId: taskTab.id, messages: taskTab.messages });
+      const accepted = control.attachments.add(attachmentAccess, message => {
+        if (getBrowserTab(taskTab.id)?.messages !== submittedAccess?.scope.conversation) return;
+        receipt.text = message;
+        if (taskTab.messages.includes(receipt)) publish();
+      });
+      if (!accepted) return {success:false, error:finishedBeforeUpdate};
+      bindAttachmentReply(receipt, attachmentAccess.uses.map(use => use.file.lifetime.signal), 'Anexo retirado desta conversa.');
+      attachmentQuestions.set(userMessage, attachmentAccess.uses.map(use => use.file.info.id));
+      taskTab.messages.push(userMessage, receipt);
+      publish();
+      return {success:true, queued:true};
+    }
     taskTab.messages.push(userMessage);
     control.guidance.push(prepared.instruction);
     const mainWindow = getMainWindowRef(taskTab.id);
@@ -353,6 +442,7 @@ export async function handleChatInput(input: ChatInput, targetTabId?: string, te
     return sendChatEvent(owner, channel, payload, cancellationToken);
   };
   if (attachmentAccess?.signal.aborted) return {success:false, error:'O acesso aos anexos expirou.'};
+  runGeneration++;
   activeCancellation = cancellationToken;
   // Native tab metadata remains available even if its renderer/context is being
   // destroyed. It scopes cleanup only; action authority still uses live guards.
@@ -361,6 +451,7 @@ export async function handleChatInput(input: ChatInput, targetTabId?: string, te
     cancellationToken.controller.abort();
     cancellationToken.privateInputs?.revoke();
   };
+  cancellationToken.attachments = new TaskAttachmentInbox(revokeAttachmentTurn);
   attachmentAccess?.signal.addEventListener('abort', revokeAttachmentTurn, {once:true});
   const finishShutdownDrain = agentShutdownBarrier.track(() => {
     if (activeCancellation === cancellationToken && cancellationToken.windowId) abortCurrentChat(cancellationToken.windowId);
@@ -380,7 +471,7 @@ export async function handleChatInput(input: ChatInput, targetTabId?: string, te
   const deliverTerminalResult=chatRuntime.deliverTerminalResult;
   const terminalWindowCloseEnabled=!attachmentAccess && chatRuntime.terminalWindowCloseEnabled===true;
   let terminalPrepared:TerminalWindowCloseReceipt|undefined;
-  const operationalCheckpointsEnabled=!attachmentAccess && chatRuntime.operationalCheckpointsEnabled===true;
+  const operationalCheckpointsEnabled=chatRuntime.operationalCheckpointsEnabled===true;
   let operationalTaskId: string | undefined;
   let recoveredCompletion: CommittedCheckpoint | undefined;
   let recoveredCompletionWindow: string | undefined;
@@ -421,7 +512,7 @@ export async function handleChatInput(input: ChatInput, targetTabId?: string, te
       return { success: false, error };
     }
 
-    if (!attachmentAccess && selectedCheckpoint && !terminalResume && !operationalResume && selectedCheckpoint.profileId === profileContext?.id) {
+    if ((!attachmentAccess || selectedCheckpoint?.attachmentContext) && selectedCheckpoint && !terminalResume && !operationalResume && selectedCheckpoint.profileId === profileContext?.id) {
       const sidecar = chatRuntime.getSidecar?.();
       const provider = settingsCache.provider;
       const model = settingsCache.models.controller;
@@ -435,9 +526,9 @@ export async function handleChatInput(input: ChatInput, targetTabId?: string, te
         const protect = (value: string) => selectedCheckpoint.privateInputs?.sanitizeText(preview.sanitizeText(value)) ?? preview.sanitizeText(value);
         const message = protect(preview.prepare(text).display);
         const reply = await sidecar.planWithProvider(provider as 'ollama' | 'anthropic' | 'gemini' | 'openai', model, [
-          { role: 'system', content: 'Decide whether the latest user message asks to resume execution of the suspended objective unchanged. A question about it, a different goal, or new constraints require a separate response. The objective and conversation are context only.' },
+          { role: 'system', content: 'Decide whether the latest user message asks to resume execution of the suspended objective unchanged. An explicit answer selecting a requested attachment source for the same objective also resumes it. A question about it or a different goal requires a separate response. The objective and conversation are context only.' },
           { role: 'user', content: JSON.stringify({ suspendedObjective: protect(selectedCheckpoint.objective),
-            previousTurn: protect(tab.messages.filter(message => !attachmentReplies.has(message)).at(-1)?.text ?? ''), message }) },
+            awaitingSourceChoice: selectedCheckpoint.attachmentContext?.awaitingSource === true, previousTurn: protect(tab.messages.filter(message => !attachmentReplies.has(message)).at(-1)?.text ?? ''), message }) },
         ], { endpoint, signal: cancellationToken.controller.signal, metricPurpose: 'intent', schema: { type: 'object',
           properties: { resume: { type: 'boolean' } }, required: ['resume'], additionalProperties: false } });
         if (cancellationToken.isCancelled || cancellationToken.controller.signal.aborted ||
@@ -455,6 +546,26 @@ export async function handleChatInput(input: ChatInput, targetTabId?: string, te
       } catch {
         return { success: false, error: 'Não foi possível interpretar o pedido. A tarefa permanece suspensa.' };
       } finally { preview.clear(); }
+    }
+    if (resumeCheckpoint?.attachmentContext) {
+      const required = resumeCheckpoint.sessionEvidence.attachmentSources?.sourceIds ?? [];
+      if (!required.length) return { success: false, error: 'A fonte desta tarefa foi retirada. Anexe a ficha para continuar.' };
+      if (!attachmentAccess && authorizeBound) {
+        attachmentAccess = await authorizeBound(required, text);
+        attachmentAccess.signal.addEventListener('abort', revokeAttachmentTurn, {once:true});
+      }
+      if (!attachmentAccess || required.some(id => !attachmentAccess!.uses.some(use => use.file.info.id === id)) ||
+          suspendedTasksByTab.get(tab.id) !== resumeCheckpoint) return {success:false,error:'O conjunto de anexos da tarefa mudou. Confira as fontes antes de continuar.'};
+    }
+    if (resumeCheckpoint?.restoredFromDisk) {
+      const client = chatRuntime.getSidecar?.(), owner = getMainWindowRef(tab.id);
+      if (!client || !owner || !profileContext || !chatRuntime.claimAttachmentRecovery) return {success:false,error:'O serviço de retomada da tarefa está indisponível.'};
+      const catalog = parseOperationalRecoveryCatalog(await client.listOperationalRecovery(profileContext.id), profileContext.id);
+      const entry = catalog.entries.find(item => item.task_id === resumeCheckpoint?.taskId && !item.active_owner);
+      if (!entry) return {success:false,error:'O progresso da tarefa não pôde ser confirmado. Os anexos continuam disponíveis para consulta.'};
+      recoveryLease = chatRuntime.claimAttachmentRecovery(profileContext, owner, () => activeCancellation === cancellationToken &&
+        !cancellationToken.controller.signal.aborted && getBrowserTab(tab.id) === tab);
+      operationalResume = {entry,lease:recoveryLease};
     }
     const recoveryId = operationalResume?.entry.task_id ?? terminalResume?.lease.context.taskId;
     const recoveredState = selectedCheckpoint && selectedCheckpoint.profileId === profileContext?.id && selectedCheckpoint.taskId === recoveryId
@@ -525,7 +636,7 @@ export async function handleChatInput(input: ChatInput, targetTabId?: string, te
           messages: tab.messages,
         });
       }
-      chatRuntime.appendSessionLog({ event: 'chat-error', detail: errorText, tabId: tab.id });
+      chatRuntime.appendSessionLog({ event: 'chat-error', ...(attachmentAccess ? {} : {detail: errorText}), tabId: tab.id });
       return { success: false };
     };
 
@@ -533,10 +644,25 @@ export async function handleChatInput(input: ChatInput, targetTabId?: string, te
       return failChat('Os modelos embarcados estão desativados. Selecione um provedor externo nas configurações.');
     }
 
+    let latestAttachmentAccess = attachmentAccess;
+    let continuityWarning: string | undefined;
+    const saveSources = async (access: AttachmentAccess, task?: import('../attachments/vault').StoredAttachmentTask) => {
+      latestAttachmentAccess = access;
+      if (task && sessionEvidence.confirmedAttachmentFields) task.confirmedFields = sessionEvidence.confirmedAttachmentFields;
+      const warning = await saveAttachmentContext(access, task);
+      if (warning && warning !== continuityWarning) {
+        continuityWarning = warning;
+        const at = tab.messages.indexOf(assistantMessage);
+        tab.messages.splice(at < 0 ? tab.messages.length : at, 0, {id:createMessageId('assistant'),role:'assistant',text:warning});
+        sendToChat(mainWindow,'tab-messages-updated',{tabId:tab.id,messages:tab.messages});
+      }
+    };
     // Classify the requested delivery before attaching to or observing the page.
     // The model proposes intent only; browser authorization remains in Rust.
     const sidecar = chatRuntime.getSidecar?.();
     let conversationReferences: string | undefined;
+    const attachmentContext = resumeCheckpoint?.attachmentContext ?? { facts: new TaskAttachmentFields(), fillOnly: false, awaitingSource: false };
+    let clarification: string | undefined;
     let attachmentFields: AttachmentField[] | undefined;
     let attachmentTurn: AttachmentTurn | undefined;
     let webContentOnly = false;
@@ -548,47 +674,61 @@ export async function handleChatInput(input: ChatInput, targetTabId?: string, te
     let independentWebNavigation: 'search_web' | 'open_source' | undefined;
     let initialPageObservation: Awaited<ReturnType<typeof readCurrentPageForChat>>;
     let initialPageObservationIsCurrent: (() => boolean) | undefined;
-    if (!resumeCheckpoint && !terminalResume && !operationalResume) {
+    const provider = settingsCache.provider as 'ollama' | 'anthropic' | 'gemini' | 'openai';
+    const providerModel = settingsCache.models.controller;
+    const providerEndpoint = provider === 'ollama' ? settingsCache.ollamaUrl : undefined;
+    const configurationIsCurrent = () => chatRuntime.getSidecar?.() === sidecar && settingsCache.provider === provider &&
+      settingsCache.models.controller === providerModel && (provider !== 'ollama' || settingsCache.ollamaUrl === providerEndpoint);
+    if (attachmentAccess || (!resumeCheckpoint && !terminalResume && !operationalResume)) {
       if (!sidecar || sidecar.status.state !== 'ready' || !sidecar.status.capabilities.includes('providers.macro-planning')) {
         return failChat('O serviço de classificação de intenção está indisponível. Tente novamente quando o provedor estiver pronto.');
       }
-      const provider = settingsCache.provider as 'ollama' | 'anthropic' | 'gemini' | 'openai';
-      const providerModel = settingsCache.models.controller;
-      const providerEndpoint = provider === 'ollama' ? settingsCache.ollamaUrl : undefined;
-      const configurationIsCurrent = () => chatRuntime.getSidecar?.() === sidecar && settingsCache.provider === provider &&
-        settingsCache.models.controller === providerModel && (provider !== 'ollama' || settingsCache.ollamaUrl === providerEndpoint);
       if (attachmentAccess) {
         if (attachmentAccess.destination.model !== providerModel || attachmentAccess.destination.provider !== provider ||
             attachmentAccess.destination.endpoint !== providerEndpoint || attachmentAccess.destination.profile_id !== profileContext?.id) {
-          return failChat('A configuração do modelo mudou. Verifique os anexos novamente.');
+          return failChat('A configuração do modelo mudou durante o envio. Envie o pedido novamente para usar a configuração atual.');
         }
         bindAttachmentReply(assistantMessage, attachmentAccess.uses.map(use => use.file.lifetime.signal),
           settingsCache.language === 'pt-BR' ? 'Anexo retirado. Anexe o arquivo novamente para consultá-lo.' : 'Attachment removed. Attach the file again to consult it.');
+        await saveSources(attachmentAccess);
         try {
           const previous = tab.messages.filter(message => message.role === 'user' && message.id !== messageId &&
-            attachmentQuestions.get(message)?.every(id => attachmentAccess.uses.some(use => use.file.info.id === id)))
+            attachmentQuestions.get(message)?.every(id => attachmentAccess?.uses.some(use => use.file.info.id === id)))
             .slice(-3).map(message => privateInputs.sanitizeText(message.text).slice(0, 1024));
-          attachmentTurn = await resolveAttachmentTurn(sidecar, attachmentAccess, cancellationToken.controller.signal, previous);
+          attachmentTurn = await resolveAttachmentTurn(sidecar, attachmentAccess, cancellationToken.controller.signal, resumeCheckpoint ? [privateInputs.sanitizeText(resumeCheckpoint.objective).slice(0, 1024), ...previous.slice(-2)] : previous);
           attachmentAccess.check();
           if (!configurationIsCurrent() || cancellationToken.controller.signal.aborted) return failChat('A leitura dos anexos foi interrompida.');
         } catch (error) {
           const reason = error instanceof Error ? error.message : '';
-          const label = /VISUAL|IMAGE/.test(reason) ? 'A leitura visual está indisponível para este arquivo e modelo.'
-            : /page_unavailable/i.test(reason) ? 'A página pedida está fora da cobertura disponível.'
-            : /TEXT_CAPABILITY|CAPABILITY|PROVIDER_|AUTHENTICATION/.test(reason) ? 'Não foi possível verificar o modelo. Confira o estado dos anexos.'
-            : 'Não foi possível concluir a leitura fundamentada dos anexos. Verifique o arquivo e tente novamente.';
+          const label = /ACCESS|GRANT/.test(reason) ? 'A autorização para ler os anexos foi encerrada.'
+            : readerFailure(/VISUAL|IMAGE/.test(reason) ? 'visual' : 'text', error);
+          for (const {file} of attachmentAccess.uses) attachmentAccess.report?.({id:file.info.id,stage:'failed',detail:label});
           return failChat(label);
         }
-        if (!attachmentTurn.browser || !attachmentTurn.findings.length || attachmentTurn.limitations.length) {
+        if (!attachmentTurn.browser) {
+          if (!resumeCheckpoint) {
+            const binding = chatAttachments.bindTaskSources(attachmentAccess.scope, messageId,
+              attachmentAccess.uses.map(use => use.file.info.id), attachmentTurn.locations);
+            await saveSources(attachmentAccess, {binding, objective: attachmentAccess.question, status:'completed', stepCount:0, fillOnly:false});
+          }
           assistantMessage.text = attachmentTurn.answer || attachmentTurn.limitations.join('\n');
           assistantMessage.success = attachmentTurn.findings.length > 0 && !attachmentTurn.browser;
           assistantMessage.taskOutcome = assistantMessage.success ? 'completed' : 'awaiting_clarification';
           if (mainWindow) sendToChat(mainWindow, 'tab-messages-updated', {tabId: tab.id, messages:tab.messages});
           return {success:true};
         }
-        if (!attachmentTurn.findings.some(finding => finding.facts.length)) return failChat('Quais dados do anexo devo usar nesta página?');
-        attachmentFields = attachmentTaskFields(attachmentTurn.findings, privateInputs);
+        attachmentContext.fillOnly ||= attachmentTurn.fillOnly;
+        clarification = attachmentTurn.limitations.join('\n') || undefined;
+        if (!clarification) {
+          const sources = [...new Set([...attachmentContext.facts.fields.map(f => f.source_id), ...attachmentTurn.findings.map(f => f.sourceId)])];
+          if (sources.length) await attachmentAccess.authorizeTransfer(sources, 'derived', { ...attachmentAccess.destination, model: settingsCache.models.action });
+          try { attachmentFields = attachmentContext.facts.reconcile(attachmentTurn.findings, privateInputs, attachmentTurn.preferredSourceId); }
+          catch (error) { if (!(error instanceof AttachmentClarification)) throw error; clarification = error.message; }
+        }
+        attachmentContext.awaitingSource = !!clarification;
       }
+    }
+    if (!resumeCheckpoint && !terminalResume && !operationalResume && sidecar) {
       const earlierTurns = tab.messages
         .filter(message => !attachmentReplies.has(message) && message.id !== messageId && message.id !== assistantMessage.id)
         .map(message => ({ role: message.role, content: privateInputs.prepare(message.text).instruction }));
@@ -987,7 +1127,7 @@ export async function handleChatInput(input: ChatInput, targetTabId?: string, te
             if (mainWindow && !mainWindow.isDestroyed()) sendToChat(mainWindow, 'tab-messages-updated', { tabId: tab.id, messages: tab.messages });
             reportReadPhase(readPhase, 'completed');
             chatRuntime.appendSessionLog({ event: 'chat-page-read', tabId: tab.id, limitations: page.content?.limitations ?? [] });
-            chatRuntime.appendSessionLog({ event: 'chat', role: 'assistant', ...(attachmentAccess ? {} : {text: assistantMessage.text}), tabId: tab.id });
+            chatRuntime.appendSessionLog({ event: 'chat', role: 'assistant', ...(attachmentAccess || cancellationToken.attachments?.hasSources ? {} : {text: assistantMessage.text}), tabId: tab.id });
             return { success: true };
           }
           // Keep the original message and scoped tab. The ordinary task loop
@@ -1032,7 +1172,7 @@ export async function handleChatInput(input: ChatInput, targetTabId?: string, te
         if (mainWindow && !mainWindow.isDestroyed()) {
           sendToChat(mainWindow, 'tab-messages-updated', { tabId: tab.id, messages: tab.messages });
         }
-        chatRuntime.appendSessionLog({ event: 'chat', role: 'assistant', ...(attachmentAccess ? {} : {text: assistantMessage.text}), tabId: tab.id });
+        chatRuntime.appendSessionLog({ event: 'chat', role: 'assistant', ...(attachmentAccess || cancellationToken.attachments?.hasSources ? {} : {text: assistantMessage.text}), tabId: tab.id });
         return { success: true };
       }
       if (history.length && assessment.required_context.includes('conversation_history')) {
@@ -1050,7 +1190,6 @@ export async function handleChatInput(input: ChatInput, targetTabId?: string, te
           return JSON.parse(raw).ids;
         });
       }
-
     }
 
     // Garantir que o browserManager está conectado à aba ativa
@@ -1085,7 +1224,7 @@ export async function handleChatInput(input: ChatInput, targetTabId?: string, te
         actionAgent: extensions?.actionAgent ?? null,
         pageUnderstanding: extensions.pageUnderstanding,
         decisionGate: extensions.decisionGate,
-        log: (entry) => { if (!attachmentAccess && !cancellationToken.rendererRetired && !cancellationToken.isFinishing) chatRuntime.appendSessionLog(privateInputs.sanitize(entry)); },
+        log: (entry) => { if (!attachmentAccess && !cancellationToken.attachments?.hasSources && !cancellationToken.rendererRetired && !cancellationToken.isFinishing) chatRuntime.appendSessionLog(privateInputs.sanitize(entry)); },
         progress: (event) => {
           if (cancellationToken.isCancelled || cancellationToken.rendererRetired || cancellationToken.isFinishing) return;
           const internalEvent = event;
@@ -1143,9 +1282,10 @@ export async function handleChatInput(input: ChatInput, targetTabId?: string, te
             assistantMessage.success = undefined;
             if (mainWindow && !mainWindow.isDestroyed()) sendToChat(mainWindow, 'tab-messages-updated', { tabId: tab.id, messages: tab.messages });
           }
-          if (event.type === 'suspended' && !attachmentAccess) {
+          if (event.type === 'suspended') {
             suspensionPresentation.last = { reason: event.reason, stepCount: event.stepCount };
             suspendedTasksByTab.set(tab.id, {
+              ...(sessionEvidence.attachmentSources ? { attachmentContext } : {}),
               sessionEvidence,
               taskId: internalEvent.type === 'suspended' ? internalEvent.taskId : event.taskId,
               objective: event.objective,
@@ -1153,7 +1293,7 @@ export async function handleChatInput(input: ChatInput, targetTabId?: string, te
               objectiveRevision: event.objectiveRevision,
               stepCount: event.stepCount,
               profileId: profileContext?.id ?? '',
-              privateInputs,
+              privateInputs,partition:profileContext?.partition,
             });
             assistantMessage.text = t('chat.task.suspended', undefined, settingsCache.language as any);
             assistantMessage.success = undefined;
@@ -1227,9 +1367,6 @@ export async function handleChatInput(input: ChatInput, targetTabId?: string, te
           }
           : undefined,
       };
-    const provider = settingsCache.provider as 'ollama' | 'anthropic' | 'gemini' | 'openai';
-    const providerEndpoint = provider === 'ollama' ? settingsCache.ollamaUrl : undefined;
-    const providerModel = settingsCache.models.controller;
     const externalReasoning: ModelClient = {
       async chat(request) {
         if (request.images?.length) throw new Error('Images require the authorized visual assessment path');
@@ -1254,8 +1391,8 @@ export async function handleChatInput(input: ChatInput, targetTabId?: string, te
         return failChat('A tarefa suspensa só pode ser retomada na aba e no perfil em que foi iniciada.');
       }
       await getAgentDataPolicies().get(profileContext);
-      interaction = await runBrowserTask({ privateInputs, attachmentFields, attachmentFillOnly:attachmentTurn?.fillOnly, sessionEvidence, conversationReferences, openingSourceUrl, initialSearchUrl, readingSources, webContentOnly, wholeSource, navigationRequested, independentWebNavigation, instruction: operationalResume?.entry.objective ?? terminalResume?.lease.context.objective ?? resumeCheckpoint?.objective ?? text, reasoning: externalReasoning, reasoningSource: 'external_reasoning',
-        taskStorage: attachmentAccess ? undefined : taskStorageForProfile(profileContext),
+      interaction = await runBrowserTask({ privateInputs, attachmentFields, attachmentFillOnly:attachmentContext.fillOnly, attachmentClarification:clarification, sessionEvidence, conversationReferences, openingSourceUrl, initialSearchUrl, readingSources, webContentOnly, wholeSource, navigationRequested, independentWebNavigation, instruction: operationalResume?.entry.objective ?? terminalResume?.lease.context.objective ?? resumeCheckpoint?.objective ?? text, reasoning: externalReasoning, reasoningSource: 'external_reasoning',
+        taskStorage: taskStorageForProfile(profileContext),
         ...(operationalCheckpointsEnabled ? { operationalCheckpoints: { isCurrent: (scope: OperationalCaptureOwner) => {
           if (activeCancellation!==cancellationToken || cancellationToken.privateInputs!==privateInputs || cancellationToken.isCancelled || cancellationToken.isFinishing ||
               scope.profileId!==profileContext.id || profileContext.status!=='active' || scope.tabId!==tab.id || operationalTaskId!==undefined&&operationalTaskId!==scope.taskId) return false;
@@ -1282,15 +1419,15 @@ export async function handleChatInput(input: ChatInput, targetTabId?: string, te
         ...(operationalResume ? { recoverOperational: {
           entry: operationalResume.entry, ...(recoveryPrivateInput?{privateInput:recoveryPrivateInput}:{}), signal: operationalResume.lease.signal,
           isCurrent: () => activeCancellation === cancellationToken && !cancellationToken.isCancelled && !cancellationToken.isFinishing &&
-            cancellationToken.guidance.length === 0 && operationalResume.lease.current(),
-          onBound: () => operationalResume.lease.release(),
+            cancellationToken.guidance.length === 0 && !cancellationToken.attachments?.waiting && operationalResume!.lease.current(),
+          onBound: () => operationalResume!.lease.release(),
         } } : {}),
         ...(terminalResume ? {
           resumeTerminal: { packet: terminalResume.packet, context: terminalResume.lease.context },
           isTerminalContinuationCurrent: terminalResume.current,
           onTerminalContinuationBound: () => terminalResume.lease.adopt(),
         } : {}),
-        ...(resumeCheckpoint ? {
+        ...(resumeCheckpoint && !operationalResume ? {
           resumeTaskId: resumeCheckpoint.taskId,
           resumeObjective: resumeCheckpoint.objective,
           resumeStrategy: resumeCheckpoint.strategy,
@@ -1416,9 +1553,52 @@ export async function handleChatInput(input: ChatInput, targetTabId?: string, te
             context?.id === profileContext.id && context.partition === profileContext.partition && context.status === 'active';
         },
         getHumanInteraction: () => getTabInteractionSnapshot(tab.id),
-        beginAgentAction: (isCurrent = () => true) => beginAgentTabAction(tab.id, () => isCurrent() && activeCancellation === cancellationToken && !cancellationToken.isCancelled && !cancellationToken.isFinishing && !cancellationToken.rendererRetired && !cancellationToken.controller.signal.aborted && cancellationToken.guidance.length === 0),
+        beginAgentAction: (isCurrent = () => true) => beginAgentTabAction(tab.id, () => isCurrent() && activeCancellation === cancellationToken && !cancellationToken.isCancelled && !cancellationToken.isFinishing && !cancellationToken.rendererRetired && !cancellationToken.controller.signal.aborted && cancellationToken.guidance.length === 0 && !cancellationToken.attachments?.waiting),
         takeUserGuidance: () => cancellationToken.guidance.splice(0),
-        onTaskStarted: () => {
+        attachmentUpdates: {
+          wakeup: cancellationToken.attachments!.wakeup,
+          waiting: () => !!cancellationToken.attachments?.waiting,
+          apply: async install => {
+            await cancellationToken.attachments!.apply(async access => {
+              if (!sidecar || !cancellationToken.taskId || access.scope.conversation !== tab.messages) throw new Error(finishedBeforeUpdate);
+              const turn = await resolveAttachmentTurn(sidecar, access, cancellationToken.controller.signal, [privateInputs.sanitizeText(text).slice(0, 1024)]);
+              access.check();
+              const ids = access.uses.map(use => use.file.info.id);
+              sessionEvidence.attachmentSources = chatAttachments.bindTaskSources(access.scope, cancellationToken.taskId, ids, turn.locations);
+              await saveSources(access, { binding: sessionEvidence.attachmentSources, objective: resumeCheckpoint?.objective ?? text,
+                status:'active', stepCount:assistantMessage.currentStep ?? 0, fillOnly:attachmentContext.fillOnly || turn.fillOnly });
+              if (turn.browser) {
+                attachmentContext.fillOnly ||= turn.fillOnly;
+                attachmentContext.awaitingSource = true;
+                if (turn.limitations.length) throw new AttachmentClarification(turn.limitations.join('\n'));
+                const sourceIds = [...new Set(turn.findings.map(f => f.sourceId))];
+                if (sourceIds.length) await access.authorizeTransfer(sourceIds, 'derived', { ...access.destination, model: settingsCache.models.action });
+                const fields = attachmentContext.facts.reconcile(turn.findings, privateInputs, turn.preferredSourceId);
+                await install(fields, attachmentContext.fillOnly);
+                attachmentContext.awaitingSource = false;
+              }
+              access.check();
+              cancellationToken.controller.signal.throwIfAborted();
+              bindAttachmentReply(assistantMessage, access.uses.map(use => use.file.lifetime.signal), 'Anexo retirado desta conversa.');
+              return ['Anexo incorporado à tarefa.', turn.answer].filter(Boolean).join('\n\n');
+            });
+          }
+        },
+        onAttachmentProgress: async stepCount => {
+          if (latestAttachmentAccess && sessionEvidence.attachmentSources) await saveSources(latestAttachmentAccess, {
+            binding:sessionEvidence.attachmentSources, objective:resumeCheckpoint?.objective ?? text, status:'active',
+            stepCount,fillOnly:attachmentContext.fillOnly});
+        },
+        onTaskStarted: async taskId => {
+          cancellationToken.taskId = taskId;
+          if (attachmentAccess && attachmentTurn) {
+            attachmentAccess.check();
+            sessionEvidence.attachmentSources = chatAttachments.bindTaskSources(attachmentAccess.scope, taskId,
+              attachmentAccess.uses.map(use => use.file.info.id), attachmentTurn.locations);
+            await saveSources(attachmentAccess, { binding:sessionEvidence.attachmentSources, objective:resumeCheckpoint?.objective ?? text,
+              status: 'active', stepCount:resumeCheckpoint?.stepCount ?? 0, fillOnly:attachmentContext.fillOnly });
+            attachmentAccess.check();
+          }
           if (cancellationToken.cdpPinnedTabId !== tab.id && !pinTabDebugger(tab.id)) throw new Error('Another browser task owns the CDP target');
           cancellationToken.cdpPinnedTabId = tab.id;
           cancellationToken.agentTaskActive = true;
@@ -1426,6 +1606,12 @@ export async function handleChatInput(input: ChatInput, targetTabId?: string, te
         deps: executionDeps,
         sidecar: chatRuntime.getSidecar?.() ?? undefined,
       });
+    const binding = sessionEvidence.attachmentSources;
+    if (binding && latestAttachmentAccess && !latestAttachmentAccess.signal.aborted) {
+      await saveSources(latestAttachmentAccess, {binding,objective:resumeCheckpoint?.objective ?? text,
+        stepCount:suspensionPresentation.last?.stepCount ?? interaction.parsed?.currentStep ?? 0,
+        status:interaction.suspended ? 'suspended' : 'completed', fillOnly:attachmentContext.fillOnly});
+    }
     if (resumeCheckpoint && !interaction.suspended && suspendedTasksByTab.get(tab.id)?.taskId === resumeCheckpoint.taskId) {
       suspendedTasksByTab.delete(tab.id);
     }
@@ -1488,7 +1674,7 @@ export async function handleChatInput(input: ChatInput, targetTabId?: string, te
       const lifecycle = windowContextRegistry.getWindowLifecycle(mainWindow), client = sidecar;
       const current = () => {
         const owner = getMainWindowRef(tab.id), context = windowContextRegistry.getContextForSender(contents), life = owner && windowContextRegistry.getWindowLifecycle(owner);
-        return activeCancellation === cancellationToken && !cancellationToken.isCancelled && !cancellationToken.isFinishing && !cancellationToken.rendererRetired && cancellationToken.guidance.length === 0 &&
+        return activeCancellation === cancellationToken && !cancellationToken.isCancelled && !cancellationToken.isFinishing && !cancellationToken.rendererRetired && cancellationToken.guidance.length === 0 && !cancellationToken.attachments?.waiting &&
           chatRuntime.getSidecar?.() === client && client.status.state === 'ready' && getBrowserTab(tab.id) === tab && owner === mainWindow && !mainWindow.isDestroyed() &&
           tab.view.webContents === contents && !contents.isDestroyed() && !tab.closing && tab.documentGeneration === documentGeneration &&
           context?.id === profileContext.id && context.partition === profileContext.partition && context.status === 'active' && life?.state === 'active' && life.revision === lifecycle?.revision &&
@@ -1534,7 +1720,7 @@ export async function handleChatInput(input: ChatInput, targetTabId?: string, te
     chatRuntime.appendSessionLog({
       event: 'chat',
       role: 'assistant',
-      ...(attachmentAccess ? {} : {text: assistantMessage.text}),
+      ...(attachmentAccess || cancellationToken.attachments?.hasSources ? {} : {text: assistantMessage.text}),
       tabId: tab.id,
     });
     if (interaction.mode === 'aborted') {
@@ -1568,7 +1754,10 @@ export async function handleChatInput(input: ChatInput, targetTabId?: string, te
     }
 
   } finally {
+    recoveryLease?.release();
+    cancellationToken.attachments?.close();
     attachmentAccess?.signal.removeEventListener('abort', revokeAttachmentTurn);
+    if (attachmentAccess !== submittedAccess) attachmentAccess?.close();
     cancellationToken.isFinishing = true;
     cancellationToken.controller.abort();
     // Retain busy/shutdown ownership until receipt-bound native cleanup settles,

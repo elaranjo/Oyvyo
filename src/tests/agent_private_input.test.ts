@@ -520,6 +520,13 @@ describe('live task-bound operational checkpoint minimizer', () => {
     const added = 'NEW_PRIVATE_GUIDANCE_123456'; inputs.prepare(`token="${added}"`);
     expect(minimize(`Use ${added}`)).toEqual({ text: 'Use [redacted]', needs_user_input: true });
   });
+  it('keeps a single recovery slot when a reference contains a number recognized as private', () => {
+    const { inputs } = fixture();
+    const ref = '[private-input:v1:aaaaaaaa4111111111111111bbbbbbbb]';
+    expect(inputs.checkpointMinimizer(owner())('Inspect ' + ref + ' without submitting')).toEqual({
+      text: 'Inspect [redacted] without submitting', needs_user_input: true
+    });
+  });
   it('retires percent-encoded references in a URL and records information loss', () => {
     const { inputs, ref } = fixture();
     for (const reference of [ref, '[private-input:expired]']) {

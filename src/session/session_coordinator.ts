@@ -8,7 +8,7 @@ import { type ClosedTabRecord, type ClosedWindowRecord, type SerializableGroup, 
 
 export interface TabRestoreHandler {
   bindPrimaryWindow?: (context: ProfileContext, savedWindowId: string, targetWindowId: string) => void;
-  openTab: (url: string, context: ProfileContext, activate?: boolean, options?: { reattachFiles?: boolean; id?: string; title?: string; favicon?: string; pinned?: boolean; groupId?: string; muted?: boolean; windowId?: string; closingPolicy?: 'new-tab' | 'close-window' }) => Promise<string | null> | string | null;
+  openTab: (url: string, context: ProfileContext, activate?: boolean, options?: { attachmentConversationId?: string; reattachFiles?: boolean; id?: string; title?: string; favicon?: string; pinned?: boolean; groupId?: string; muted?: boolean; windowId?: string; closingPolicy?: 'new-tab' | 'close-window' }) => Promise<string | null> | string | null;
   restoreGroup?: (group: SerializableGroup, context: ProfileContext, windowId: string) => Promise<boolean> | boolean;
   clearTabs?: (context: ProfileContext) => void;
 }
@@ -226,6 +226,7 @@ export class SessionCoordinator implements SessionRestoreProvider {
             const isTargetActive = tab.id === activeId;
             try {
               const res = await this.tabRestoreHandler.openTab(tab.url, context, isTargetActive, {
+                ...(tab.attachmentConversationId ? {attachmentConversationId:tab.attachmentConversationId} : {}),
                 ...(tab.reattachFiles ? {reattachFiles:true} : {}),
                 id: tab.id,
                 title: tab.title,

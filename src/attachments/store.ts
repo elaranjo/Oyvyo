@@ -12,15 +12,43 @@ export interface AttachmentScope {
   profileId: string;
   partition: string;
   conversation: object;
+  conversationOwnerId?: string;
 }
 
 export interface AttachmentFile {
+  progress?: import('./contracts').AttachmentProgress;
   info: AttachmentInfo;
   data: Buffer;
   lifetime: AbortController;
 }
 
+export interface AttachmentReadLocation {
+  sourceId: string;
+  page?: number;
+  mode: 'text' | 'visual';
+  partial: boolean;
+}
+
+export interface TaskAttachmentSnapshot {
+  version: 1;
+  conversationId: string;
+  taskId: string;
+  revision: number;
+  sourceIds: string[];
+  locations: AttachmentReadLocation[];
+}
+
+const conversationIds = new WeakMap<object, string>();
+export function attachmentConversationId(conversation: object): string {
+  const existing = conversationIds.get(conversation);
+  if (existing) return existing;
+  const id = randomUUID();
+  conversationIds.set(conversation, id);
+  return id;
+}
+
 interface Collection {
+  tasks: Map<string, TaskAttachmentSnapshot>;
   owner: AttachmentScope;
   files: Map<string, AttachmentFile>;
 }
@@ -61,6 +89,27 @@ async function readSnapshot(path: string, signal: AbortSignal): Promise<Buffer> 
 export class ChatAttachmentStore {
   #collections = new WeakMap<object, Collection>();
   #selecting = new WeakSet<object>();
+  #durable = new WeakMap<object, string>();
+
+  savedConversation(conversation: object): string | undefined { return this.#durable.get(conversation); }
+
+  markSaved(scope: AttachmentScope, id: string): void {
+    if (this.#collection(scope) && attachmentConversationId(scope.conversation) === id)
+      this.#durable.set(scope.conversation, id);
+  }
+
+  restore(scope: AttachmentScope, manifest: import('./vault').AttachmentManifest, files: AttachmentFile[]): void {
+    if (scope.partition !== 'persist:profile-' + scope.profileId || manifest.owner !== scope.conversationOwnerId ||
+        this.#collections.has(scope.conversation) || this.#selecting.has(scope.conversation) ||
+        files.length !== manifest.files.length || manifest.tasks.some(task => task.binding.conversationId !== manifest.conversationId ||
+          task.binding.sourceIds.some(id => !files.some(file => file.info.id === id))))
+      throw new AttachmentError('ATTACHMENT_SCOPE_MISMATCH');
+    conversationIds.set(scope.conversation, manifest.conversationId);
+    this.#collections.set(scope.conversation, {owner:scope, files:new Map(files.map(file => [file.info.id,file])),
+      tasks:new Map(manifest.tasks.map(task => [task.binding.taskId, structuredClone(task.binding)]))});
+    this.markSaved(scope, manifest.conversationId);
+  }
+
 
   #collection(scope: AttachmentScope): Collection | undefined {
     const collection = this.#collections.get(scope.conversation);
@@ -71,15 +120,60 @@ export class ChatAttachmentStore {
     return Boolean(this.#collections.get(conversation)?.files.size);
   }
 
-  dispose(conversation: object): void {
+  discardTask(scope: AttachmentScope, taskId: string): void {
+    const collection = this.#collection(scope), task = collection?.tasks.get(taskId);
+    if (!collection || !task) return;
+    collection.tasks.delete(taskId);
+    for (const id of task.sourceIds)
+      if (![...collection.tasks.values()].some(other => other.sourceIds.includes(id))) this.remove(scope,id);
+  }
+
+  dispose(conversation: object, erase?: (scope: AttachmentScope, id: string) => void): void {
     const collection = this.#collections.get(conversation);
     if (!collection) return;
+    const durable = this.#durable.get(conversation);
     for (const id of collection.files.keys()) this.remove(collection.owner, id);
+    if (durable) erase?.(collection.owner,durable);
     this.#collections.delete(conversation);
+    this.#durable.delete(conversation);
   }
 
   resolve(scope: AttachmentScope, id: string): AttachmentFile | undefined {
     return this.#collection(scope)?.files.get(id);
+  }
+
+  bindTaskSources(scope: AttachmentScope, taskId: string, ids: readonly string[],
+    locations: readonly AttachmentReadLocation[] = []): TaskAttachmentSnapshot {
+    const collection = this.#collection(scope);
+    if (!collection || !taskId || !ids.length || ids.some(id => !collection.files.has(id)) ||
+        locations.some(location => !ids.includes(location.sourceId))) {
+      throw new AttachmentError('ATTACHMENT_SCOPE_MISMATCH');
+    }
+    const task = collection.tasks.get(taskId) ?? {
+      version: 1 as const, conversationId: attachmentConversationId(scope.conversation),
+      taskId, revision: 0, sourceIds: [], locations: []
+    };
+    const sources = [...new Set([...task.sourceIds, ...ids])];
+    if (sources.length !== task.sourceIds.length) task.revision++;
+    task.sourceIds = sources;
+    for (const location of locations) {
+      const existing = task.locations.find(item => item.sourceId === location.sourceId &&
+        item.page === location.page && item.mode === location.mode);
+      if (!existing) task.locations.push({ ...location });
+      else existing.partial &&= location.partial;
+    }
+    collection.tasks.set(taskId, task);
+    return structuredClone(task);
+  }
+
+  taskSources(scope: AttachmentScope, taskId: string): TaskAttachmentSnapshot | undefined {
+    const task = this.#collection(scope)?.tasks.get(taskId);
+    return task && structuredClone(task);
+  }
+
+  resolveTaskSource(scope: AttachmentScope, taskId: string, id: string): AttachmentFile | undefined {
+    const collection = this.#collection(scope);
+    return collection?.tasks.get(taskId)?.sourceIds.includes(id) ? collection.files.get(id) : undefined;
   }
 
   list(scope: AttachmentScope): AttachmentInfo[] {
@@ -100,7 +194,14 @@ export class ChatAttachmentStore {
   remove(scope: AttachmentScope, id: string): boolean {
     const file = this.resolve(scope, id);
     if (!file) return false;
-    this.#collection(scope)!.files.delete(id);
+    const collection = this.#collection(scope)!;
+    collection.files.delete(id);
+    for (const task of collection.tasks.values()) {
+      if (!task.sourceIds.includes(id)) continue;
+      task.sourceIds = task.sourceIds.filter(source => source !== id);
+      task.locations = task.locations.filter(location => location.sourceId !== id);
+      task.revision++;
+    }
     file.lifetime.abort();
     file.data.fill(0);
     return true;
@@ -121,7 +222,7 @@ export class ChatAttachmentStore {
       let collection = this.#collection(scope);
       if (!collection) {
         this.dispose(scope.conversation);
-        collection = { owner: scope, files: new Map() };
+        collection = { owner: scope, files: new Map(), tasks: new Map() };
         this.#collections.set(scope.conversation, collection);
       }
       if (paths.length + collection.files.size > attachmentLimits.count)

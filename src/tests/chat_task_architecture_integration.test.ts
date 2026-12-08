@@ -36,7 +36,8 @@ vi.mock('../main/tabs', () => ({
   waitForTabCdpIdle: async () => undefined,
 }));
 
-import { abortCurrentChat, handleChatInput, registerChatRuntime } from '../main/chat';
+import { attachmentVault } from '../main/attachment_continuity';
+import { abortCurrentChat, restoreAttachmentChat, suspendedSourceIds, handleChatInput, registerChatRuntime } from '../main/chat';
 import { configureAgentDataPolicies } from '../security/agent_data_policy';
 import type { ChatRuntime } from '../main/chat';
 
@@ -79,6 +80,24 @@ describe('production browser task through chat', () => {
       actionAgent: { visualPerception: { invalidateObservation: vi.fn(), markInteractiveElements: async () => [], unmarkElements: async () => {} },
         scheduleCursorDismissal: async () => {} }, embeddedModels: { pinActiveTask: () => {}, unpinActiveTask: () => {} } }) as any,
       appendSessionLog: () => {} });
+  });
+
+  it('refreshes a recovered task from local sources without contacting a provider or dispatching on startup', async () => {
+    const provider = vi.fn();
+    registerChatRuntime({getExtensions:vi.fn(),getSidecar:provider,appendSessionLog:vi.fn()});
+    const conversationId=crypto.randomUUID(), sourceId=crypto.randomUUID();
+    const binding={version:1 as const,conversationId,taskId:'old-task',revision:1,sourceIds:[sourceId],locations:[]};
+    const info={id:sourceId,name:'ficha.txt',size:3,kind:'text' as const,mode:'text' as const};
+    const load=vi.spyOn(attachmentVault,'load').mockResolvedValue({manifest:{version:1,conversationId,owner:'tab-'+fixture.tab.id,
+      files:[info],tasks:[{binding,objective:'Preencher a ficha',stepCount:2,status:'suspended',fillOnly:true}]},
+      files:[{info,data:Buffer.from('abc'),lifetime:new AbortController()}]});
+    try {
+      await restoreAttachmentChat(fixture.tab.id, fixture.context as any, conversationId);
+      expect(suspendedSourceIds(fixture.tab.id)).toEqual([sourceId]);
+      expect(fixture.push).toHaveBeenCalledWith(fixture.tab.id,expect.objectContaining({text:expect.stringContaining('recuperados')}));
+      expect(provider).not.toHaveBeenCalled();
+      expect(fixture.run).not.toHaveBeenCalled();
+    } finally { load.mockRestore(); }
   });
 
   async function installProductionChatHarness(mode: 'complete' | 'pending' | 'late') {

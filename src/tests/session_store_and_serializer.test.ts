@@ -43,6 +43,24 @@ describe('Session Serialization and Atomic Snapshots (Group 4)', () => {
     } catch { /* Best-effort cleanup: deliberately ignore teardown errors. */ }
   });
 
+  it('restores the attachment conversation of a new tab after reopening the session store', async () => {
+    const profile = { ...profileContext1, partition: 'persist:profile-' + profileContext1.id };
+    const conversation = '0c5dc58d-df6d-448d-a2f7-a2b435dbc733';
+    const tab = { id: 'tab-file', url: 'oyvyo://newtab', title: 'Nova aba', attachmentConversationId: conversation };
+    const windows = serializeWindowSnapshots([{ id: 'owner', partition: profile.partition, tabs: [tab], activeTabIndex: 0 }]);
+    const store = new SessionStore({ storageFactory, profileContext: profile });
+    await store.initialize();
+    await store.saveSnapshot(windows, true);
+    store.close();
+    const reopened = new SessionStore({ storageFactory, profileContext: profile });
+    try {
+      await reopened.initialize();
+      expect((await reopened.getLatestSnapshot())?.windows[0]?.tabs[0]).toMatchObject(tab);
+    } finally {
+      reopened.close();
+    }
+  });
+
   it('does not write raw session persistence errors to the console', async () => {
     const secret = 'PRIVATE_SESSION_ERROR_7166';
     const warning = vi.spyOn(console, 'warn').mockImplementation(() => {});

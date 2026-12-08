@@ -195,6 +195,9 @@ export class AgentPrivateInputs {
     this.#entries.set(reference, { value, kind, ordinal: this.#entries.size + 1, scope: { ...this.#scope } });
     return reference;
   }
+  isAttachmentValue(reference: string | undefined): boolean {
+    return !!reference && this.#entries.get(reference)?.kind === 'attachment';
+  }
   registerAttachmentValue(value: string): string {
     const reference = this.#add(value, 'attachment', true, true);
     if (!reference) throw new Error('Private attachment value is unavailable');
@@ -486,7 +489,12 @@ export class AgentPrivateInputs {
         priorRedaction ||= /\[redacted\]/i.test(decoded);
         if (hasPrivateInputReference(decoded)) source = decoded;
       } catch { /* Keep literal malformed escaping; normal minimization still applies. */ }
-      const text = this.sanitizeText(source);
+      // Retire each complete reference before numeric PII detection can redact
+      // a substring of its random identifier and leave a malformed slot.
+      const withoutReferences = hasPrivateInputReference(source)
+        ? redactKnownValues(source, this.#protectedValues().filter(hasPrivateInputReference)).replace(references, '[redacted]')
+        : source;
+      const text = this.sanitizeText(withoutReferences);
       // An already minimized field may still have lost information required to
       // continue. Never infer a replacement from a redaction or an expired ref.
       const needsInput = text !== value || priorRedaction || /\[redacted\]/i.test(text) || hasPrivateInputReference(value);

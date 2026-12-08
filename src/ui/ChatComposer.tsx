@@ -9,10 +9,9 @@ interface Props {
   busy: boolean;
   send: (input: ChatInput) => void | Promise<boolean | void>;
   abort?: () => void;
-  settings?: () => void;
 }
 
-export function ChatComposer({ modelKey, busy, send, abort, settings }: Props) {
+export function ChatComposer({ modelKey, busy, send, abort }: Props) {
   const { t } = useTranslation();
   const [text, setText] = useState('');
   const [review, setReview] = useState<{ key: string; value: AttachmentReviewResult }>();
@@ -20,21 +19,18 @@ export function ChatComposer({ modelKey, busy, send, abort, settings }: Props) {
   const [loading, setLoading] = useState(false);
   const textarea = useRef<HTMLTextAreaElement>(null);
   const request = useRef(0);
-  const sendingFiles = useRef(false);
+  const pending = useRef(new Set<string>());
   const loaded = review?.key === modelKey;
   const files = loaded ? review.value.files : [];
-  const updatingModel = Boolean(
-    files.length && review?.value.configurationKey && review.value.configurationKey !== modelKey
-  );
   const api = window.electronBrowser;
   const refresh = useCallback(
-    async (verify = false, work?: () => Promise<void>) => {
+    async (work?: () => Promise<void>) => {
       const sequence = ++request.current;
       setLoading(true);
       try {
         await work?.();
         if (sequence !== request.current) return;
-        const value = (await api?.reviewChatAttachments?.(verify)) ?? {
+        const value = (await api?.reviewChatAttachments?.(false)) ?? {
           files: [],
           model: '',
           destination: ''
@@ -58,21 +54,13 @@ export function ChatComposer({ modelKey, busy, send, abort, settings }: Props) {
     };
   }, [refresh]);
 
-  useEffect(() => {
-    if (!updatingModel || loading) return;
-    const timer = window.setTimeout(() => void refresh(), 600);
-    return () => window.clearTimeout(timer);
-  }, [updatingModel, loading, refresh]);
-
-  const expiry = Math.min(...files.flatMap((file) => (file.validUntil ? [file.validUntil] : [])));
-  useEffect(() => {
-    if (!Number.isFinite(expiry)) return;
-    const timeout = window.setTimeout(() => void refresh(), Math.max(1, expiry - Date.now()));
-    return () => window.clearTimeout(timeout);
-  }, [expiry, refresh]);
+  useEffect(() => api?.onChatAttachmentProgress?.(progress => {
+    setReview(previous => previous && { ...previous, value:{ ...previous.value, files:previous.value.files.map(file =>
+      file.id === progress.id ? {...file,progress} : file) } });
+  }), [api]);
 
   const choose = () =>
-    void refresh(false, async () => {
+    void refresh(async () => {
       if (!api) return;
       const sequence = request.current;
       const selected = await api.selectChatAttachments();
@@ -81,35 +69,22 @@ export function ChatComposer({ modelKey, busy, send, abort, settings }: Props) {
       setErrors((previous) => [...previous, ...issues]);
     });
 
-  const blocked =
-    !text.trim() ||
-    updatingModel ||
-    loading ||
-    !loaded ||
-    errors.length > 0 ||
-    files.some((file) => file.state !== 'verified') ||
-    (busy && files.length > 0);
+  const blocked = !text.trim() || loading || !loaded || (!files.length && errors.length > 0);
   const submit = async () => {
-    if (blocked || sendingFiles.current) return;
-    const sent = text;
-    if (files.length) {
-      sendingFiles.current = true;
-      try {
-        if (
-          (await send({
-            text: sent,
-            attachmentIds: files.map((file) => file.id),
-            ...(review?.value.revision ? { attachmentRevision: review.value.revision } : {})
-          })) === false
-        )
-          return;
-      } finally {
-        sendingFiles.current = false;
-      }
-    } else {
-      void send(sent);
-    }
-    setText((current) => (current === sent ? '' : current));
+    if (blocked) return;
+    const sent = text, ids = files.map(file => file.id);
+    const key = JSON.stringify([sent, ids, errors.length]);
+    if (pending.current.has(key)) return;
+    pending.current.add(key);
+    setText('');
+    try {
+      const result = await send(ids.length ? {
+        text:sent, requestId:crypto.randomUUID(), attachmentIds:ids,
+        ...(errors.length ? {unavailableFiles:true} : {}),
+        ...(review?.value.revision ? { attachmentRevision:review.value.revision } : {})
+      } : sent);
+      if (result === false) setText(current => current || sent);
+    } finally { pending.current.delete(key); }
   };
   useEffect(() => {
     const el = textarea.current;
@@ -122,37 +97,17 @@ export function ChatComposer({ modelKey, busy, send, abort, settings }: Props) {
     <>
       {(files.length > 0 || errors.length > 0) && (
         <section className="chat-attachments" aria-label={t('attach.files')}>
-          {files.length > 0 && <small>{review?.value.destination}</small>}
+          {files.length > 0 && <small>{t(review?.value.retention === 'session' ? 'attach.volatile' : 'attach.retention')}</small>}
           <ul>
             {files.map((file) => (
               <li key={file.id}>
                 <div>
                   <strong>{file.name}</strong> <small>{file.kind.toUpperCase()}</small>
-                  {file.kind === 'pdf' ? (
-                    <select
-                      aria-label={t('attach.mode') + ' ' + file.name}
-                      value={file.mode}
-                      disabled={loading}
-                      onChange={(event) => {
-                        const mode = event.target.value === 'text' ? 'text' : 'visual';
-                        void refresh(false, async () => {
-                          await api?.setAttachmentPdfMode(file.id, mode);
-                        });
-                      }}
-                    >
-                      <option value="text" disabled={!file.pdf?.hasText}>
-                        {t('attach.extracted')}
-                      </option>
-                      <option value="visual">{t('attach.pages')}</option>
-                    </select>
-                  ) : (
-                    <small> · {t(file.mode === 'text' ? 'attach.text' : 'attach.pixels')}</small>
-                  )}
                   <span role="status">
-                    {t(`attach.${updatingModel ? 'unverified' : file.state}`)}
-                    {file.reason && file.state === 'unknown'
-                      ? ' · ' + t(attachmentErrorKey(file.reason))
-                      : ''}
+                    {t(file.progress ? `attach.${file.progress.stage}` : 'attach.ready')}
+                    {file.progress?.mode && ' · ' + t(file.progress.mode === 'visual' ? 'attach.pixels' : 'attach.text')}
+                    {file.progress?.reader && ' · ' + file.progress.reader}
+                    {file.progress?.detail && ' · ' + file.progress.detail}
                   </span>
                   {file.pdf && file.pdf.readablePages < file.pdf.pageCount && (
                     <small>
@@ -165,7 +120,7 @@ export function ChatComposer({ modelKey, busy, send, abort, settings }: Props) {
                   className="btn"
                   aria-label={t('attach.remove') + ' ' + file.name}
                   onClick={() =>
-                    void refresh(false, async () => {
+                    void refresh(async () => {
                       await api?.removeChatAttachment(file.id);
                     })
                   }
@@ -192,21 +147,6 @@ export function ChatComposer({ modelKey, busy, send, abort, settings }: Props) {
               </button>
             </div>
           ))}
-          {files.length > 0 && (
-            <div className="attachment-actions">
-              <button
-                type="button"
-                className="btn"
-                disabled={loading || updatingModel}
-                onClick={() => void refresh(true)}
-              >
-                {t('attach.verify')}
-              </button>
-              <button type="button" className="btn" onClick={settings}>
-                {t('attach.changeModel')}
-              </button>
-            </div>
-          )}
         </section>
       )}
       <form

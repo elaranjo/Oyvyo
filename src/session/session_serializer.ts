@@ -1,3 +1,4 @@
+import { isAttachmentConversationReference } from './types';
 import type { SerializableTab, SerializableWindow } from './types';
 import { canonicalizeUrl, isEligibleForHistory } from '../history/url_sanitizer';
 
@@ -11,6 +12,7 @@ export interface TabInput {
   muted?: boolean;
   lastAccessed?: number;
   reattachFiles?: boolean;
+  attachmentConversationId?: string;
   partition?: string;
 }
 
@@ -48,21 +50,19 @@ export function serializeSessionWindows(windows: WindowInput[]): SerializableWin
       if (tabPartition && (tabPartition.startsWith('private') || tabPartition.includes('persist:private'))) {
         continue;
       }
-      if (!isEligibleForHistory(tab.url, tabPartition)) {
-        continue;
-      }
-      const canonical = canonicalizeUrl(tab.url, { stripFragment: false });
-      if (!canonical) {
-        continue;
-      }
+      const canonical = isEligibleForHistory(tab.url, tabPartition)
+        ? canonicalizeUrl(tab.url, { stripFragment: false })
+        : null;
+      if (!canonical && !isAttachmentConversationReference(tab.attachmentConversationId)) continue;
       sanitizedTabs.push({
         id: tab.id,
-        url: canonical,
-        title: tab.title || 'Untitled',
-        favicon: tab.favicon,
+        url: canonical ?? 'oyvyo://newtab',
+        title: canonical ? tab.title || 'Untitled' : 'Nova aba',
+        favicon: canonical ? tab.favicon : undefined,
         pinned: tab.pinned,
         groupId: tab.groupId,
         muted: Boolean(tab.muted),
+        ...(isAttachmentConversationReference(tab.attachmentConversationId) ? {attachmentConversationId:tab.attachmentConversationId} : {}),
         ...(tab.reattachFiles === true ? {reattachFiles:true} : {}),
         lastAccessed: tab.lastAccessed,
       });

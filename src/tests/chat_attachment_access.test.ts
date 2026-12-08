@@ -60,3 +60,44 @@ it('requires affirmative attachment consent and expires it even for a loopback d
     vi.useRealTimers();
   }
 });
+
+it('authorizes actual files, modes and readers while keeping derived delivery separate', async () => {
+  const input = options();
+  const access = await authorizeAttachmentUse(input);
+  const reader = { ...destination, model: 'visual-reader' };
+  expect(() => access.grantFor('file', 'visual', reader)).toThrow('ATTACHMENT_SCOPE_MISMATCH');
+  await access.authorizeTransfer(['file'], 'visual', reader);
+  await access.authorizeTransfer(['file'], 'visual', reader);
+  expect(input.confirm).toHaveBeenCalledTimes(2);
+  expect(access.grantFor('file', 'visual', reader)).toMatchObject({
+    source_id: 'file',
+    destination: reader,
+    mode: 'visual'
+  });
+  expect(() => access.assertTransfer(['file'], 'derived', reader)).toThrow();
+  expect(() => access.assertTransfer(['file'], 'derived', destination)).not.toThrow();
+  await expect(
+    access.authorizeTransfer(['file'], 'visual', { ...reader, endpoint: 'http://elsewhere' })
+  ).rejects.toThrow();
+  expect(input.confirm).toHaveBeenCalledTimes(2);
+});
+
+it.each(['decline', 'revoke', 'reconfigure'])('discards a pending reader grant on %s', async (outcome) => {
+  const input = options(),
+    controller = new AbortController();
+  const ownFile = { ...file, lifetime: new AbortController() };
+  const access = await authorizeAttachmentUse({
+    ...input,
+    configSignal: controller.signal,
+    store: { resolve: () => ownFile } as unknown as ChatAttachmentStore
+  });
+  const reader = { ...destination, model: 'other' };
+  input.confirm.mockImplementationOnce(async () => {
+    if (outcome === 'revoke') ownFile.lifetime.abort();
+    if (outcome === 'reconfigure') controller.abort();
+    return outcome !== 'decline';
+  });
+  await expect(access.authorizeTransfer(['file'], 'visual', reader)).rejects.toThrow();
+  expect(() => access.grantFor('file', 'visual', reader)).toThrow();
+  expect(() => access.assertTransfer(['file'], 'derived', destination)).toThrow();
+});

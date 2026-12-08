@@ -14,7 +14,8 @@ import { resolveTrustedBrowserCaller,isTrustedBrowserCallerCurrent } from '../se
 
 /** Read-only shell endpoint. Profile/partition never come from renderer payload. */
 export function registerOperationalRecoveryIpc(getSidecar:()=>Pick<RustSidecarClient,'listOperationalRecovery'|'status'> & Partial<Pick<RustSidecarClient,'getOperationalRecoveryInputs'|'discardOperationalRecovery'>>|null,inspectDestination?:(context:ProfileContext,owner:BrowserWindow,current:()=>boolean)=>OperationalRecoveryDestination|null,
-  recover?:(context:ProfileContext,entry:OperationalRecoveryEntry,owner:BrowserWindow,current:()=>boolean,reentry?:OperationalRecoveryReentryInput)=>Promise<OperationalRecoveryResumeResponse>):void {
+  recover?:(context:ProfileContext,entry:OperationalRecoveryEntry,owner:BrowserWindow,current:()=>boolean,reentry?:OperationalRecoveryReentryInput)=>Promise<OperationalRecoveryResumeResponse>,
+  discardAttachments?:(context:ProfileContext,taskId:string)=>Promise<void>):void {
   profileIpcManager.registerProfileScopedHandler<unknown,OperationalRecoveryListResponse>('agent-operational-recovery-list',async(context,payload,event,isCallerCurrent)=>{
     if(payload!==undefined&&payload!==null)return {success:false,error:'invalid_argument'};
     const caller=resolveTrustedBrowserCaller(event),lifecycle=caller&&windowContextRegistry.getWindowLifecycle(caller.window);
@@ -50,6 +51,7 @@ export function registerOperationalRecoveryIpc(getSidecar:()=>Pick<RustSidecarCl
       const entry=catalog.entries.find(item=>item.task_id===p.taskId&&item.revision===p.revision&&item.record_sha256===p.recordSha256);
       if(!entry||entry.disposition!=='suspended'||entry.active_owner)return {success:false,error:'recovery_selection_stale'};
       await sidecar.discardOperationalRecovery(context.id,entry);
+      await discardAttachments?.(context,entry.task_id);
       if(!current())return {success:false,error:'unavailable'};
       return {success:true,profileId:context.id,partition:context.partition};
     }catch{return {success:false,error:'recovery_discard_rejected'};}

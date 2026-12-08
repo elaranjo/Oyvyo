@@ -6,7 +6,13 @@ const fs = require('node:fs');
 const os = require('node:os');
 const path = require('node:path');
 const http = require('node:http');
-const root = fs.mkdtempSync(path.join(os.tmpdir(), 'oyvyo-attachment-acceptance-'));
+const continuityPhase = process.argv.find((arg) => arg.startsWith('--continuity='))?.split('=')[1];
+const shared = continuityPhase && process.env.OYVYO_ACCEPTANCE_ROOT;
+if (continuityPhase) assert.ok(shared && fs.existsSync(path.join(shared, 'acceptance-fixture')));
+const root = shared
+  ? path.join(shared, 'app')
+  : fs.mkdtempSync(path.join(os.tmpdir(), 'oyvyo-attachment-acceptance-'));
+fs.mkdirSync(root, { recursive: true });
 app.setPath('userData', root);
 const load = (name) => require(path.resolve('dist', name));
 const { settingsCache } = load('main/settings');
@@ -29,13 +35,37 @@ let currentQuestion = '',
   names = ['Nome', 'Inscrição'];
 let values = ['Alba Neris', 'QP-8591'];
 const receipt = () => (mode === 'catalog' ? 'Microscópio Boreal' : 'Campos preenchidos');
-const profile = { id: 'attachment-test', partition: 'persist:profile-attachment-test', status: 'active' };
+const routingOnly = process.argv.includes('--routing');
+let visualAvailable = true;
+const deliveries = [];
+const privateFixture = continuityPhase?.startsWith('private');
+let releaseEffect;
+const effectGate = new Promise((resolve) => {
+  releaseEffect = resolve;
+});
+let observedNewPage = false;
+const profile = {
+  id: 'attachment-test',
+  partition: privateFixture ? 'private:attachment-test' : 'persist:profile-attachment-test',
+  status: 'active'
+};
 const evidence = [],
   diagnostics = [];
 const fixturePage = () =>
   mode === 'catalog'
     ? `<meta charset=utf-8><title>Catálogo</title><label>Código<input aria-label="Código"></label><p>Aguardando consulta</p><script>document.oninput=async e=>document.querySelector('p').textContent=await (await fetch('/item?q='+encodeURIComponent(e.target.value))).text()</script>`
-    : `<meta charset=utf-8><title>Ficha de teste</title><form>${names.map((name, i) => '<label>' + name + '<input id=f' + i + ' aria-label="' + name + '"></label>').join('')}<button>Enviar</button></form><p id=state>Aguardando dados</p><script>
+    : `<meta charset=utf-8><title>Ficha de teste</title><style>label{display:block;margin:8px}input{display:block;width:128px}</style><form>${names.map((name, i) => '<label>' + name + '<input id=f' + i + ' aria-label="' + name + '"></label>').join('')}<button>Enviar</button></form><p id=state>Aguardando dados</p><script>
+if (${!!continuityPhase}) {
+  const fields=[...document.querySelectorAll('input')];
+  const stored=JSON.parse(localStorage.getItem('fixture-site') || '{"values":["",""],"changes":[0,0],"submits":0}');
+  fields.forEach((el,i)=>el.value=stored.values[i]);
+  window.siteState=stored;
+  const save=()=>localStorage.setItem('fixture-site',JSON.stringify(stored));
+  document.addEventListener('change',e=>{const i=fields.indexOf(e.target);if(i>=0 && stored.values[i]!==e.target.value){stored.values[i]=e.target.value;stored.changes[i]++;save()}});
+  document.addEventListener('input',e=>{const i=fields.indexOf(e.target);if(i>=0 && e.target.value && stored.values[i]!==e.target.value){stored.values[i]=e.target.value;stored.changes[i]++;save()}});
+  document.addEventListener('submit',()=>{stored.submits++;save()});
+  if(stored.values.some(Boolean))document.querySelector('#state').textContent=stored.values.every(Boolean)?'Campos preenchidos':'Preenchimento parcial';
+}
 window.submits=0; document.forms[0].onsubmit=e=>{e.preventDefault();window.submits++};
 document.oninput=()=>{document.querySelector('#state').textContent=Array.from(document.querySelectorAll('input')).every(el=>el.value)?'Campos preenchidos':'Preenchimento parcial'};
 </script>`;
@@ -64,19 +94,44 @@ function reply(body) {
       nonce: last.match(/Echo nonce '([^']+)'/)[1]
     };
   }
+  if (continuityPhase && keys.includes('fill_only')) {
+    const { question, files } = JSON.parse(last);
+    const readOnly = /prazo/i.test(question);
+    const preferred = files.findIndex((f) => question.includes(f.name));
+    return {
+      browser: !readOnly,
+      fill_only: !readOnly,
+      preferred_file: preferred < 0 ? null : preferred + 1,
+      fields: readOnly ? [] : [/inscrição/i.test(question) ? 'Inscrição' : 'Nome'],
+      reads: files.map((f) => ({
+        visual: false,
+        pages: f.kind === 'pdf' ? [readOnly ? 2 : 1] : [],
+        visual_pages: []
+      }))
+    };
+  }
   if (keys.includes('fill_only'))
     return {
       browser: ['fill', 'catalog'].includes(mode),
       fields: ['fill', 'catalog'].includes(mode) ? names : [],
       preferred_file: null,
       fill_only: mode === 'fill',
-      visual: mode === 'chart',
-      pages: []
+      reads: JSON.parse(last).files.map(() => ({
+        visual: mode === 'chart',
+        pages: /página 2/i.test(currentQuestion) ? [2] : [],
+        visual_pages: []
+      }))
     };
+  if (keys.includes('resume')) return { resume: /continu|retom|use a|use o/i.test(currentQuestion) };
   if (keys.includes('facts')) {
+    deliveries.push({
+      model: body.model,
+      representation: messages.at(-1).images?.length ? 'visual' : 'text'
+    });
     if (body.model === 'text-only')
       assert.ok(!messages.at(-1).images?.length, 'a document image reached the text-only reader');
     const source = mode === 'chart' ? undefined : JSON.parse(last).quoted_text;
+    if (source?.includes('17/09/2030')) observedNewPage = true;
     if (mode === 'pdf') {
       const date = source?.match(/\d{2}\/\d{2}\/\d{4}/)?.[0];
       return { status: date ? 'found' : 'missing', answer: date ?? '', quote: date ?? '', facts: [] };
@@ -197,6 +252,18 @@ async function check(fn, label, timeout = 7000) {
     if (await fn()) return;
     await wait(50);
   }
+  if (continuityPhase)
+    console.error(
+      'Fixture state',
+      JSON.stringify({
+        site: await view.webContents.executeJavaScript('window.siteState'),
+        messages: tabs
+          .getBrowserTabs()
+          .get('attachment-tab')
+          .messages.map((m) => [m.taskOutcome, m.text?.slice(0, 450)]),
+        deliveries
+      })
+    );
   throw Error(
     'Timed out: ' +
       label +
@@ -213,67 +280,42 @@ async function click(label) {
   await check(() => ui('Boolean(' + expr + ')'), label);
   await ui('(' + expr + ').click()');
 }
-async function ask(question, expectedSuccess = true) {
+async function send(question) {
   currentQuestion = question;
-  const messages = tabs.getBrowserTabs().get('attachment-tab').messages;
-  const before = messages.length;
   await ui("document.querySelector('textarea').focus()");
   await win.webContents.insertText(question);
-  await click('Enviar');
+  win.webContents.sendInputEvent({ type: 'keyDown', keyCode: 'Return' });
+  win.webContents.sendInputEvent({ type: 'keyUp', keyCode: 'Return' });
+}
+async function ask(question, expectedSuccess = true) {
+  const messages = tabs.getBrowserTabs().get('attachment-tab').messages;
+  const before = messages.length;
+  await send(question);
   await check(
     () => messages.length > before && messages.at(-1)?.taskOutcome && !extensions.isBusy,
     question,
     35000
   );
   const msg = tabs.getBrowserTabs().get('attachment-tab').messages.at(-1);
-  assert.equal(msg.success, expectedSuccess, JSON.stringify(msg));
+  if (expectedSuccess === false) assert.ok(!msg.success, JSON.stringify(msg));
+  else assert.equal(msg.success, expectedSuccess, JSON.stringify(msg));
   await check(
     () => ui('document.body.innerText.includes(' + JSON.stringify(msg.text) + ')'),
     'rendered response'
   );
   return msg.text;
 }
-async function attach(files, verified = true) {
+async function attach(files) {
   selected = files;
   await click('Anexar arquivos');
   await check(
     () => ui('document.body.innerText.includes(' + JSON.stringify(path.basename(files[0])) + ')'),
     'selected'
   );
-  await click('Verificar modelo');
-  await check(
-    () =>
-      ui(
-        'document.querySelector(".chat-attachments").innerText.includes(' +
-          JSON.stringify(verified ? 'Verificado para este modelo' : 'Verificação inconclusiva') +
-          ')'
-      ),
-    'capability result'
-  );
-}
-async function changeModel(model) {
-  await click('Escolher modelo');
-  const control =
-    "[...document.querySelectorAll('.settings-content-pane .form-group')].find(g=>g.querySelector('label')?.textContent.includes('Controller'))?.querySelector('select')";
-  await check(
-    () =>
-      ui(
-        'Boolean((' + control + ')?.querySelector(' + JSON.stringify('option[value="' + model + '"]') + '))'
-      ),
-    'selectable controller model'
-  );
-  await ui(
-    '(()=>{const select=' +
-      control +
-      ';select.value=' +
-      JSON.stringify(model) +
-      ';select.dispatchEvent(new Event("change",{bubbles:true}));})()'
-  );
-  await check(() => load('main/settings').settingsCache.models.controller === model, 'saved controller');
-  await ui("document.querySelector('.settings-window-header button').click()");
-  await check(
-    () => ui('document.querySelector(".chat-attachments").innerText.includes(' + JSON.stringify(model) + ')'),
-    'current destination'
+  assert.ok(
+    await ui(
+      "!document.querySelector('.chat-attachments select') && ![...document.querySelectorAll('.chat-attachments button')].some(b=>/Verificar modelo|Escolher modelo/.test(b.textContent))"
+    )
   );
 }
 async function run() {
@@ -281,7 +323,12 @@ async function run() {
   server = http.createServer(async (req, res) => {
     if (req.url === '/api/tags')
       return res.end(
-        JSON.stringify({ models: ['synthetic-reader', 'text-only'].map((name) => ({ name, model: name })) })
+        JSON.stringify({
+          models: (visualAvailable ? ['text-only', 'synthetic-reader'] : ['text-only']).map((name) => ({
+            name,
+            model: name
+          }))
+        })
       );
     if (req.url.startsWith('/item?'))
       return res.end(
@@ -298,6 +345,7 @@ async function run() {
       for await (const chunk of req) chunks.push(chunk);
       const body = JSON.parse(Buffer.concat(chunks));
       assert.ok(++requests < 120);
+      if (continuityPhase === 'first' && body.format?.properties?.effect) await effectGate;
       const answer = reply(body);
       res.end(JSON.stringify({ message: { content: JSON.stringify(answer) }, done: true }));
     } catch (error) {
@@ -306,13 +354,24 @@ async function run() {
       res.end('{}');
     }
   });
-  await new Promise((resolve) => server.listen(0, '127.0.0.1', resolve));
+  await new Promise((resolve) =>
+    server.listen(
+      continuityPhase === 'second' ? Number(fs.readFileSync(path.join(shared, 'port'), 'utf8')) : 0,
+      '127.0.0.1',
+      resolve
+    )
+  );
+  if (continuityPhase === 'first') fs.writeFileSync(path.join(shared, 'port'), String(server.address().port));
   const endpoint = 'http://127.0.0.1:' + server.address().port;
   Object.assign(settingsCache, {
     provider: 'ollama',
     ollamaUrl: endpoint,
     language: 'pt-BR',
-    models: { ...settingsCache.models, controller: 'synthetic-reader', action: 'synthetic-reader' }
+    models: {
+      ...settingsCache.models,
+      controller: routingOnly ? 'text-only' : 'synthetic-reader',
+      action: 'synthetic-reader'
+    }
   });
   win = new BrowserWindow({
     show: true,
@@ -376,7 +435,7 @@ async function run() {
   assert.equal((await client.start()).state, 'ready');
   const startTask = client.startTask.bind(client);
   client.startTask = (...args) => {
-    assert.equal(args[10], undefined, 'An attachment task must remain in volatile storage');
+    assert.equal(args[10]?.profile_id, profile.id);
     return startTask(...args);
   };
   let checkpointRequests = 0;
@@ -385,7 +444,22 @@ async function run() {
     checkpointRequests++;
     return writeCheckpoint(...args);
   };
+  const { RecoveredTaskDeliveryStore, registerRecoveredTaskDeliveryIpc } = load(
+    'main/recovered_task_delivery'
+  );
+  const recoveredTaskDeliveries = new RecoveredTaskDeliveryStore();
+  registerRecoveredTaskDeliveryIpc(recoveredTaskDeliveries);
   const deps = {
+    recoveredTaskDeliveries,
+    claimAttachmentRecovery: (context, owner, current) =>
+      load('main/operational_recovery_destination').claimRecoveryDestination(context, owner, current, {
+        tabs: tabs.getBrowserTabs,
+        activeTab: tabs.getActiveTabIdForWindow,
+        owner: tabs.getWindowRefForTab,
+        registry: windowContextRegistry,
+        partitionOwned: (contents, partition) => contents.session === session.fromPartition(partition),
+        interactionSequence: (id) => tabs.getTabInteractionSnapshot(id).sequence
+      }),
     ...runtime,
     operationalCheckpointsEnabled: true,
     getExtensions: () => extensions,
@@ -405,10 +479,135 @@ async function run() {
     assert.ok(config.detail.includes(currentQuestion));
     return { response: 0 };
   };
+  let sessionStore;
+  if (continuityPhase && !privateFixture) {
+    sessionStore = new (load('session/session_store').SessionStore)({
+      profileContext: profile,
+      storageFactory: new (load('profiles/storage_factory').ProfileStorageFactory)()
+    });
+    await sessionStore.initialize();
+  }
+  if (continuityPhase === 'second') {
+    const [
+      {
+        tabs: [saved]
+      }
+    ] = (await sessionStore.getLatestSnapshot()).windows;
+    assert.equal(saved.id, tabId);
+    assert.equal(new URL(saved.url).origin, endpoint);
+    await load('main/chat').restoreAttachmentChat(tabId, profile, saved.attachmentConversationId);
+  }
   await win.loadFile(path.resolve('dist/ui/index.html'));
   await check(() => ui("Boolean(document.querySelector('.agent-toggle-btn'))"), 'Oyvyo browser shell');
   await ui("document.querySelector('.agent-toggle-btn').click()");
 
+  if (continuityPhase) {
+    const messages = tabs.getBrowserTabs().get(tabId).messages;
+    const serialize = () =>
+      load('session/session_serializer').serializeSessionWindows([tabs.getWindowSessionInput(win, profile)]);
+    const site = () => view.webContents.executeJavaScript('window.siteState');
+    const firstDoc = path.join(shared, 'dados.txt'),
+      pdf = path.join(shared, 'ficha-final.pdf'),
+      other = path.join(shared, 'retificacao.txt');
+    if (continuityPhase === 'first') {
+      fs.writeFileSync(firstDoc, 'Nome Alba Neris');
+      fs.writeFileSync(other, 'Inscrição ZY-1740');
+      const print = new BrowserWindow({ show: false, webPreferences: { sandbox: true } });
+      await print.loadURL(
+        'data:text/html;charset=utf-8,' +
+          encodeURIComponent('<p style="break-after:page">Inscrição QP-8591</p><p>Prazo 17/09/2030</p>')
+      );
+      fs.writeFileSync(pdf, await print.webContents.printToPDF({ displayHeaderFooter: false }));
+      print.destroy();
+      await attach([firstDoc]);
+      await send('Preencha Nome com os dados da ficha.');
+      await check(async () => (await site()).values[0] === values[0], 'first live field', 12000);
+      assert.ok(extensions.isBusy);
+      await attach([pdf, other]);
+      await send('Preencha Inscrição usando as novas fichas.');
+      await check(() => ui("document.body.innerText.includes('Anexo recebido')"), 'mid-task receipt');
+      releaseEffect();
+      await check(
+        () => messages.some((m) => m.taskOutcome === 'suspended') && !extensions.isBusy,
+        'pause at source conflict',
+        30000
+      );
+      await check(() => ui("document.body.innerText.includes('Qual fonte')"), 'visible clarification');
+      assert.equal(observedNewPage, false);
+      const windows = serialize();
+      assert.ok(windows[0]?.tabs[0]?.attachmentConversationId, 'protected session reference missing');
+      await sessionStore.saveSnapshot(windows, true);
+      const sealed = await load('main/attachment_continuity').attachmentVault.load(
+        { profileId: profile.id, partition: profile.partition, conversationOwnerId: 'tab-' + tabId },
+        windows[0].tabs[0].attachmentConversationId
+      );
+      const paused = sealed.manifest.tasks.find((task) => task.status === 'suspended');
+      assert.ok(
+        paused?.stepCount >= 1 &&
+          paused.confirmedFields?.some((f) => f.label === 'Nome') &&
+          paused.binding.sourceIds.length === 3
+      );
+      for (const file of sealed.files) file.data.fill(0);
+      const state = await site();
+      assert.deepEqual(state, { values: [values[0], ''], changes: [1, 0], submits: 0 });
+      await session.fromPartition(profile.partition).flushStorageData();
+      console.log(
+        JSON.stringify({
+          phase: continuityPhase,
+          state,
+          observedNewPage,
+          checkpointRequests,
+          pid: process.pid
+        })
+      );
+    } else if (continuityPhase === 'second') {
+      assert.equal(requests, 0);
+      assert.ok(messages.some((m) => m.text.includes('anexos da tarefa foram recuperados')));
+      await check(() => ui("document.body.innerText.includes('ficha-final.pdf')"), 'restored selection');
+      const previous = await site();
+      assert.deepEqual(previous, { values: [values[0], ''], changes: [1, 0], submits: 0 });
+      mode = 'pdf';
+      const answer = await ask('Qual prazo consta na página 2 de ficha-final.pdf?');
+      assert.ok(observedNewPage && answer.includes('17/09/2030') && answer.includes('ficha-final.pdf, p. 2'));
+      mode = 'fill';
+      await ask('Use ficha-final.pdf para preencher Inscrição e continuar a tarefa.');
+      assert.equal(messages.at(-1).taskOutcome, 'completed');
+      assert.ok(diagnostics.some((e) => e.event === 'agent-recovered-delivery' && e.confirmed === true));
+      const state = await site();
+      assert.deepEqual(state, { values, changes: [1, 1], submits: 0 });
+      console.log(JSON.stringify({ phase: continuityPhase, answer, state, pid: process.pid }));
+    } else if (privateFixture) {
+      assert.equal(requests, 0);
+      assert.ok(
+        !(await ui(
+          "document.body.innerText.includes('ficha-final.pdf') || document.body.innerText.includes('privado-aceite.txt')"
+        ))
+      );
+      assert.deepEqual(serialize(), []);
+      if (continuityPhase === 'private-first') {
+        const doc = path.join(shared, 'privado-aceite.txt');
+        const marker = 'Marcador-Privado-Sintetico-937';
+        fs.writeFileSync(doc, marker + ' Prazo 03/11/2031');
+        await attach([doc]);
+        mode = 'pdf';
+        fs.writeFileSync(path.join(shared, 'private-check'), marker);
+        const answer = await ask('Qual prazo consta no documento?');
+        assert.ok(answer.includes('03/11/2031') && answer.includes('privado-aceite.txt'));
+        assert.ok(deliveries.length);
+        assert.ok(!JSON.stringify(diagnostics).includes(marker));
+        assert.deepEqual(serialize(), []);
+      }
+      console.log(
+        JSON.stringify({
+          phase: continuityPhase,
+          delivered: deliveries.length,
+          serializedWindows: 0,
+          pid: process.pid
+        })
+      );
+    }
+    return;
+  }
   const source = path.join(root, 'ficha.pdf');
   const printWindow = new BrowserWindow({ show: false, webPreferences: { sandbox: true } });
   await printWindow.loadURL(
@@ -419,6 +618,62 @@ async function run() {
   );
   fs.writeFileSync(source, await printWindow.webContents.printToPDF({ displayHeaderFooter: false }));
   printWindow.destroy();
+  if (process.argv.includes('--composer')) {
+    const invalid = path.join(root, 'danificado.pdf');
+    fs.writeFileSync(invalid, 'corrupt fixture');
+    mode = 'pdf';
+    await attach([source, invalid]);
+    assert.ok(await ui("document.querySelector('.attachment-error').innerText.includes('danificado.pdf')"));
+    const answer = await ask('Qual prazo consta na página 2 do PDF legível?');
+    assert.ok(answer.includes('17/09/2030') && answer.includes('fora da leitura'));
+    console.log(JSON.stringify({ case: 'composer-keyboard-mixed-batch', answer, requests }));
+    return;
+  }
+  if (routingOnly) {
+    const mixed = path.join(root, 'relatorio.pdf');
+    const render = new BrowserWindow({ show: false, webPreferences: { sandbox: true } });
+    await render.loadURL(
+      'data:text/html;charset=utf-8,' +
+        encodeURIComponent(
+          '<p style="break-after:page">Capa</p><p>Prazo 17/09/2030</p><svg width="160" height="100"><rect x="15" y="60" width="35" height="35" fill="red"/><rect x="85" y="10" width="35" height="85" fill="blue"/></svg>'
+        )
+    );
+    fs.writeFileSync(mixed, await render.webContents.printToPDF({ printBackground: true }));
+    render.destroy();
+    const models = { ...settingsCache.models };
+    await attach([mixed]);
+    assert.equal(requests, 0, 'selection must stay local');
+    mode = 'pdf';
+    const date = await ask('Qual é o prazo na página 2?');
+    assert.ok(date.includes('17/09/2030') && date.includes('relatorio.pdf, p. 2'));
+    mode = 'chart';
+    const chart = await ask('Qual é a cor da maior barra na página 2?');
+    assert.ok(chart.includes('azul') && chart.includes('relatorio.pdf, p. 2'));
+    visualAvailable = false;
+    const unavailable = await ask('Qual é a cor da menor barra na página 2?', false);
+    assert.match(unavailable, /Busque um modelo capaz de interpretar imagens/);
+    mode = 'pdf';
+    const stillReadable = await ask('Confirme o prazo na página 2.');
+    assert.ok(stillReadable.includes('17/09/2030'));
+    assert.deepEqual(settingsCache.models, models);
+    assert.deepEqual(deliveries, [
+      { model: 'text-only', representation: 'text' },
+      { model: 'synthetic-reader', representation: 'visual' },
+      { model: 'text-only', representation: 'text' }
+    ]);
+    console.log(
+      JSON.stringify({
+        case: 'automatic-attachment-routing',
+        date,
+        chart,
+        unavailable,
+        deliveries,
+        models,
+        requests
+      })
+    );
+    return;
+  }
   await attach([source]);
   mode = 'pdf';
   const answer = await ask('Qual é o prazo de inscrição?');
@@ -503,43 +758,12 @@ async function run() {
   );
   fs.writeFileSync(scan, await scanWindow.webContents.printToPDF({ displayHeaderFooter: false }));
   scanWindow.destroy();
-  await changeModel('text-only');
   await click('Remover barras.png');
-  await attach([scan], false);
-  await ui("document.querySelector('textarea').focus()");
-  await win.webContents.insertText('Qual é a maior barra?');
-  assert.ok(await ui("document.querySelector('.agent-input-box button[type=submit]').disabled"));
-  assert.ok(
-    await ui("document.querySelector('select[aria-label*=digitalizado] option[value=text]').disabled")
-  );
-  evidence.push({
-    case: 'text-only-scan',
-    model: 'text-only',
-    visualCheck: 'inconclusive',
-    sendBlocked: true
-  });
-  await ui("document.querySelector('textarea').select()");
-  win.webContents.sendInputEvent({ type: 'keyDown', keyCode: 'Backspace' });
-  win.webContents.sendInputEvent({ type: 'keyUp', keyCode: 'Backspace' });
-  await click('Remover digitalizado.pdf');
-  mode = 'pdf';
-  await attach([source]);
-  const textual = await ask('Que prazo consta na ficha?');
-  assert.ok(textual.includes('17/09/2030') && textual.includes('ficha.pdf, p. 2'));
-  evidence.push({ case: 'text-only-extractable-pdf', model: 'text-only', answer: textual });
-  await click('Remover ficha.pdf');
-  await attach([scan], false);
-  await changeModel('synthetic-reader');
-  mode = 'chart';
-  await click('Verificar modelo');
-  await check(
-    () => ui("document.querySelector('.chat-attachments').innerText.includes('Verificado para este modelo')"),
-    'verified after switch'
-  );
+  await attach([scan]);
   const scanned = await ask('Qual barra é maior na página digitalizada?');
   assert.ok(scanned.includes('azul') && scanned.includes('digitalizado.pdf, p. 1'));
-  evidence.push({ case: 'scan-after-model-switch', model: 'synthetic-reader', answer: scanned });
-  assert.equal(checkpointRequests, 0);
+  evidence.push({ case: 'scanned-pdf', answer: scanned });
+  assert.ok(checkpointRequests > 0);
   console.log(
     JSON.stringify({
       passed: true,
@@ -567,4 +791,4 @@ async function finish(code) {
     app.exit(code);
   }
 }
-process.on('exit', () => fs.rmSync(root, { recursive: true, force: true }));
+if (!shared) process.on('exit', () => fs.rmSync(root, { recursive: true, force: true }));

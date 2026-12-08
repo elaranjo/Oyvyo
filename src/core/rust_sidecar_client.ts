@@ -2837,11 +2837,12 @@ export class RustSidecarClient {
   async listProviderModels(
     provider: 'ollama' | 'anthropic' | 'gemini' | 'openai',
     endpoint?: string,
+    signal?: AbortSignal,
   ): Promise<string[]> {
     if (!this.status.capabilities.includes('providers.macro-planning')) {
       throw new Error('Rust sidecar does not provide provider adapters');
     }
-    const result = await this.request('provider_list_models', { provider, endpoint }, 50_000);
+    const result = await this.request('provider_list_models', { provider, endpoint }, 50_000, signal);
     if (result?.type === 'model_failed') throw new Error(result.payload?.message ?? 'Provider model listing failed');
     if (result?.type !== 'provider_models' || result.payload?.provider !== provider || !Array.isArray(result.payload?.models) || result.payload.models.some((model: unknown) => typeof model !== 'string')) {
       throw new Error('Rust sidecar returned an invalid provider model list');

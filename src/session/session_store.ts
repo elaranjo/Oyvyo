@@ -13,6 +13,7 @@ import {
   type RecentlyClosedData,
   type SerializableWindow,
   type SessionSnapshot,
+  isAttachmentConversationReference,
   validateRecentlyClosedData,
   validateSessionSnapshot,
   migrateSessionSnapshot,
@@ -254,7 +255,9 @@ export class SessionStore {
     // Sanitize URLs in windows
     const sanitizedWindows: SerializableWindow[] = windows.map((w) => {
       const tabs = w.tabs
-        .filter((t) => isEligibleForHistory(t.url, this.profileContext.partition))
+        .filter((t) => isEligibleForHistory(t.url, this.profileContext.partition) ||
+          (this.profileContext.partition === 'persist:profile-' + this.profileContext.id &&
+            t.url === 'oyvyo://newtab' && isAttachmentConversationReference(t.attachmentConversationId)))
         .map((t) => ({
           ...t,
           url: canonicalizeUrl(t.url, { stripFragment: false }) || t.url,
