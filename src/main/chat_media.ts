@@ -5,7 +5,7 @@ import type { MediaEvidence, ObservedMedia } from '../agents/chat_surface';
 
 interface Entry { scope:AttachmentScope; document:string; source:string; item:ObservedMedia; ref:MediaEvidence }
 const accepted:Record<ObservedMedia['kind'],readonly string[]> = {
-  image:['image/png','image/jpeg','image/webp','image/gif'],audio:['audio/mpeg','audio/wav','audio/x-wav','audio/ogg','audio/mp4'],
+  image:['image/png','image/jpeg','image/webp','image/gif'],audio:['audio/mpeg','audio/wav','audio/x-wav','audio/ogg','audio/mp4','audio/webm','audio/flac','audio/x-flac','audio/aac','audio/opus'],
   video:['video/webm','video/mp4','video/ogg']
 };
 const limit = 12 * 1024 * 1024;
@@ -25,7 +25,7 @@ export class ChatMediaRegistry {
     const origin = publicUrl(source)?.origin;
     const active = new Set<string>();
     const refs:MediaEvidence[] = [];
-    for (const item of items.slice(0,6)) {
+    for (const item of items) {
       if (!origin || !document || !Object.hasOwn(accepted,item.kind) || publicUrl(item.url)?.origin !== origin ||
           !item.description.trim() || item.description.length > 240) continue;
       if (item.crop && (item.kind !== 'image' || Object.values(item.crop).some(n => !Number.isFinite(n)) ||

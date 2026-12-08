@@ -178,10 +178,11 @@ export const TASK_OBSERVATION = `(() => {
     for(const sheet of Array.from(document.adoptedStyleSheets||[]))inspectSheet(sheet);
     for(const link of document.querySelectorAll('link[rel~="stylesheet" i]'))if(!link.sheet)stylesComplete=false;
   }catch{stylesComplete=false;}
-  const media = Array.from(document.querySelectorAll('img[alt],audio,video')).slice(0,24).flatMap(el=>{
+  const media = Array.from(document.querySelectorAll('img[alt],audio,video')).flatMap(el=>{
     const rect=el.getBoundingClientRect(), url=el.currentSrc || el.src || el.querySelector('source')?.src;
-    const description=el.alt || el.getAttribute('aria-label') || el.closest('figure')?.querySelector('figcaption')?.innerText || el.title;
-    if (!url || !description || !rect.width || !rect.height || el.closest('[hidden],[aria-hidden=true]')) return [];
+    const labelledBy=(el.getAttribute('aria-labelledby') || '').split(/\\s+/).map(id=>document.getElementById(id)?.textContent).filter(Boolean).join(' ');
+    const description=el.alt || el.getAttribute('aria-label') || labelledBy || el.closest('figure')?.querySelector('figcaption')?.innerText || el.title;
+    if (!url || !description || (el.tagName!=='AUDIO' && (!rect.width || !rect.height)) || el.closest('[hidden],[aria-hidden=true]')) return [];
     let crop;
     if (el.tagName==='IMG' && el.naturalWidth && el.naturalHeight && getComputedStyle(el).objectFit==='cover' &&
         getComputedStyle(el).objectPosition==='50% 50%') {
@@ -197,7 +198,7 @@ export const TASK_OBSERVATION = `(() => {
     width:innerWidth,height:innerHeight,scrollY,scrollHeight:document.documentElement?.scrollHeight??0};
 })()`;
 type PageObservation = VerificationPageEvidence & { hasReadingControls?: boolean; pdfIssue?: Exclude<PdfRead['status'], 'read'>; privacy?: AgentObservationPrivacy; content?: PageContentEvidence; documentEpoch?: number; documentId?: string; documentGraph?: string };
-const mediaByObservation = new WeakMap<PageObservation,ObservedMedia[]>();
+const mediaByObservation = new WeakMap<ChatPageReadEvidence,ObservedMedia[]>();
 const renderedTextByObservation = new WeakMap<PageObservation, string>();
 export type ChatPageReadEvidence = Pick<PageObservation, 'url' | 'title' | 'text' | 'fields' | 'content' | 'privacy' | 'pdfIssue' | 'hasReadingControls' | 'documentId' | 'documentEpoch'>;
 async function readAgentPage(manager: NonNullable<AssistantExecutionDeps['browserManager']>, query = '', requested = false, captureStructure?: () => Promise<PageUnderstandingSnapshot | null>, privateInputs?: AgentPrivateInputs, structureContext?: string, structureRead?: { previous: PageStructureEvidence; request: StructureReadRequest; expanded?: boolean }, readOptions?: { isCurrent: () => boolean; timeoutMs: number }, options: { remember?: boolean; allowRedactedOrigin?: boolean } = {}): Promise<PageObservation | undefined> {
@@ -304,9 +305,13 @@ export async function readCurrentPageForChat(manager: NonNullable<AssistantExecu
   const text = wholeSource ? renderedTextByObservation.get(page) ?? page.text : page.text;
   const content = wholeSource && page.content ? { ...page.content, selected_utf16_units: text.length,
     limitations: page.content.limitations.filter(reason => reason !== 'selection_limit') } : page.content;
-  return { url: page.url, title: page.title, text, fields: page.fields, content, privacy: page.privacy, hasReadingControls: page.hasReadingControls,
+  const evidence = { url: page.url, title: page.title, text, fields: page.fields, content, privacy: page.privacy, hasReadingControls: page.hasReadingControls,
     documentId: page.documentId, documentEpoch: page.documentEpoch, ...(page.pdfIssue ? { pdfIssue: page.pdfIssue } : {}) };
+  const media = mediaByObservation.get(page);
+  if (media) mediaByObservation.set(evidence,media);
+  return evidence;
 }
+export function observedChatMedia(page:ChatPageReadEvidence) {return mediaByObservation.get(page);}
 function hasPrivateObservationData(page: PageObservation): boolean {
   return Boolean(page.content?.structure?.limitations.includes('protected_data_redacted') ||
     (page.privacy && (page.privacy.redactedFieldCount || page.privacy.textRedacted || page.privacy.urlRedacted || page.privacy.imageBlocked)));

@@ -163,7 +163,8 @@ export const ChatPanel: React.FC<ChatPanelProps> = ({
   // Plans belong to the latest assistant turn. Falling back to an older plan
   // makes a failed/new request display stale goals as if they were completed.
   const activePlanMessage = getActivePlanMessage(messages);
-  const openQuestion = agentBusy ? messages.find(message => message.interactionId)?.interactionId : undefined;
+  const openQuestion = agentBusy ? messages.find(message => message.interactionId)?.interactionId :
+    (messages.at(-1)?.surface?.followup ? messages.at(-1)?.surface?.id : undefined);
   const activityLabel = t(agentActivityLabelKey({ busy: agentBusy, activity, waiting: Boolean(interactionWaitReason), waitReason: interactionWaitReason, permissionPending: Boolean(permissionRequest), hasAction: Boolean(lastAction) }));
 
   return (

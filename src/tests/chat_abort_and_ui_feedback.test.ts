@@ -95,7 +95,7 @@ import { windowContextRegistry } from '../profiles/window_context_registry';
 
 function conversationProvider(classify: (objective: string) => Promise<unknown>, reply: () => Promise<string>) {
   return async (_provider: string, _model: string, messages: { content: string }[], options: { schema?: any }) => {
-    if (!options.schema) return reply();
+    if (!options.schema || options.schema.properties?.reply) return reply();
     const objective = messages.at(-1)!.content;
     await classify(objective);
     if (options.schema?.properties?.kind) return JSON.stringify({ kind: 'conversation' });
@@ -228,7 +228,7 @@ describe('UI Feedback and Agent Controls', () => {
     const tabId = createTab('https://example.com'); switchToTab(tabId);
     const attachToTab = vi.fn();
     const planWithProvider = vi.fn(async (_provider: string, _model: string, messages: Array<{ role: string; content: string }>, options?: { schema?: unknown }) => {
-      if (options?.schema) {
+      if (options?.schema && !(options.schema as any)?.properties?.reply) {
         if ((options.schema as any)?.properties?.kind) return '{"kind":"conversation"}';
         const objective = messages.at(-1)?.content ?? '';
         return JSON.stringify({ schema_version: 1, objective, deliveries: ['conversation'], required_context: [], clarification: null });
@@ -255,13 +255,42 @@ describe('UI Feedback and Agent Controls', () => {
         'É uma explicação simples.',
         'O exemplo anterior se aplica porque estamos falando do mesmo conceito.',
       ]));
-      const answerCalls = planWithProvider.mock.calls.filter((call: any[]) => !call[3]?.schema);
+      const answerCalls = planWithProvider.mock.calls.filter((call: any[]) => call[3]?.schema?.properties?.reply);
       expect(answerCalls[1][2].some((message: any) => message.content === 'É uma explicação simples.')).toBe(true);
       expect(JSON.stringify(planWithProvider.mock.calls)).not.toContain(secret);
       expect(attachToTab).not.toHaveBeenCalled();
       expect(planWithProvider).toHaveBeenCalledTimes(4);
       expect(appendSessionLog.mock.calls.filter(([entry]) => entry.event === 'chat-intent-assessment')).toHaveLength(2);
     } finally { settingsCache.provider = previousProvider; }
+  });
+
+  it('delivers an agent-designed ordinary reply and accepts its scoped reply once', async () => {
+    const tabId = createTab('https://example.test'); switchToTab(tabId);
+    const turns:string[] = [];
+    const provider = {status:{state:'ready',capabilities:['providers.macro-planning']},
+      planWithProvider:vi.fn(async (_provider,_model,messages,options) => {
+        if (options.schema.properties.kind) return '{"kind":"conversation"}';
+        turns.push(messages.at(-1).content);
+        if (turns.length > 1) return JSON.stringify({reply:'Registrado.',presentation:{components:[{id:'root',component:'Unknown'}]}});
+        return JSON.stringify({reply:'Escolha uma técnica. Aquarela',presentation:{fields:null,components:[
+          {id:'root',component:'Card',child:'choice'},{id:'choice',component:'Button',child:'label'},
+          {id:'label',component:'Text',text:'Aquarela'}]}});
+      })};
+    registerChatRuntime({getExtensions:()=>mockExtensions,getSidecar:()=>provider as any,appendSessionLog:vi.fn()});
+    const saved = settingsCache.provider; settingsCache.provider = 'openai';
+    try {
+      expect((await handleChatInput('Me ajude a escolher uma técnica de pintura',tabId)).success).toBe(true);
+      const messages = getBrowserTabs().get(tabId)!.messages;
+      const surface = messages.at(-1)!.surface!;
+      expect(surface.followup).toBe(true);
+      const action = {name:'answer',surfaceId:surface.id,sourceComponentId:'choice',timestamp:new Date().toISOString(),context:{}};
+      const input = {text:'texto do cliente',interactionId:surface.id,surfaceEvent:{version:'1.0' as const,action}};
+      expect((await handleChatInput(input,tabId)).success).toBe(true);
+      expect(turns.at(-1)).toBe('Aquarela');
+      expect(messages.at(-1)?.text).toBe('Registrado.');
+      expect(messages.at(-1)?.surface).toBeUndefined();
+      expect((await handleChatInput(input,tabId)).success).toBe(false);
+    } finally {settingsCache.provider = saved;}
   });
 
   it('keeps individual and group conversations for their live owners across switches, regrouping and close', async () => {
@@ -272,7 +301,8 @@ describe('UI Feedback and Agent Controls', () => {
     const histories: string[] = [];
     const provider = { status: { state: 'ready', capabilities: ['providers.macro-planning'] },
       planWithProvider: vi.fn(async (_provider, _model, messages, options) => {
-        if (options?.schema) return JSON.stringify({ schema_version: 1, objective: messages.at(-1).content,
+        if (options?.schema?.properties?.kind) return JSON.stringify({kind:'conversation'});
+        if (options?.schema && !options.schema.properties?.reply) return JSON.stringify({ schema_version: 1, objective: messages.at(-1).content,
           deliveries: ['conversation'], required_context: ['conversation_history'], clarification: null });
         histories.push(messages.map((m: { content: string }) => m.content).join('\n'));
         return 'Registrado.';
@@ -365,6 +395,43 @@ describe('UI Feedback and Agent Controls', () => {
       expect(tab.messages.at(-1)?.text).toContain('A página exibe um formulário de voos.');
       expect(appendSessionLog).toHaveBeenCalledWith(expect.objectContaining({ event: 'chat-intent-triage', kind: 'browser_task', reason: 'explicit_browser_request', providerCallSkipped: true }));
     } finally { settingsCache.provider = previousProvider; }
+  });
+
+  it('composes an observed recording on a single page using only its conversation handle',async()=>{
+    const tabId = createTab('https://sound.example/interview'); switchToTab(tabId);
+    const tab = getBrowserTabs().get(tabId)!;
+    if (!windowContextRegistry.getContextForSender(tab.view.webContents)) {
+      windowContextRegistry.bindWebContents(tab.view.webContents,{id:'default01',name:'Default',partition:'persist:default',isDefault:true,status:'active'});
+    }
+    const profileId = windowContextRegistry.getContextForSender(tab.view.webContents)?.id;
+    const url = 'https://sound.example/recording.webm';
+    const pageText = 'Arquivo sonoro. Entrevista com uma ceramista.';
+    mockExtensions.browserManager = {attachToTab:vi.fn(async()=>true),disconnect:vi.fn(async()=>{}),getCurrentTabId:()=>tabId,getCurrentProfileId:()=>profileId,
+      evaluateAgent:vi.fn(async()=>({url:tab.url,title:'Arquivo sonoro',text:pageText,fields:[],width:800,height:600,scrollY:0,scrollHeight:600,
+        media:[{kind:'audio',description:'Entrevista com uma ceramista',url}],
+        documentStats:{documentId:'09cfaadbcf8344e2ac2009086a05cc90',sourceTextUnits:pageText.length,inaccessibleFrames:0,shadowRoots:0,possibleVirtualization:false}}))};
+    const provider = {status:{state:'ready',capabilities:['providers.macro-planning']},
+      planWithProvider:vi.fn(async(_provider,_model,messages,options)=>{
+        expect(JSON.stringify(messages)).not.toContain(url);
+        if (options.schema.properties.kind) return '{"kind":"browser_task"}';
+        if (options.schema.properties.status) {
+          const match = messages.at(-1).content.match(/Mídia observada: (.*)/);
+          const [ref] = JSON.parse(match[1]);
+          return JSON.stringify({status:'answered',answer:ref.description,presentation:{fields:null,
+            components:[{id:'root',component:'MediaReference',text:ref.id}]}});
+        }
+        return JSON.stringify({schema_version:1,objective:messages.at(-1).content,deliveries:['read_current_page'],required_context:['current_page'],clarification:null});
+      })};
+    registerChatRuntime({getExtensions:()=>mockExtensions,getSidecar:()=>provider as any,appendSessionLog:vi.fn()});
+    const saved=settingsCache.provider; settingsCache.provider='openai';
+    try {
+      const result=await handleChatInput('Mostre a entrevista desta página.',tabId);
+      expect(result.success,tab.messages.at(-1)?.text).toBe(true);
+      const surface=tab.messages.at(-1)?.surface;
+      expect(surface?.sources?.[0].media?.[0].kind).toBe('audio');
+      expect(surface?.messages[1]).toMatchObject({updateComponents:{components:[{id:'root',component:'MediaReference',text:surface?.sources?.[0].media?.[0].id}]}});
+      expect(JSON.stringify(surface)).not.toContain(url);
+    } finally {settingsCache.provider=saved;}
   });
 
   it('rejects an unknown delivery before attaching to the page', async () => {

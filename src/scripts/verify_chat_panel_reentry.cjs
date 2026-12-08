@@ -105,7 +105,7 @@ async function until(label, read) {
   publish();
   await until('removed surface', () => evaluate("!document.querySelector('[data-chat-surface]')"));
   console.log('PASS A2UI create, update components, update data, return action and delete');
-  const {addComparisonSource,applyComparisonFacts,chatCatalogId} = require('../../dist/agents/chat_surface');
+  const {addComparisonSource,applyComparisonFacts,chatCatalogId,composeChatSurface} = require('../../dist/agents/chat_surface');
   // Generate a local WebM with the same Chromium codecs used for playback.
   const clip = Buffer.from(await evaluate(`(async()=>{
     const c=document.createElement('canvas');c.width=16;c.height=16;
@@ -125,7 +125,9 @@ async function until(label, read) {
     if (req.url === '/clip.webm') {res.setHeader('content-type','video/webm');res.end(clip);return;}
     if (req.url === '/clip.wav') {res.setHeader('content-type','audio/wav');res.end(wave);return;}
     if (req.url === '/schedule.png') {res.setHeader('content-type','image/png');res.end(Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAQAAAACCAIAAADwyuo0AAAAE0lEQVR4nGP4z8DA8B+MgBiZAwBnsgf546k5BQAAAABJRU5ErkJggg==','base64'));return;}
-    res.end('<title>Evidence</title><p>'+req.url+'</p>');
+    res.setHeader('content-type','text/html; charset=utf-8');
+    res.end('<title>Evidence</title><p>'+req.url+'</p>'+('<img alt="">').repeat(30)+
+      '<span id="track">Entrevista de campo</span><audio preload="none" aria-labelledby="track"><source src="/clip.wav"></audio>');
   });
   await new Promise(resolve=>server.listen(0,'127.0.0.1',resolve));
   try {
@@ -145,19 +147,54 @@ async function until(label, read) {
     publish();
     await until('selection survives reorder',()=>evaluate("Array.from(document.querySelectorAll('.chat-comparison-source label'),e=>[e.innerText,e.querySelector('input').checked]).map(([t,v])=>t+v).join(',')==='Artfalse,Designtrue,Physicsfalse'"));
     assert.equal(await evaluate("document.activeElement.closest('label')?.innerText"),'Design');
-    assert.match(await evaluate("document.querySelector('.chat-result-tabs [role=tab][aria-selected=true]').innerText"),/Sources|Fontes/);
+    assert.equal(await evaluate("document.querySelectorAll('.chat-result-tabs [role=tab]').length"),0);
+    const design = {components:[
+      {id:'root',component:'Tabs',tabs:[
+        {title:'Material',child:'items'},{title:'Critérios',child:'criteria'},{title:'Andamento',child:'status'},
+        {title:'Notas',child:'notes'},{title:'Notas',child:'other'}]},
+      {id:'items',component:'SourceList'},{id:'criteria',component:'ResultsText',text:'differences'},
+      {id:'status',component:'ResultsText',text:'summary'},{id:'notes',component:'Text',text:'Notas iniciais'},
+      {id:'other',component:'Text',text:'Notas finais'}]};
+    const layout = await composeChatSurface(comparison.id,comparison.fallback,design,'evidence',comparison.sources);
+    assert.ok(layout);
+    comparison.messages.push(layout.messages[1]);
+    publish();
+    await until('five agent-defined tabs',()=>evaluate("document.querySelectorAll('.chat-result-tabs [role=tab]').length === 5"));
+    const selectedTab=()=>evaluate("document.querySelector('.chat-result-tabs [aria-selected=true]').textContent");
+    assert.equal(await selectedTab(),'Material');
+    await evaluate("document.querySelector('.chat-result-tabs button').focus()");
+    for(const [key,label] of [['End','Notas'],['Right','Material'],['Left','Notas'],['Home','Material']]){
+      owner.webContents.sendInputEvent({type:'keyDown',keyCode:key});
+      owner.webContents.sendInputEvent({type:'keyUp',keyCode:key});
+      await until('navigate '+key,async()=>await selectedTab()===label);
+      if(key==='End') assert.match(await evaluate("document.querySelector('[role=tabpanel]').innerText"),/Notas finais/);
+    }
     await evaluate("document.querySelectorAll('.chat-result-tabs [role=tab]')[1].click()");
     assert.match(await evaluate("document.querySelector('[data-chat-surface] [role=tabpanel]').innerText"),/Hours/);
-    await evaluate("document.querySelectorAll('.chat-result-tabs [role=tab]')[0].click()");
+    await evaluate("document.querySelectorAll('.chat-result-tabs [role=tab]')[2].click()");
     assert.match(await evaluate("document.querySelector('[data-chat-surface] [role=tabpanel]').innerText"),/3/);
     await capture('results','.chat-result-tabs');
-    await evaluate("document.querySelectorAll('.chat-result-tabs [role=tab]')[2].click()");
+    const reduced = {components:[{id:'root',component:'Tabs',tabs:[{title:'Progresso',child:'status'},{title:'Itens',child:'items'}]},
+      {id:'status',component:'ResultsText',text:'summary'},{id:'items',component:'SourceList'}]};
+    comparison.messages.push((await composeChatSurface(comparison.id,'Seleção',reduced,'evidence',comparison.sources)).messages[1]);
+    publish();
+    await until('selected pane survives rename and reorder',async()=>await selectedTab()==='Progresso');
+    const single = {components:[{id:'root',component:'Tabs',tabs:[{title:'Itens',child:'items'}]},{id:'items',component:'SourceList'}]};
+    comparison.messages.push((await composeChatSurface(comparison.id,'Seleção',single,'evidence',comparison.sources)).messages[1]);
+    publish();
+    await until('removed pane falls back to surviving tab',async()=>await selectedTab()==='Itens');
     assert.match(await evaluate("document.querySelectorAll('.chat-comparison-source')[2].innerText"),/Not stated|Não informado/);
     await evaluate("document.querySelectorAll('.chat-comparison-source summary')[1].click()");
     assert.match(await evaluate("document.querySelectorAll('.chat-comparison-source')[1].innerText"),/Design requires 4 hours/);
     await evaluate("document.querySelectorAll('.chat-comparison-source button')[1].click()");
-    await until('source opens in correct tab',()=>[...tabs.getBrowserTabs().values()].find(tab=>tab.url===sources[0].url));
+    const evidenceTab = await until('source opens in correct tab',()=>[...tabs.getBrowserTabs().values()].find(tab=>tab.url===sources[0].url));
     assert.equal(tabs.getActiveTab().id,active.id);
+    const {TASK_OBSERVATION} = require('../../dist/core/browser_task_runtime');
+    const observed = await until('labelled recording after decorative images',async()=>{
+      const snapshot = await evidenceTab.view.webContents.executeJavaScript(TASK_OBSERVATION);
+      return snapshot.media.find(item=>item.kind==='audio' && item.description==='Entrevista de campo');
+    });
+    assert.equal(observed.url,base+'/clip.wav');
     writeFileSync(path.join(out,'comparison.png'), (await owner.webContents.capturePage()).toPNG());
     console.log('PASS comparison selection, reorder, exact source, unknown field');
     const {chatMedia} = require('../../dist/main/chat_media');
@@ -176,12 +213,18 @@ async function until(label, read) {
     await evaluate("document.querySelectorAll('.chat-evidence-media')[1].querySelector('button').click()");
     await until('missing image alternative',()=>evaluate("document.querySelectorAll('.chat-evidence-media')[1].querySelector('[role=status]') && document.querySelectorAll('.chat-evidence-media')[1].innerText.includes('Horário alternativo')"));
     mediaSource.media = chatMedia.observe(mediaScope,mediaSource.url,'fixture-document',[
-      {kind:'audio',url:base+'/clip.wav',description:'Amostra de áudio'},
+      observed,
       {kind:'video',url:base+'/clip.webm',description:'Amostra de vídeo'},
       {kind:'video',url:base+'/dead.webm',description:'Vídeo indisponível'}
     ]);
+    const mediaLayout = await composeChatSurface(comparison.id,'Entrevista e gravações',
+      {components:[{id:'root',component:'Column',children:mediaSource.media.map((_,i)=>'recording'+i)},
+        ...mediaSource.media.map((ref,i)=>({id:'recording'+i,component:'MediaReference',text:ref.id}))]},
+      'evidence',comparison.sources);
+    comparison.messages.push(mediaLayout.messages[1]);
     publish();
     await until('playback choices',()=>evaluate("document.querySelectorAll('.chat-evidence-media').length===3"));
+    assert.equal(await evaluate("document.querySelector('.chat-evidence-media').closest('.chat-comparison-source')"),null);
     assert.ok(!mediaRequests.includes('/clip.wav') && !mediaRequests.includes('/clip.webm'));
     for(const [i,tag] of ['audio','video'].entries()){
       await evaluate("document.querySelectorAll('.chat-evidence-media')["+i+"].querySelector('button').click()");

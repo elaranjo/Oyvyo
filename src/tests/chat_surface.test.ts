@@ -53,3 +53,36 @@ it('counts observed source identities once across arrival order with known or op
   expect(count.update('a',2)).toEqual({fresh:true,progress:{read:1}});
   expect(count.update('d',2)).toEqual({fresh:true,progress:{read:2}});
 });
+
+it.each([1,2,5,120])('composes %i agent-named tabs with stable child identities',async count=>{
+  const {composeChatSurface} = await import('../agents/chat_surface.js');
+  const tabs = Array.from({length:count},(_,i)=>({title:'Notas '+(i%2),child:'section'+i}));
+  const components = [{id:'root',component:'Tabs',tabs},...tabs.map(({child},i)=>({id:child,component:'Text',text:'Observação '+i}))];
+  const surface = await composeChatSurface(surfaceId,'Caderno de campo',{components,fields:null},'reply');
+  expect(surface?.messages.every(message=>allowsChatEnvelope(surfaceId,message))).toBe(true);
+  expect(await composeChatSurface(surfaceId,'Caderno',{components:[{id:'root',component:'Tabs',tabs:[tabs[0],tabs[0]]},components[1]]},'reply')).toBeUndefined();
+});
+it('binds a form nested in a card and rejects an unknown standalone media reference',async()=>{
+  const {composeChatSurface} = await import('../agents/chat_surface.js');
+  const form = await composeChatSurface(surfaceId,'Nome',{fields:[{kind:'text',label:'Nome',required:true}],
+    components:[{id:'root',component:'Card',child:'entry'},{id:'entry',component:'QuestionForm'}]},'reply');
+  const action = {surfaceId,name:'submitForm',sourceComponentId:'entry',timestamp:new Date().toISOString(),context:{values:{field_0:'Lia'}}};
+  expect(await readSurfaceAnswer(form,{version:'1.0',action})).toBe('Nome = Lia');
+  expect(await readSurfaceAnswer(form,{version:'1.0',action:{...action,sourceComponentId:'root'}})).toBeUndefined();
+  const design = {components:[{id:'root',component:'MediaReference',text:'f976d518-2f59-4162-8c0f-8bf7ec2ded59'}]};
+  expect(await composeChatSurface(surfaceId,'Entrevista',design,'evidence',[])).toBeUndefined();
+});
+
+it('preserves a known media handle that resembles personal data only in a media reference',async()=>{
+  const {sanitizeEvidencePresentation} = await import('../agents/chat_surface.js');
+  const {AgentPrivateInputs} = await import('../security/agent_private_input.js');
+  const privacy = new AgentPrivateInputs({profileId:'profile',tabId:'tab',url:'https://example.test'});
+  const id = '37025042-2250-4d6f-b452-a57823ef28b9';
+  const safe = privacy.sanitize(id);
+  expect(safe).not.toBe(id);
+  const sources = [{id:'source',url:'https://example.test',title:'Track',excerpt:'Audio',
+    media:[{id,kind:'audio' as const,origin:'https://example.test',description:'Track'}]}];
+  const components = ['MediaReference','Text','SourceReference'].map((component,i)=>({id:'node'+i,component,text:id}));
+  expect(sanitizeEvidencePresentation({components},value=>privacy.sanitize(value),sources)).toEqual({
+    components:[components[0],{...components[1],text:safe},{...components[2],text:safe}]});
+});

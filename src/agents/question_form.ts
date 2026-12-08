@@ -15,7 +15,10 @@ const definition = z.discriminatedUnion('kind', [
   z.strictObject({...number,kind:z.literal('range')}),
 ]);
 const fieldsSchema = z.array(definition).min(1).max(12);
-export const formCompositionSchema = z.toJSONSchema(fieldsSchema);
+// Field kinds are mutually exclusive. anyOf also works with strict-output providers.
+const fieldsJson = z.toJSONSchema(fieldsSchema);
+export const formCompositionSchema = {type:'array',minItems:1,maxItems:12,
+  items:{anyOf:(fieldsJson.items as {oneOf:unknown[]}).oneOf}};
 export type QuestionField = z.infer<typeof definition> & {id:string};
 export type FieldValue = string | number | boolean | string[];
 export type FormValues = Record<string,FieldValue>;
