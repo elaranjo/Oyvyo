@@ -1,11 +1,15 @@
+import { bindQuestionFields, formatFormAnswer, formCompositionSchema, type FormValues, type QuestionField } from './question_form';
 /** Local A2UI catalog. Every surface belongs to one assistant turn. */
 export const chatCatalogId = 'urn:oyvyo:chat:1';
 
 export interface ChatSurface {
   id: string;
   fallback: string;
+  form?: QuestionField[];
+  formDraft?:FormValues;
   review?: Record<string,{label:string;value?:string}>;
   sources?: ComparisonSource[];
+  progress?: {read:number;total?:number};
   fields?: string[];
   messages: Record<string, unknown>[];
   /** User-visible replies supplied by the host for the current interaction. */
@@ -22,8 +26,8 @@ export interface ChatSurfaceAction {
 
 /** The model composes this subset of the catalog. The host binds replies and mints IDs. */
 export const questionCompositionSchema = {
-  type: 'object', additionalProperties: false, required: ['components'],
-  properties: {components: { type:'array', maxItems:24, items:{ anyOf:[
+  type: 'object', additionalProperties: false, oneOf:[{required:['components']},{required:['fields']}],
+  properties: {fields:formCompositionSchema, components: { type:'array', maxItems:24, items:{ anyOf:[
     {type:'object', required:['id','component','children'], additionalProperties:false,
       properties:{id:{type:'string'},component:{const:'Column'},children:{type:'array',items:{type:'string'}}}},
     {type:'object', required:['id','component','text'], additionalProperties:false,
@@ -40,6 +44,14 @@ const idPattern = /^[A-Za-z][A-Za-z0-9_]{0,47}$/;
 
 /** Compile quoted public choices into the pinned wire protocol. No executable model properties pass through. */
 export async function composeQuestionSurface(id: string, question: string, design: unknown): Promise<ChatSurface | undefined> {
+  if (record(design) && Object.keys(design).length === 1 && 'fields' in design) {
+    const form = bindQuestionFields(question,design.fields);
+    if (!form) return;
+    return {id, fallback:question, form, messages:[
+      {version:'1.0',createSurface:{surfaceId:id,catalogId:chatCatalogId}},
+      {version:'1.0',updateComponents:{surfaceId:id,components:[{id:'root',component:'QuestionForm',text:'root'}]}},
+    ]};
+  }
   if (!record(design) || Object.keys(design).length !== 1 || !Array.isArray(design.components) ||
       !design.components.length || design.components.length > 24) return;
   const nodes = new Map<string, Record<string, unknown>>();
@@ -78,12 +90,29 @@ export async function composeQuestionSurface(id: string, question: string, desig
   return {id, fallback:question, messages, answers};
 }
 
+/** A live runtime offer can be presented synchronously, even with a model offline. */
+export function hostChoiceSurface(id:string, question:string, labels:string[]):ChatSurface {
+  const answers:Record<string,string> = {};
+  const components:Record<string,unknown>[] = [{id:'root',component:'Column',children:labels.map((_,i) => 'choice_'+i)}];
+  labels.forEach((text,i) => {
+    const key = 'choice_'+i;
+    answers[key] = text;
+    components.push({id:key,component:'Button',child:'label_'+i,action:{event:{name:'answer'}}},
+      {id:'label_'+i,component:'Text',text});
+  });
+  return {id,fallback:question,answers,messages:[{version:'1.0',createSurface:{surfaceId:id,catalogId:chatCatalogId}},
+    {version:'1.0',updateComponents:{surfaceId:id,components}}]};
+}
+
 export async function readSurfaceAnswer(surface: ChatSurface | undefined, envelope: unknown): Promise<string | undefined> {
   if (!surface || !record(envelope) || !record(envelope.action) || envelope.action.surfaceId !== surface.id) return;
   const {ActionMessageSchema} = await import('@a2ui/web_core/v1_0');
   const result = ActionMessageSchema.safeParse(envelope);
   if (!result.success) return;
   const {action} = result.data;
+  if (action.name === 'submitForm' && action.sourceComponentId === 'root' && surface.form && Object.keys(action.context).length === 1) {
+    return formatFormAnswer(surface.form,action.context.values);
+  }
   if (action.name === 'revise' && surface.review && Object.hasOwn(surface.review,action.sourceComponentId)) {
     const field = surface.review[action.sourceComponentId];
     const value = action.context.value;
@@ -110,11 +139,17 @@ export function allowsChatEnvelope(id: string, envelope: unknown): boolean {
   if (operation !== 'updateComponents' || !keys('components') || !Array.isArray(data.components) || data.components.length > 96) return false;
   return data.components.every(node => {
     if (!record(node) || typeof node.id !== 'string' || !idPattern.test(node.id)) return false;
+    if (node.component === 'QuestionForm') return Object.keys(node).length === 3 && node.id === 'root' && node.text === 'root';
     if (node.component === 'ReviewField') return Object.keys(node).length === 3 && node.text === node.id;
     if (node.component === 'SourceReference') return Object.keys(node).length === 3 && typeof node.text === 'string' && /^[a-f0-9-]{36}$/.test(node.text);
     if (node.component === 'Text' && Object.keys(node).length === 3) return (typeof node.text === 'string' && node.text.length <= 2048) ||
       (record(node.text) && Object.keys(node.text).length === 1 && safePath(node.text['@path']));
-    if (node.component === 'Column' && Object.keys(node).length === 3) return Array.isArray(node.children) && node.children.length <= 96 &&
+    if (node.component === 'Tabs') return Object.keys(node).length === 3 && Array.isArray(node.tabs) && node.tabs.length === 3 &&
+      node.tabs.every(tab => record(tab) && Object.keys(tab).length === 2 && typeof tab.child === 'string' && idPattern.test(tab.child) &&
+        ['summary','differences','sources'].includes(String(tab.title)));
+    if (node.component === 'ResultsText') return Object.keys(node).length === 3 && ['summary','differences'].includes(String(node.text));
+    if (node.component === 'Card') return Object.keys(node).length === 3 && typeof node.child === 'string' && idPattern.test(node.child);
+    if (['Column','Row','List'].includes(String(node.component)) && Object.keys(node).length === 3) return Array.isArray(node.children) && node.children.length <= 96 &&
       node.children.every(child => typeof child === 'string' && idPattern.test(child));
     return node.component === 'Button' && Object.keys(node).length === 4 && typeof node.child === 'string' && idPattern.test(node.child) &&
       record(node.action) && Object.keys(node.action).length === 1 && record(node.action.event) &&
@@ -122,8 +157,16 @@ export function allowsChatEnvelope(id: string, envelope: unknown): boolean {
   });
 }
 
-export interface ComparisonSource { id:string; title:string; url:string; excerpt:string; facts?:Record<string,string> }
+export interface MediaCrop {x:number;y:number;width:number;height:number}
+export interface ObservedMedia {kind:'image'|'audio'|'video';url:string;description:string;crop?:MediaCrop}
+export interface MediaEvidence {id:string;kind:ObservedMedia['kind'];origin:string;description:string;crop?:MediaCrop}
+export interface ComparisonSource { media?:MediaEvidence[]; id:string; title:string; url:string; excerpt:string; facts?:Record<string,string> }
 export interface SourceSelection { surfaceId:string; ids:string[] }
+
+export function comparisonFallback(surface:ChatSurface):string {
+  return (surface.sources ?? []).map(item => [item.title+' — '+item.excerpt,item.url,
+    ...(item.media ?? []).map(ref => ref.description+' · '+ref.origin)].join('\n')).join('\n');
+}
 
 /** UUIDs are minted by the host. Ordering or titles carry no identity. */
 export function addComparisonSource(surface: ChatSurface, source: ComparisonSource): void {
@@ -135,8 +178,14 @@ export function addComparisonSource(surface: ChatSurface, source: ComparisonSour
   if (sources.length > 12) return;
   surface.sources = sources;
   surface.messages.push({version:'1.0',updateComponents:{surfaceId:surface.id,components:[
-    {id:'root',component:'Column',children:sources.map(item => 'item_' + item.id.replaceAll('-', ''))},
-    ...sources.map(item => ({id:'item_' + item.id.replaceAll('-', ''),component:'SourceReference',text:item.id}))]}});
+    ...(!previous.length ? [
+      {id:'root',component:'Tabs',tabs:[{title:'summary',child:'summaryRow'},{title:'differences',child:'differences'},{title:'sources',child:'sources'}]},
+      {id:'summaryRow',component:'Row',children:['summary']},
+      {id:'summary',component:'ResultsText',text:'summary'}, {id:'differences',component:'ResultsText',text:'differences'},
+    ] : []),
+    {id:'sources',component:'List',children:sources.map(item => 'card_'+item.id.replaceAll('-',''))},
+    ...(!prior ? [{id:'card_'+current.id.replaceAll('-',''),component:'Card',child:'item_'+current.id.replaceAll('-','')},
+      {id:'item_'+current.id.replaceAll('-',''),component:'SourceReference',text:current.id}] : [])]}});
 }
 
 export function selectedComparisonSources(messages: {surface?:ChatSurface}[], selection: SourceSelection): ComparisonSource[] | undefined {
@@ -165,5 +214,18 @@ export function applyComparisonFacts(surface:ChatSurface, result:unknown): void 
         source.facts[fact.field] = fact.quote;
       }
     }
+  }
+}
+
+/** One accumulator per investigation. A denominator belongs only to its revision. */
+export class SourceProgress {
+  private seen = new Set<string>();
+  private revision?:number;
+  update(url:string, revision?:number, total?:number) {
+    if (revision !== this.revision) { this.seen.clear(); this.revision = revision; }
+    const fresh = !this.seen.has(url);
+    this.seen.add(url);
+    const read = this.seen.size;
+    return {fresh,progress:{read,...(Number.isSafeInteger(total) && total! >= read ? {total} : {})}};
   }
 }

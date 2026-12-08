@@ -109,7 +109,7 @@ export type AgentStatusProgress = InteractionWaitProgress | { type: 'activity'; 
 export type AssistantProgressEvent =
   | { type: 'formOutcome'; result:'prepared'|'dispatched'|'confirmed'|'uncertain' }
   | { type: 'pageSettling'; waiting: boolean }
-  | { type: 'sourceRead'; title: string; partial: boolean; url?: string; excerpt?: string }
+  | { type: 'sourceRead'; revision?:number; total?:number; title: string; partial: boolean; url?: string; excerpt?: string }
   | { type: 'guidanceApplied'; objective: string; changed: boolean }
   | InteractionWaitProgress
   | { type: 'phase'; phase: AssistantPhase; round: number }
@@ -121,7 +121,7 @@ export type AssistantProgressEvent =
   | { type: 'retry'; reason: string; attempt: number }
   | { type: 'stepCompleted'; step: number; total: number; evidence: ToolResult[] }
   | { type: 'nextStepRequested'; step: number; total: number }
-  | { type: 'waitingForHelp'; message: string }
+  | { type: 'waitingForHelp'; message: string; assistance?:import('../core/assistance_choices').AssistanceOffer }
   | { type: 'narration'; stage: AgentProgressSummary['stage']; issue?: AgentProgressIssue; retryAttempt?: number; retryLimit?: number; waitFor?: 'page_change_or_guidance' | 'provider_retry' | 'planning_correction_retry' }
   | { type: 'waitingForRecovery'; issue: AgentProgressIssue; waitFor: 'page_change_or_guidance' | 'provider_retry' | 'planning_correction_retry' }
   | { type: 'suspended'; actionBudgetLimit?: number; taskId: string; objective: string; strategy: string; objectiveRevision: number; stepCount: number; reason: string }

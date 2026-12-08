@@ -253,6 +253,43 @@ describe('production browser task through chat', () => {
     } finally { finish(); await task; }
   });
 
+  it('retains a partial form answer and consumes concurrent controls or prose once', async () => {
+    const {sidecar} = await installProductionChatHarness('pending');
+    let finish!:()=>void, take!:()=>string[];
+    const completed = new Promise<void>(resolve => {finish=resolve;});
+    fixture.run.mockImplementationOnce(async options => {
+      await options.onTaskStarted('preferences');
+      sidecar.planWithProvider.mockResolvedValueOnce(JSON.stringify({fields:[
+        {kind:'text',label:'City',required:true},{kind:'single',label:'Shift',required:true,options:['morning','evening']}
+      ]}));
+      options.deps.progress({type:'waitingForHelp',message:'City? Shift: morning or evening?'});
+      take = options.takeUserGuidance;
+      await completed;
+      return {success:true,reply:'Done',execution:[]};
+    });
+    const task = handleChatInput('Inspect two classes',fixture.tab.id);
+    try {
+      await vi.waitFor(() => expect(fixture.tab.messages.find(m => m.surface?.form)).toBeTruthy());
+      const id = fixture.tab.messages.find(m => m.surface?.form).surface.id;
+      const prose = (text:string,entries:unknown[]) => {
+        sidecar.planWithProvider.mockResolvedValueOnce('{"route":"guidance"}').mockResolvedValueOnce(JSON.stringify({entries,redirect:false}));
+        return handleChatInput({interactionId:id,text},fixture.tab.id);
+      };
+      await prose('I live in Recife',[{id:'field_0',quote:'in Recife',value:'Recife'}]);
+      expect(take()).toEqual([]);
+      expect(fixture.tab.messages.at(-1).text).toMatch(/Shift/);
+      expect(fixture.tab.messages.at(-1).text).not.toMatch(/City/);
+      expect(fixture.tab.messages.find(m=>m.surface?.form)?.surface.formDraft).toEqual({field_0:'Recife'});
+      const action = {name:'submitForm',surfaceId:id,sourceComponentId:'root',timestamp:new Date().toISOString(),
+        context:{values:{field_0:'Recife',field_1:'option_1'}}};
+      const input = {interactionId:id,text:'submit',surfaceEvent:{version:'1.0',action}};
+      const results = await Promise.all([prose('after work please',[{id:'field_1',quote:'after work',value:'evening'}]), handleChatInput(input,fixture.tab.id)]);
+      expect(results.filter(result => result.success)).toHaveLength(1);
+      expect(take()).toEqual(['City = Recife\nShift = evening']);
+      expect((await handleChatInput(input,fixture.tab.id)).success).toBe(false);
+    } finally { finish(); await task; }
+  });
+
   it('keeps the user-selected source identities on a follow-up during an active comparison', async () => {
     const {sidecar} = await installProductionChatHarness('pending');
     let ready!:()=>void, finish!:()=>void;
@@ -262,7 +299,7 @@ describe('production browser task through chat', () => {
     fixture.run.mockImplementationOnce(async options=>{
       await options.onTaskStarted('comparison-task');
       sidecar.planWithProvider.mockResolvedValueOnce('{"fields":["Hours"],"facts":[]}');
-      for (const title of ['Physics','Arts']) options.deps.progress({type:'sourceRead',title,partial:false,
+      for (const title of ['Physics','Arts']) options.deps.progress({type:'sourceRead',title,partial:false,total:3,
         url:'https://example.test/'+title,excerpt:'Public course schedule for '+title});
       take=options.takeUserGuidance; ready(); await completed;
       return {success:true,reply:'Done',execution:[]};
@@ -274,8 +311,18 @@ describe('production browser task through chat', () => {
       expect(surface.sources.map((source:any)=>source.title)).toEqual(['Arts','Physics']);
       const selection={surfaceId:surface.id,ids:surface.sources.map((source:any)=>source.id)};
       expect((await handleChatInput({text:'Find exercises',selection:{...selection,ids:[crypto.randomUUID()]}},fixture.tab.id)).success).toBe(false);
+      sidecar.planWithProvider.mockResolvedValueOnce('{"route":"status"}');
+      await handleChatInput('How is it going?',fixture.tab.id);
+      expect(fixture.tab.messages.at(-1).text).toContain('2 / 3');
+      const statusEntry = fixture.tab.messages.at(-1);
       sidecar.planWithProvider.mockResolvedValueOnce('{"route":"guidance"}');
       await handleChatInput({text:'Find exercises',selection},fixture.tab.id);
+      sidecar.planWithProvider.mockResolvedValueOnce('{"fields":["Hours"],"facts":[]}');
+      fixture.run.mock.calls[0][0].deps.progress({type:'sourceRead',title:'Third',url:'https://example.test/Third',
+        excerpt:'Observed after the question',partial:false,total:3});
+      expect(surface.progress).toEqual({read:3,total:3});
+      expect(fixture.tab.messages).toContain(statusEntry);
+      expect(statusEntry.text).toContain('2 / 3');
       const [guidance]=take();
       expect(guidance).toContain('Find exercises');
       expect(guidance).toContain('https://example.test/Arts');

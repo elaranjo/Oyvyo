@@ -78,7 +78,7 @@ const AGENT_RESPONSE_FIELDS: Record<string, readonly string[]> = {
   agent_permission_resolved: ['authorized', 'state', 'reason'], agent_action_discarded: ['state'],
   agent_action_result_accepted: ['state'], agent_effect_assessment_accepted: ['correlation', 'state'],
   agent_completion_assessed: ['correlation', 'completed', 'status', 'state'],
-  agent_help_required: ['message', 'state'], agent_suspended: ['state'],
+  agent_help_required: ['message', 'dependency', 'state'], agent_suspended: ['state'],
   agent_resumed: ['state', 'objective_revision', 'observation_generation', 'terminal_binding'], agent_rejected: ['code', 'message'],
 };
 
@@ -317,7 +317,7 @@ export interface SidecarAgentState {
 
 export type SidecarTaskDecision =
   | { kind: 'action'; recovery?: SidecarRecoveryContext; visualComparisonHint?: 'before_after' | 'structured_or_current' | 'uncertain'; action: SidecarAction; typedExpectation?: BoundEffectExpectation; expectedOutcome?: string; objectiveRevision: number; profileId: string; tabId: string; pageOrigin: string; observedAtMs: number; observationFingerprint: string; generation: number; latencyMs: number; risk: SidecarActionRisk; permission: SidecarPermissionDecision }
-  | { kind: 'help'; recovery?: SidecarRecoveryContext; message: string; state: SidecarAgentState }
+  | { kind: 'help'; dependency?:string; recovery?: SidecarRecoveryContext; message: string; state: SidecarAgentState }
   | { kind: 'suspended'; recovery?: SidecarRecoveryContext; state: SidecarAgentState };
 
 export type SidecarEffectStatus = 'confirmed' | 'not_confirmed' | 'uncertain';
@@ -2100,7 +2100,7 @@ export class RustSidecarClient {
       if (typeof result.payload?.message !== 'string' || !this.isTaskState(result.payload?.state, taskId) || result.payload.state.status !== 'WaitingForHelp') {
         throw new Error('Rust sidecar returned an invalid recovery-help state');
       }
-      return { kind: 'help', recovery: this.getTaskRecoveryContext(taskId), message: result.payload.message, state: result.payload.state };
+      return { kind: 'help', dependency:result.payload.dependency, recovery: this.getTaskRecoveryContext(taskId), message: result.payload.message, state: result.payload.state };
     }
     if (result?.type === 'agent_suspended') {
       if (!this.isTaskState(result.payload?.state, taskId) || result.payload.state.status !== 'Suspended' ||

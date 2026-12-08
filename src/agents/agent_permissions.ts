@@ -51,6 +51,8 @@ export interface PermissionRequest {
 
 export interface ReviewField { label: string; value?: string }
 export interface PermissionApprovalMetadata {
+  reviewId?:string;
+  reviewDestination?:string;
   /** Display-safe observation. Protected fields have no value. */
   reviewFields?: ReviewField[];
   risk?: CommandRisk;
@@ -284,7 +286,7 @@ export class PermissionManager {
   public requestDecision(command: ActionCommand, context?: PermissionContext, metadata: PermissionApprovalMetadata = {}): Promise<ConsentResult> {
     const abortOutcome = () => metadata.signal?.reason === 'invalidated' ? 'invalidated' : 'cancelled';
     if (metadata.signal?.aborted) return Promise.resolve(consentResult(abortOutcome()));
-    const id = `permission-${Date.now()}-${Math.random().toString(36).slice(2, 10)}`;
+    const id = metadata.reviewId ?? `permission-${Date.now()}-${Math.random().toString(36).slice(2, 10)}`;
     const risk = metadata.risk ?? classifyCommand(command, context);
     const request: PermissionRequest = {
       id,

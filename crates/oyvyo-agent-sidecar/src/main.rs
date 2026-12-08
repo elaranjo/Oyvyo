@@ -1225,6 +1225,7 @@ fn wait_for_agent_help(task: &mut AgentTask, message: String) -> Response {
         }
     }
     Response::AgentHelpRequired {
+        dependency: task.human_assistance_witness.as_ref().expect("eligible assistance witness").dependency.clone(),
         message,
         state: task.core.state(),
     }
@@ -15959,7 +15960,7 @@ mod tests {
             drop(captured);
             if mode == "human" {
                 assert!(
-                    matches!(&response,Response::AgentHelpRequired {message,state} if message=="Qual opção de entrega você prefere?\nAs duas opções estão disponíveis. Com a escolha, vou preparar a entrega." && state.step_count==0),
+                    matches!(&response,Response::AgentHelpRequired {message,state,..} if message=="Qual opção de entrega você prefere?\nAs duas opções estão disponíveis. Com a escolha, vou preparar a entrega." && state.step_count==0),
                     "{response:?}"
                 );
                 let task = &service.tasks["assist"];

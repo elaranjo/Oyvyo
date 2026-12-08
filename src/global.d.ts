@@ -119,6 +119,7 @@ declare global {
             onChatAttachmentProgress?: (callback:(progress:import('./attachments/contracts').AttachmentProgress)=>void)=>()=>void;
             reviewChatAttachments: (verify?: boolean) => Promise<import('./attachments/contracts').AttachmentReviewResult>;
             setAttachmentPdfMode: (id: string, mode: 'text' | 'visual') => Promise<boolean>;
+            chatMedia:(id:string,load:boolean) => Promise<boolean | {mime:string;bytes:Uint8Array<ArrayBuffer>} | undefined>;
             listChatAttachments: () => Promise<import('./attachments/contracts').AttachmentInfo[]>;
             removeChatAttachment: (id: string) => Promise<boolean>;
             sendChat: (input: ChatInput) => Promise<{ success: boolean; error?: string; queued?: boolean }>;

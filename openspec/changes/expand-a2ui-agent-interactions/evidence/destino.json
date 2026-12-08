@@ -1,0 +1,72 @@
+{
+  "turns": [
+    {
+      "role": "user",
+      "text": "Envie a inscrição na turma Noturna que já está selecionada no formulário. Peça autorização antes de enviar."
+    },
+    {
+      "kind": "effect",
+      "role": "assistant",
+      "text": "Preparei o formulário para envio."
+    },
+    {
+      "kind": "review",
+      "role": "assistant",
+      "text": "Confira os valores observados antes de autorizar a ação.\nDestino · http://127.0.0.1:65469/enrol\nturma · Noturna"
+    },
+    {
+      "kind": "decision",
+      "role": "assistant",
+      "text": "O pedido para Enviar inscrição perdeu a validade."
+    },
+    {
+      "kind": "effect",
+      "role": "assistant",
+      "text": "Preparei o formulário para envio."
+    },
+    {
+      "kind": "review",
+      "role": "assistant",
+      "text": "Confira os valores observados antes de autorizar a ação.\nDestino · http://127.0.0.1:65469/enrol → http://127.0.0.1:65469/updated-enrol"
+    },
+    {
+      "kind": "decision",
+      "role": "assistant",
+      "text": "Você autorizou a ação em Enviar inscrição."
+    },
+    {
+      "role": "assistant",
+      "text": "Estou escolhendo o próximo passo."
+    }
+  ],
+  "requests": [
+    "intent",
+    "completion",
+    "planner click 3",
+    "planner click 3"
+  ],
+  "events": [
+    {
+      "scenario": "destination",
+      "prompts": [
+        {
+          "id": "3b765b9d-b6d8-4ec9-a4e4-6ef6aeb6b7db",
+          "taskId": "task-1796724771603-oh2jv4",
+          "pageGeneration": 1,
+          "currentUrl": "http://127.0.0.1:65469/course/2"
+        },
+        {
+          "id": "da988689-5367-4f30-9c14-8959aadef8e3",
+          "taskId": "task-1796724771603-oh2jv4",
+          "pageGeneration": 2,
+          "currentUrl": "http://127.0.0.1:65469/course/2"
+        }
+      ],
+      "staleApprovalAccepted": false,
+      "siteSubmissions": 1
+    }
+  ],
+  "receipts": [
+    "Noturna"
+  ]
+}

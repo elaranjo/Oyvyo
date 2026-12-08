@@ -72,7 +72,9 @@ export function validateChatPayload(payload: unknown): { valid: boolean; error?:
     if (obj.surfaceEvent !== undefined) {
       try {
         if (!interactionId || obj.attachmentIds || !obj.surfaceEvent || typeof obj.surfaceEvent !== 'object' ||
-            JSON.stringify(obj.surfaceEvent).length > 4096) return {valid:false,error:'INVALID_INTERACTION'};
+            ((obj.surfaceEvent as {action?:{name?:unknown}}).action?.name === 'submitForm' &&
+             (obj.surfaceEvent as {action?:{surfaceId?:unknown}}).action?.surfaceId !== interactionId) ||
+            JSON.stringify(obj.surfaceEvent).length > 16384) return {valid:false,error:'INVALID_INTERACTION'};
       } catch { return {valid:false,error:'INVALID_INTERACTION'}; }
       surfaceEvent = obj.surfaceEvent;
     }

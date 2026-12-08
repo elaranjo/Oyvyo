@@ -728,6 +728,7 @@ pub enum Response {
         state: AgentRuntimeState,
     },
     AgentHelpRequired {
+        dependency: String,
         message: String,
         state: AgentRuntimeState,
     },

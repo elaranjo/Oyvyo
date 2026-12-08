@@ -1,9 +1,13 @@
 import React, { createContext, useContext, useEffect, useRef, useState } from 'react';
 import { A2uiSurface, createComponentImplementation, type ReactCatalogComponent } from '@a2ui/react';
-import { ButtonApi, ColumnApi, TextApi } from '@a2ui/web_core/catalogs/basic/v1';
+import { ButtonApi, ColumnApi, TextApi, ListApi, CardApi, RowApi, TabsApi } from '@a2ui/web_core/catalogs/basic/v1';
 import { Catalog, MessageProcessor, AgentToRendererMessageSchema, ActionMessageSchema,
   type SurfaceModel } from '@a2ui/web_core/v1_0';
 import { allowsChatEnvelope, chatCatalogId, type ChatSurface, type ChatSurfaceAction } from '../../agents/chat_surface.js';
+
+import { useTranslation } from '../i18n.js';
+import { EvidenceMedia } from './EvidenceMedia.js';
+import { QuestionForm } from './QuestionForm.js';
 
 const text = createComponentImplementation(TextApi, ({ props }) => <span>{props.text}</span>);
 const column = createComponentImplementation(ColumnApi, ({ props, buildChild }) =>
@@ -28,6 +32,7 @@ const sourceReference = createComponentImplementation({name:'SourceReference',sc
     <details><summary>{scope.evidence}</summary><blockquote>{item.excerpt}</blockquote>
       <button type="button" className="btn btn-secondary" onClick={() => void window.electronBrowser?.createTab(item.url,{activation:'background'})}>{scope.open} · {new URL(item.url).hostname}</button>
     </details>
+    {item.media?.map(ref => <EvidenceMedia key={ref.id} item={ref}/>)}
   </article>;
 });
 const reviewField = createComponentImplementation({name:'ReviewField',schema:TextApi.schema}, ({props,context}) => {
@@ -43,7 +48,49 @@ const reviewField = createComponentImplementation({name:'ReviewField',schema:Tex
     <button type="submit" className="btn btn-secondary" disabled={!value.trim() || value === field.value}>{scope.revise}</button>
   </form>;
 });
-const catalog = new Catalog<ReactCatalogComponent>(chatCatalogId, '1.0', [text, column, button, sourceReference, reviewField], []);
+const questionForm = createComponentImplementation({name:'QuestionForm',schema:TextApi.schema}, ({context}) => {
+  const scope = useContext(SourceContext);
+  return scope?.surface.form ? <QuestionForm fields={scope.surface.form} accepted={scope.surface.formDraft} submit={values =>
+    void context.dispatchAction({event:{name:'submitForm',context:{values}}})}/> : null;
+});
+const row = createComponentImplementation(RowApi,({props,buildChild}) =>
+  <div className="chat-result-row">{Array.isArray(props.children) && props.children.map(child =>
+    typeof child === 'string' && <span key={child}>{buildChild(child)}</span>)}</div>);
+const list = createComponentImplementation(ListApi,({props,buildChild}) =>
+  <ul className="chat-result-list">{Array.isArray(props.children) && props.children.map(child =>
+    typeof child === 'string' && <li key={child}>{buildChild(child)}</li>)}</ul>);
+const card = createComponentImplementation(CardApi,({props,buildChild}) => <div className="chat-result-card">{buildChild(props.child)}</div>);
+const tabs = createComponentImplementation(TabsApi,({props,buildChild}) => {
+  const [active,setActive] = useState('sources');
+  const group = React.useId();
+  const {t} = useTranslation();
+  return <><div role="tablist" className="chat-result-tabs">{props.tabs.map((tab,i) => {
+    const title = String(tab.title);
+    const selected = active === title;
+    return <button className="btn btn-secondary" role="tab" id={group+title} aria-selected={selected}
+      aria-controls={group+'panel'} tabIndex={selected ? 0 : -1} key={title} onClick={() => setActive(title)}
+      onKeyDown={e => {
+        const next = {ArrowRight:(i+1)%3,ArrowLeft:(i+2)%3,Home:0,End:2}[e.key];
+        if (next === undefined) return;
+        e.preventDefault();
+        const title = String(props.tabs[next].title);
+        setActive(title);document.getElementById(group+title)?.focus();
+      }}>{t(('chat.results.'+title) as Parameters<typeof t>[0])}</button>;
+  })}</div><div role="tabpanel" id={group+'panel'} aria-labelledby={group+active}>
+    {buildChild(props.tabs.find(tab => tab.title === active)!.child)}</div></>;
+});
+const resultsText = createComponentImplementation({name:'ResultsText',schema:TextApi.schema},({props}) => {
+  const scope = useContext(SourceContext);
+  const {t} = useTranslation();
+  if (!scope) return null;
+  const sources = scope.surface.sources ?? [];
+  const count = scope.surface.progress ?? {read:sources.length};
+  return props.text === 'summary' ? <div><strong>{t('chat.results.read')} · {count.read}{count.total ? ' / '+count.total : ''}</strong>
+    <ul>{sources.map(source => <li key={source.id}>{source.title}</li>)}</ul></div> :
+    <div>{scope.surface.fields?.length ? scope.surface.fields.map(field => <section key={field}><strong>{field}</strong>
+      <dl>{sources.map(source => <React.Fragment key={source.id}><dt>{source.title}</dt><dd>{source.facts?.[field] ?? scope.unknown}</dd></React.Fragment>)}</dl></section>) : scope.unknown}</div>;
+});
+const catalog = new Catalog<ReactCatalogComponent>(chatCatalogId, '1.0', [text, column, button, sourceReference, reviewField, questionForm, row, list, card, tabs, resultsText], []);
 
 interface Props {
   presentation: ChatSurface;

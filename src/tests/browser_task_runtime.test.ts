@@ -859,6 +859,103 @@ describe("Rust sidecar browser task integration", () => {
     expect(sidecar.updateTaskObjective).not.toHaveBeenCalled();
   });
 
+  it.each([true,false])('binds observed media only to a public capture, private=%s',async protectedPage => {
+    const f = setup([{...finish,value:'Visible result'}]);
+    f.setPage('Visible result',protectedPage ? [{name:'password',type:'password',value:'private-fixture'}] : []);
+    const manager = f.deps.browserManager!;
+    const original = manager.evaluateAgent!.bind(manager);
+    const item = {kind:'image',url:'https://example.com/observed.png',description:'Public timetable'};
+    manager.evaluateAgent = (async (expression:string) => {
+      const value = await original(expression);
+      return expression === TASK_OBSERVATION ? {...value as object,media:[item]} : value;
+    }) as typeof manager.evaluateAgent;
+    const updates = vi.fn();
+    await runBrowserTask({browserScope:{profileId:'profile-test',tabId:'tab-test'},
+      instruction:'Read the result',actionPlannerModel:'model',reasoning:f.reasoning,sidecar:f.sidecar,deps:f.deps,onSourceMedia:updates});
+    expect(updates).toHaveBeenCalledWith('https://example.com',expect.any(String),protectedPage ? undefined : [item]);
+    expect(JSON.stringify(vi.mocked(f.sidecar.observeTask).mock.calls)).not.toContain('observed.png');
+  });
+
+  it('continues through an observed public alternative and credits only the accessible result',async () => {
+    const url='https://another.example/course';
+    const f=setup([{action:'click',target_id:20,thought:'Open the observed public alternative'},
+      {...finish,value:'Six hours weekly'}]);
+    f.setPage('Login required. Public course index.');
+    f.setMarks([{id:20,tagName:'A',role:'link',text:'Public course index',rect:{x:1,y:1,width:220,height:24},
+      center:{x:110,y:13},interactionContext:{document_origin:'https://example.com',destination:url,active:false}}]);
+    f.execute.mockImplementation(async (command:any) => {
+      expect(command).toMatchObject({type:'clickId',data:{id:20}});
+      f.navigate(url);f.setPage('Six hours weekly');f.setMarks([]);
+    });
+    (f.sidecar.nextTaskAction as any).mockResolvedValueOnce({kind:'help',message:'Verify access',dependency:'authentication'});
+    let pending=false;
+    f.deps.progress=vi.fn((event:any)=>{if(event.type==='waitingForHelp')pending=true;});
+    const outcome=await runBrowserTask({browserScope:{profileId:'profile-test',tabId:'tab-test'},
+      instruction:'Find a course with six hours weekly',webContentOnly:true,actionPlannerModel:'model',
+      sessionEvidence:{sourceCatalog:[{title:'Public course index',url}]},reasoning:testReasoning,sidecar:f.sidecar,deps:f.deps,
+      takeUserGuidance:()=>{if(!pending)return [];pending=false;return ['Continuar com as fontes públicas disponíveis'];}});
+    expect(outcome.success,outcome.reply).toBe(true);
+    expect(outcome.reply).toContain('Six hours weekly');
+    expect(outcome.reply).toContain('Cobertura parcial');
+    expect(f.sidecar.updateTaskObjective).not.toHaveBeenCalled();
+  });
+
+  it.each(['public_sources','skip_source'] as const)('preserves the objective and reports excluded coverage for %s',async path => {
+    const {assistanceLabels} = await import('../core/assistance_choices.js');
+    const f = setup([{...finish,value:'Visible result'}]);
+    f.setPage('Login required');
+    (f.sidecar.nextTaskAction as any).mockResolvedValueOnce({kind:'help',message:'Verify access',dependency:'authentication'});
+    let pending = false;
+    f.deps.progress = vi.fn((event:any) => {
+      if (event.type === 'waitingForHelp') {
+        expect(event.assistance.paths).toContain(path);
+        pending = true;
+      }
+    });
+    const outcome = await runBrowserTask({browserScope:{profileId:'profile-test',tabId:'tab-test'},
+      instruction:'Find courses with six hours a week',webContentOnly:true,actionPlannerModel:'model',
+      sessionEvidence:{sourceCatalog:[{url:'https://another.example/course',title:'Other course'}]},
+      reasoning:f.reasoning,sidecar:f.sidecar,deps:f.deps,takeUserGuidance:() => {
+        if (!pending) return [];
+        pending = false;
+        return [assistanceLabels[path]];
+      }});
+    expect(outcome.reply).toContain('Cobertura parcial');
+    expect(outcome.reply).toContain('https://example.com');
+    expect(outcome.success).toBe(false);
+    expect(f.sidecar.updateTaskObjective).not.toHaveBeenCalled();
+    expect(f.sidecar.setTaskStrategy).toHaveBeenCalledWith(expect.any(String),expect.stringContaining('Keep the original criteria'));
+  });
+
+  it('reobserves after login and offers help again while access is still blocked',async () => {
+    const f = setup([{...finish,value:'Visible result'}]);
+    f.setPage('Login required');
+    const help = {kind:'help',message:'Verify access on the page.',dependency:'authentication'};
+    (f.sidecar.nextTaskAction as any).mockResolvedValueOnce(help).mockResolvedValueOnce(help);
+    let pending = false, waits = 0;
+    f.deps.progress = vi.fn((event:any) => {
+      if (event.type === 'waitingForHelp') {
+        expect(event.assistance.paths).toEqual(['reobserve']);
+        waits++;
+        pending = true;
+      }
+    });
+    const outcome = await runBrowserTask({browserScope:{profileId:'profile-test',tabId:'tab-test'},
+      instruction:'Read the visible result',actionPlannerModel:'model',reasoning:f.reasoning,sidecar:f.sidecar,deps:f.deps,
+      takeUserGuidance:() => {
+        if (!pending) return [];
+        pending = false;
+        if (waits === 2) f.setPage('Visible result');
+        return ['Já entrei, verificar novamente'];
+      }});
+    expect(outcome.success,outcome.reply).toBe(true);
+    expect(waits).toBe(2);
+    expect(vi.mocked(f.sidecar.observeTask).mock.calls.length).toBeGreaterThanOrEqual(3);
+    expect(new Set(vi.mocked(f.sidecar.observeTask).mock.calls.map(([task]) => task)).size).toBe(1);
+    expect(f.sidecar.resumeTask).not.toHaveBeenCalled();
+    expect(f.sidecar.updateTaskObjective).not.toHaveBeenCalled();
+  });
+
   it("resumes from user guidance when goal classification fails without spending another external retry", async () => {
     const { sidecar, deps, setPage } = setup([{ ...finish, value: "Visible result" }]);
     setPage("Visible result");

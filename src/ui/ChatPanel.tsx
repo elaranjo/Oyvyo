@@ -402,6 +402,7 @@ export const ChatPanel: React.FC<ChatPanelProps> = ({
                     <dt>{t('chat.failure.next')}</dt><dd>{t(`chat.failure.next.${msg.failureDiagnostic.nextStep}`)}</dd>
                   </dl>
                 </details> : null}
+                {msg.surface?.form && <RecoveredMessageBody messageId={msg.id} body={body} delivery={msg.recoveredDelivery}/>}
                 {msg.surface && (!msg.surface.review || msg.surface.id === openQuestion) && <SurfaceFallback key={msg.surface.id} text={body === msg.surface.fallback ? '' : msg.surface.fallback}><React.Suspense fallback={<p>{msg.surface.fallback}</p>}>
                   <ChatSurfaceView presentation={msg.surface}
                     labels={{evidence:t('chat.source.evidence'),open:t('chat.source.open'),unknown:t('chat.source.unknown'), revise:t('chat.review.revise'),masked:t('chat.review.masked')}}
@@ -413,13 +414,13 @@ export const ChatPanel: React.FC<ChatPanelProps> = ({
                         return {surfaceId,ids:ids.includes(id) ? ids.filter(value => value !== id) : [...ids,id]};
                       });
                     }} active={Boolean(openQuestion && (msg.surface.id === openQuestion || msg.interactionId === openQuestion))} onAction={action => {
-                    const answer = action.name === 'revise' ? t('chat.review.revise') : msg.surface?.answers?.[action.sourceComponentId];
-                    if (openQuestion && action.surfaceId === msg.surface?.id && ['answer','revise'].includes(action.name) && typeof answer === 'string') {
+                    const answer = action.name === 'submitForm' ? t('chat.form.submit') : action.name === 'revise' ? t('chat.review.revise') : msg.surface?.answers?.[action.sourceComponentId];
+                    if (openQuestion && action.surfaceId === msg.surface?.id && ['answer','revise','submitForm'].includes(action.name) && typeof answer === 'string') {
                       void onSendMessage({text:answer, interactionId:openQuestion, surfaceEvent:{version:'1.0', action}});
                     }
                   }}/>
                 </React.Suspense></SurfaceFallback>}
-                <RecoveredMessageBody messageId={msg.id} body={body} delivery={msg.recoveredDelivery}/>
+                {!msg.surface?.form && <RecoveredMessageBody messageId={msg.id} body={body} delivery={msg.recoveredDelivery}/>}
               </div>
             );
           })}

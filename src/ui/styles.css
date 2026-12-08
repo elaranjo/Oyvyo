@@ -2930,3 +2930,16 @@ input:checked + .slider:before {
 [data-chat-surface] .btn-secondary { background: var(--surface-warm); border-color: var(--border-accent); }
 [data-chat-surface] .btn-secondary:enabled:hover { background: var(--accent-soft); border-color: var(--accent); }
 [data-chat-surface] .btn:disabled { opacity: .6; cursor: default; }
+
+.chat-question-form fieldset { min-width: 0; border: 0; margin: 0; padding: 0; }
+.chat-question-form legend { font-weight: 600; margin-bottom: var(--space-1); }
+.chat-question-form label.chat-choice { display: flex; align-items: center; gap: var(--space-2); font-weight: normal; }
+.chat-question-form input { accent-color: var(--accent); }
+.chat-question-form small { display: block; margin-top: var(--space-1); }
+.chat-question-form [role="alert"] { color: var(--danger); }
+.chat-question-form [aria-invalid="true"] { border-color: var(--danger); }
+.chat-result-list { list-style: none; padding: 0; margin: 0; }
+.chat-result-tabs,.chat-result-row { display: flex; flex-wrap: wrap; gap: var(--space-1); }
+.chat-result-tabs [aria-selected=true] { border-color: var(--accent); }
+.chat-evidence-media { margin: var(--space-2) 0; overflow-wrap: anywhere; }
+.chat-evidence-media :is(img,canvas,video,audio) { display: block; max-width: 100%; }

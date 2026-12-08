@@ -190,6 +190,7 @@ export function createPreloadApi(ipcRenderer: IpcRendererApi, allowSmokeDiagnost
   },
   reviewChatAttachments: (verify = false) => ipcRenderer.invoke('agent-review-attachments', verify),
   setAttachmentPdfMode: (id: string, mode: 'text' | 'visual') => ipcRenderer.invoke('agent-attachment-pdf-mode', id, mode),
+  chatMedia:(id:string,load:boolean) => ipcRenderer.invoke('agent-chat-media',id,load),
   listChatAttachments: () => ipcRenderer.invoke('agent-list-attachments'),
   removeChatAttachment: (id: string) => ipcRenderer.invoke('agent-remove-attachment', id),
   sendChat: (input: ChatInput) => ipcRenderer.invoke('agent-send-chat', input),

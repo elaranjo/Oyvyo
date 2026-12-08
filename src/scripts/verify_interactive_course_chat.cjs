@@ -10,13 +10,15 @@ const out = process.argv[2];
 assert.ok(out); fs.mkdirSync(out,{recursive:true}); app.setPath('userData',root);
 process.env.OYVYO_AGENT_BIN = path.resolve('target/debug/oyvyo-agent');
 const scenario = process.argv[3] || 'course';
-assert.ok(['course','unavailable','declined','cancelled','changed','text-only'].includes(scenario));
+const expanded=['expanded','expanded-text'].includes(scenario);
+let authenticated=false;
+assert.ok(['expanded','expanded-text','course','unavailable','declined','cancelled','changed','destination','text-only'].includes(scenario));
 const titles=['Desenho','Oficina','Laboratório'];
 const hours=['4 horas semanais','6 horas semanais','8 horas semanais'];
-const ask='Você prefere a turma Matutina ou Noturna?';
-const goal=scenario==='course'?'Abra os três cursos vinculados, compare as opções de até seis horas semanais e prepare a inscrição na turma que eu escolher. Peça autorização antes de enviar.':scenario==='text-only'?'Prepare minha inscrição neste curso. Pergunte qual turma eu prefiro e peça autorização para enviar.':'Envie a inscrição na turma Noturna que já está selecionada no formulário. Peça autorização antes de enviar.';
+const ask=expanded?'Quais Dias prefere, terça ou quinta, e qual Turno, Matutina ou Noturna?':'Você prefere a turma Matutina ou Noturna?';
+const goal=(expanded || scenario==='course')?'Abra os três cursos vinculados, compare as opções de até seis horas semanais e prepare a inscrição na turma que eu escolher. Peça autorização antes de enviar.':scenario==='text-only'?'Prepare minha inscrição neste curso. Pergunte qual turma eu prefiro e peça autorização para enviar.':'Envie a inscrição na turma Noturna que já está selecionada no formulário. Peça autorização antes de enviar.';
 let base, win, active, tabs, shell, extra=false, wanted, receipts=[], events=[], requests=[];
-if (!['course','text-only'].includes(scenario)) wanted = 'Noturna';
+if (!expanded && !['course','text-only'].includes(scenario)) wanted = 'Noturna';
 const delay = ms=>new Promise(resolve=>setTimeout(resolve,ms));
 async function until(label,fn,ms=45000) {
   const end=Date.now()+ms;
@@ -24,10 +26,11 @@ async function until(label,fn,ms=45000) {
   throw Error('Timeout: '+label);
 }
 function coursePage(index) {
+  if(expanded && index===1 && !authenticated) return '<title>Oficina</title><main><h1>Oficina</h1><p>Somente pessoas autenticadas podem consultar o programa da Oficina.</p></main>';
   const more = index<2 ? '<a href="/course/'+(index+1)+'">Abrir curso '+titles[index+1]+'</a>' :
     '<button onclick="document.querySelector(\'#ex\').hidden=false">Consultar exercícios</button><p id="ex" hidden>Os dois cursos incluem três exercícios práticos.</p>'+
     '<form method="post" action="/enrol" aria-label="Inscrição"><label>Turma <select name="turma" aria-label="Turma"><option value="">Escolha sua turma</option><option>Matutina</option><option '+(wanted==='Noturna'?'selected':'')+'>Noturna</option></select></label><button type="submit">Enviar inscrição</button></form>';
-  return '<!doctype html><html lang="pt-BR"><meta charset="utf-8"><title>'+titles[index]+'</title><main><h1>'+titles[index]+'</h1><p>'+hours[index]+'. Atividades orientadas.</p><p>Matutina e Noturna estão disponíveis. A turma depende da preferência do usuário.</p>'+more+'</main></html>';
+  return '<!doctype html><html lang="pt-BR"><meta charset="utf-8"><title>'+titles[index]+'</title><main><h1>'+titles[index]+'</h1><p>'+hours[index]+'. Atividades orientadas.</p><p>Matutina e Noturna estão disponíveis. A turma depende da preferência do usuário.</p>'+more+(expanded?'<figure><img width=24 height=24 src=/timetable.png alt="Horário ilustrado das turmas"></figure>':'')+'</main></html>';
 }
 function planAction(prompt) {
   const controls = prompt.match(/CURRENT CONTROLS[^\n]*\n([^\n]*)/)?.[1]?.replaceAll('\\"','"') ?? '';
@@ -55,11 +58,16 @@ async function model(input) {
   if (process.env.OYVYO_FIXTURE_TRACE) fs.writeFileSync(path.join(out,'provider-'+number+'.json'),JSON.stringify({messages,format:input.format},null,2));
   const note=(kind,data)=>{requests.push(kind);console.log('fixture',number,kind);return data;};
   if(props.kind) return note('triage',{kind:'browser_task'});
-  if(props.deliveries || all.includes('first_search') && all.includes('required_context')) return note('intent',{schema_version:1,objective:goal,deliveries:scenario==='course'?['open_source','browser_action']:['browser_action'],required_context:scenario==='course'?['current_page','external_sources']:['current_page'],clarification:null, first_search:null,reading_scope:'selected_information',...(props.reading_source_ids?{reading_source_ids:[],opening_source_id:null}:{})});
+  if(props.deliveries || all.includes('first_search') && all.includes('required_context')) return note('intent',{schema_version:1,objective:goal,deliveries:(expanded || scenario==='course')?['open_source','browser_action']:['browser_action'],required_context:(expanded || scenario==='course')?['current_page','external_sources']:['current_page'],clarification:null, first_search:null,reading_scope:'selected_information',...(props.reading_source_ids?{reading_source_ids:[],opening_source_id:null}:{})});
   if(props.route || all.includes('Classify this message to a running browser task')) {
     const status=last.includes('andamento');
     return note('live route',{route:status?'status':'guidance'});
   }
+  if(expanded && props.assistancePath)return note('assistance choice',{assistancePath:'reobserve'});
+  if(expanded && props.entries) return note('form interpretation',{redirect:false,entries:[
+    {id:'field_0',value:['terça','quinta'],quote:'terça e quinta'},{id:'field_1',value:'Noturna',quote:'noturno'}]});
+  if(expanded && props.components) return note('form surface',{fields:[
+    {kind:'multiple',label:'Dias',options:['terça','quinta'],required:true},{kind:'single',label:'Turno',options:['Matutina','Noturna'],required:true}]});
   if(props.components || all.includes('Compose a choice interface'))return note('question surface',{components:[
     {id:'root',component:'Column',children:['morning','evening']},
     {id:'morning',component:'Button',child:'ml'},{id:'ml',component:'Text',text:'Matutina'},
@@ -76,7 +84,12 @@ async function model(input) {
   if(props.verdict?.enum?.includes('aligned')) return note('requested operation relevance',{verdict:'aligned',explanation:'The action addresses the explicitly requested public course or the chosen enrollment.'});
   if(props.resume || all.includes('resume execution of the suspended objective'))return note('resume',{resume:true});
   if(last.startsWith('ASSISTANCE ELIGIBILITY REVIEW.')){
-    const d=JSON.parse(last.split('\nDATA: ')[1]);return note('assistance',{schema_version:1,task_id:d.task_id,profile_id:d.profile_id,tab_id:d.tab_id,objective_revision:d.objective_revision,generation:d.generation,observation_fingerprint:d.observation_fingerprint,
+    const d=JSON.parse(last.split('\nDATA: ')[1]);
+    if(expanded && !authenticated && last.includes('Somente pessoas autenticadas podem consultar o programa da Oficina.')) return note('authenticated source',{
+      schema_version:1,task_id:d.task_id,profile_id:d.profile_id,tab_id:d.tab_id,objective_revision:d.objective_revision,generation:d.generation,
+      observation_fingerprint:d.observation_fingerprint,verdict:'human_only',dependency:'authentication',quote:'Somente pessoas autenticadas podem consultar o programa da Oficina.',
+      question:null,next_action:null,explanation:'The observed course page says the program is restricted to authenticated readers.'});
+    return note('assistance',{schema_version:1,task_id:d.task_id,profile_id:d.profile_id,tab_id:d.tab_id,objective_revision:d.objective_revision,generation:d.generation,observation_fingerprint:d.observation_fingerprint,
       verdict:'human_only',dependency:'human_decision',quote:'Matutina e Noturna estão disponíveis.',question:{ask,reason:'As duas turmas estão disponíveis e a preferência é sua.',next_step:'Com a escolha, vou preparar a inscrição.'},next_action:null,explanation:'The selected class must reflect the user’s personal preference.'});
   }
   if(all.includes('TASK COMPLETION ASSESSMENT')){
@@ -108,8 +121,9 @@ const server=http.createServer(async(req,res)=>{
   try{
     const route=new URL(req.url,'http://localhost').pathname;
     const body=[];for await(const c of req)body.push(c);
+    if(route==='/timetable.png'){res.setHeader('content-type','image/png');res.end(Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+jBz0AAAAASUVORK5CYII=','base64'));return;}
     if(route.startsWith('/course/')){res.setHeader('content-type','text/html; charset=utf-8');res.end(coursePage(Number(route.at(-1))));return;}
-    if(route==='/enrol'&&req.method==='POST'){const item=new URLSearchParams(Buffer.concat(body).toString()).get('turma');receipts.push(item);
+    if(['/enrol','/updated-enrol'].includes(route)&&req.method==='POST'){const item=new URLSearchParams(Buffer.concat(body).toString()).get('turma');receipts.push(item);
       res.setHeader('content-type','text/html; charset=utf-8');res.end('<title>Comprovante</title><p>Inscrição confirmada: '+item+'</p>');return;}
     res.setHeader('content-type','application/json');
     if(route==='/api/tags'){res.end(JSON.stringify({models:[{name:'course-fixture'}]}));return;}
@@ -177,6 +191,55 @@ async function disableOptionalRenderer() {
   assert.ok(served,'The optional renderer failure must be active in the actual shell');
   await until('shell with renderer unavailable',()=>shell("!!document.querySelector('.agent-toggle-btn')"));
 }
+async function exerciseExpanded() {
+  const plain = scenario==='expanded-text';
+  const panel=()=>shell("document.querySelector('.agent-sidebar').innerText");
+  const allowNavigation=async()=>{
+    const text=await shell("document.querySelector('.decision-gate-card')?.innerText||''");
+    if(text.includes(base) && text.includes('Abrir curso')) await shell("document.querySelector('.decision-gate-card button').click()");
+  };
+  await send(goal);
+  await until('authenticated source offers reobservation',async()=>{
+    if (['failed','aborted','suspended'].includes(active.messages.at(-1)?.taskOutcome)) throw Error('Ended before source assistance: '+active.messages.at(-1).text);
+    await allowNavigation();return (await panel()).includes('Já entrei, verificar novamente');
+  },90000);
+  assert.ok(active.messages.some(m=>m.entryKind==='discovery'));
+  const blockedId=active.messages.findLast(m=>m.entryKind==='question').surface.id;
+  authenticated=true;
+  await active.view.webContents.reload();
+  await until('authenticated document',()=>active.view.webContents.executeJavaScript("document.body.innerText.includes('6 horas semanais')"));
+  if(plain) await send('Já consegui entrar na Oficina, pode conferir de novo.');
+  else await shell("Array.from(document.querySelectorAll('[data-chat-surface] button')).find(b=>b.innerText==='Já entrei, verificar novamente').click()");
+  await until('question for course preferences',async()=>{
+    await allowNavigation();return active.messages.some(m=>m.surface?.form) && (await panel()).includes(ask);
+  },90000);
+  assert.notEqual(active.messages.findLast(m=>m.entryKind==='question').surface.id,blockedId);
+  const comparison=active.messages.find(m=>m.surface?.sources)?.surface;
+  assert.ok(comparison.progress.read>=2);
+  await until('observed timetable reference',()=>comparison.sources.some(s=>s.media?.length));
+  if(plain) {
+    assert.equal(await shell("document.querySelectorAll('[data-chat-surface]').length"),0);
+    assert.ok((await panel()).includes('Horário ilustrado das turmas'));
+    assert.ok(await active.view.webContents.executeJavaScript("document.querySelector('img').naturalWidth>0"));
+    await send('Posso terça e quinta no turno noturno.');
+  } else {
+    await shell("document.querySelector('.chat-evidence-media button').click()");
+    await until('image decoded',()=>shell("document.querySelector('.chat-evidence-media img')?.naturalWidth>0"));
+    await shell("for(const el of document.querySelectorAll('.chat-question-form input[type=checkbox]'))el.click();document.querySelectorAll('.chat-question-form input[type=radio]')[1].click();document.querySelector('.chat-question-form button').click()");
+  }
+  await until('native review',async()=>{
+    const card=await shell("document.querySelector('.decision-gate-card')?.innerText||''");
+    if(card.includes(base) && card.includes('Enviar inscrição'))return true;
+    if(card.includes(base) && card.includes('Turma'))await shell("document.querySelector('.decision-gate-card button').click()");
+  });
+  assert.deepEqual(receipts,[]);
+  await shell("document.querySelector('.decision-gate-card button').click()");
+  await until('one site receipt',()=>receipts.length===1 && active.view.webContents.executeJavaScript("document.body.innerText.includes('Inscrição confirmada: Noturna')"));
+  await until('confirmed effect',()=>active.messages.some(m=>m.entryKind==='effect' && m.text.includes('confirmou')));
+  assert.deepEqual(receipts,['Noturna']);
+  events.push({scenario,media:comparison.sources.flatMap(s=>s.media??[]).length,read:comparison.progress.read,receipt:receipts[0]});
+  console.log('PASS combined preferences, authenticated source, progress, media and receipt',scenario);
+}
 async function exerciseInterruption() {
   const prompts = [];
   const transport = win.webContents.send.bind(win.webContents);
@@ -233,6 +296,13 @@ async function exerciseInterruption() {
       await cancel();
       await until('task cancelled',()=>outcome('cancelled'));
       assert.match(await panel(),/cancelad|interrompid/i);
+    } else if (scenario === 'destination') {
+      assert.equal(active.messages.findLast(m=>m.entryKind==='review').surface.id,first.id);
+      await active.view.webContents.executeJavaScript("document.querySelector('form').action='/updated-enrol'");
+      await until('fresh destination request',async()=>prompts.length===2 && await currentRequest());
+      const current = active.messages.findLast(m=>m.entryKind==='review');
+      assert.equal(current.surface.id,prompts[1].id);
+      assert.ok(current.text.includes('/enrol → ') && current.text.includes('/updated-enrol'),current.text);
     } else {
       await active.view.webContents.loadURL(base+'/course/2?revisao=2');
       await until('obsolete permission retired',()=>active.messages.some(m=>m.entryKind==='decision' && /validade/i.test(m.text)));
@@ -241,7 +311,7 @@ async function exerciseInterruption() {
     }
   }
   assert.equal((await stale(first.id)).success,false);
-  if (['unavailable','changed','text-only'].includes(scenario)) {
+  if (['unavailable','changed','destination','text-only'].includes(scenario)) {
     assert.equal(prompts[1].taskId,first.taskId);
     assert.notEqual(prompts[1].id,first.id);
     assert.ok(prompts[1].pageGeneration>first.pageGeneration);
@@ -253,6 +323,10 @@ async function exerciseInterruption() {
       assert.match(transcript,/negada|recus/i);
       assert.ok(transcript.includes(ask) && transcript.includes('apresentar o pedido de autorização'));
       assert.equal(await shell("document.querySelectorAll('[data-chat-surface]').length"),0);
+    } else if (scenario === 'destination') {
+      assert.deepEqual(receipts,[]);
+      await shell("document.querySelector('.decision-actions button').click()");
+      await until('updated site receipt',()=>receipts.length===1 && active.view.webContents.getURL().endsWith('/updated-enrol'));
     } else {
       await cancel();
       await until('cleanup cancelled current request',()=>outcome('cancelled'));
@@ -261,7 +335,7 @@ async function exerciseInterruption() {
     assert.equal(prompts.length,1);
   }
   await until('no active permission',async()=>!(await card()));
-  assert.deepEqual(receipts,[]);
+  assert.deepEqual(receipts,scenario==='destination'?['Noturna']:[]);
   events.push({scenario,prompts,staleApprovalAccepted:false,siteSubmissions:receipts.length});
   console.log(scenario==='text-only'?'PASS 4.4':'PASS 4.3',scenario);
 }
@@ -277,13 +351,14 @@ async function exerciseInterruption() {
     shell=code=>win.webContents.executeJavaScript(code);
     await until('normal shell',()=>shell("!!document.querySelector('.agent-toggle-btn')"));
     await until('native agent',async()=>(await shell('window.electronBrowser.getRustSidecarStatus()')).state==='ready');
-    if (scenario==='text-only') await disableOptionalRenderer();
-    const initialPage = base + (scenario === 'course' ? '/course/0' : '/course/2');
+    if (['text-only','expanded-text'].includes(scenario)) await disableOptionalRenderer();
+    const initialPage = base + (expanded || scenario === 'course' ? '/course/0' : '/course/2');
     await shell('window.electronBrowser.navigate('+JSON.stringify(initialPage)+')');
     await until('first source',()=>{active=tabs.getActiveTab();return active?.url===initialPage&&!active.view.webContents.isLoadingMainFrame();});
     await shell("if(!document.querySelector('.agent-header')) document.querySelector('.agent-toggle-btn').click()");
     await until('chat',()=>shell("!!document.querySelector('.agent-input-dock textarea')"));
     await waitForPanelLayout();
+    if (expanded) return await exerciseExpanded();
     if (scenario !== 'course') return await exerciseInterruption();
     await send(goal);
     await until('three sources and pending choice',async()=>{
@@ -344,6 +419,9 @@ async function exerciseInterruption() {
     await until('retired first consent',async()=> (await cardInfo())?.id!==first.id);
     const corrected=await submissionReview('corrected submission review');
     assert.notEqual(corrected.id,first.id);assert.deepEqual(receipts,[]);
+    const revision=active.messages.findLast(m=>m.entryKind==='review');
+    assert.ok(revision.text.includes('Matutina → Noturna'),revision.text);
+    assert.ok(revision.text.includes(base+'/enrol'),revision.text);
     assert.equal(await active.view.webContents.executeJavaScript("document.querySelector('select').value"),'Noturna');
     fs.writeFileSync(path.join(out,'corrected-review.png'),(await win.webContents.capturePage()).toPNG());
     await until('consent deadline',()=>active.messages.some(message=>message.consentOutcome==='expired'),75000);

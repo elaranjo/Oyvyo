@@ -1,3 +1,6 @@
+import { isProtectedAuthUrl } from '../security/protected_auth';
+import type {ObservedMedia} from '../agents/chat_surface';
+import {assistanceOffer, assistanceLabels} from './assistance_choices';
 import { AttachmentClarification, AttachmentFieldReadback } from '../attachments/task';
 import { readRenderedText, passageMessages, passageNotesSchema } from './rendered_text_reading';
 import { readingSourceIdsSchema, selectReadingSources, type ConversationSource } from '../agents/intent_assessment';
@@ -175,12 +178,26 @@ export const TASK_OBSERVATION = `(() => {
     for(const sheet of Array.from(document.adoptedStyleSheets||[]))inspectSheet(sheet);
     for(const link of document.querySelectorAll('link[rel~="stylesheet" i]'))if(!link.sheet)stylesComplete=false;
   }catch{stylesComplete=false;}
-  return {url:location.href,title:document.title,isPdf:document.contentType==='application/pdf',text:fullText.slice(0,textEnd),fields,hasReadingControls,
+  const media = Array.from(document.querySelectorAll('img[alt],audio,video')).slice(0,24).flatMap(el=>{
+    const rect=el.getBoundingClientRect(), url=el.currentSrc || el.src || el.querySelector('source')?.src;
+    const description=el.alt || el.getAttribute('aria-label') || el.closest('figure')?.querySelector('figcaption')?.innerText || el.title;
+    if (!url || !description || !rect.width || !rect.height || el.closest('[hidden],[aria-hidden=true]')) return [];
+    let crop;
+    if (el.tagName==='IMG' && el.naturalWidth && el.naturalHeight && getComputedStyle(el).objectFit==='cover' &&
+        getComputedStyle(el).objectPosition==='50% 50%') {
+      const scale=Math.max(el.clientWidth/el.naturalWidth,el.clientHeight/el.naturalHeight);
+      const width=el.clientWidth/(scale*el.naturalWidth),height=el.clientHeight/(scale*el.naturalHeight);
+      if(scale>0 && (width<0.999 || height<0.999)) crop={x:(1-width)/2,y:(1-height)/2,width,height};
+    }
+    return [{...(crop?{crop}:{}),kind:el.tagName==='IMG'?'image':el.tagName.toLowerCase(),url,description:description.trim().slice(0,240)}];
+  });
+  return {media,url:location.href,title:document.title,isPdf:document.contentType==='application/pdf',text:fullText.slice(0,textEnd),fields,hasReadingControls,
     rawExportInspection:{schemaVersion:1,documentId:witness.documentId,mutationEpoch:witness.epoch,markup:markup.slice(0,markupEnd),sourceUtf16Units:markup.length,metadata:exportMetadata,metadataComplete:exportMetadataComplete,sensitiveMetadataComplete,stylesText:styleParts.join(String.fromCharCode(10)),stylesComplete:stylesComplete&&document.contentType!=='application/pdf'},
     documentStats:{sourceTextUnits:fullText.length,inaccessibleFrames,shadowRoots,possibleVirtualization,mutationEpoch:witness.epoch,documentId:witness.documentId,documentRoots},
     width:innerWidth,height:innerHeight,scrollY,scrollHeight:document.documentElement?.scrollHeight??0};
 })()`;
 type PageObservation = VerificationPageEvidence & { hasReadingControls?: boolean; pdfIssue?: Exclude<PdfRead['status'], 'read'>; privacy?: AgentObservationPrivacy; content?: PageContentEvidence; documentEpoch?: number; documentId?: string; documentGraph?: string };
+const mediaByObservation = new WeakMap<PageObservation,ObservedMedia[]>();
 const renderedTextByObservation = new WeakMap<PageObservation, string>();
 export type ChatPageReadEvidence = Pick<PageObservation, 'url' | 'title' | 'text' | 'fields' | 'content' | 'privacy' | 'pdfIssue' | 'hasReadingControls' | 'documentId' | 'documentEpoch'>;
 async function readAgentPage(manager: NonNullable<AssistantExecutionDeps['browserManager']>, query = '', requested = false, captureStructure?: () => Promise<PageUnderstandingSnapshot | null>, privateInputs?: AgentPrivateInputs, structureContext?: string, structureRead?: { previous: PageStructureEvidence; request: StructureReadRequest; expanded?: boolean }, readOptions?: { isCurrent: () => boolean; timeoutMs: number }, options: { remember?: boolean; allowRedactedOrigin?: boolean } = {}): Promise<PageObservation | undefined> {
@@ -188,8 +205,8 @@ async function readAgentPage(manager: NonNullable<AssistantExecutionDeps['browse
   const evaluateAgent = manager.evaluateAgent.bind(manager);
   const scopeRevision = manager.getAgentScopeRevision?.();
   const evaluateObservation = () => readOptions
-    ? evaluateAgent<PageObservation & { documentStats?: DocumentReadStats }>(TASK_OBSERVATION, readOptions)
-    : evaluateAgent<PageObservation & { documentStats?: DocumentReadStats }>(TASK_OBSERVATION);
+    ? evaluateAgent<PageObservation & { media?:ObservedMedia[];documentStats?: DocumentReadStats }>(TASK_OBSERVATION, readOptions)
+    : evaluateAgent<PageObservation & { media?:ObservedMedia[];documentStats?: DocumentReadStats }>(TASK_OBSERVATION);
   let page = await evaluateObservation();
   if (!page) return undefined;
   if (readOptions && !readOptions.isCurrent()) return undefined;
@@ -228,6 +245,8 @@ async function readAgentPage(manager: NonNullable<AssistantExecutionDeps['browse
   // field inputs before sanitizeAgentObservation removes the reserved packet.
   const structureFields = structure ? [...page.fields, ...(!privateInputs ? rawExportInspectionFields(page) : [])] : [];
   privateInputs?.bindOrigin(page.url);
+  const observedMedia = page.media ?? [];
+  delete page.media;
   const sanitized = privateInputs ? privateInputs.sanitizeObservation(page) : sanitizeAgentObservation(page);
   if (sanitized.privacy.originRedacted && !options.allowRedactedOrigin) throw new Error('A origem da página contém dados protegidos e não pode ser usada como uma origem substituta para autorizar ações.');
   if (structure) {
@@ -268,6 +287,9 @@ async function readAgentPage(manager: NonNullable<AssistantExecutionDeps['browse
       ? JSON.stringify([structureContext, scopeRevision, documentStats.documentId, documentStats.documentRoots]) : undefined, structureRead);
   const selectedPage = Object.assign(sanitized, { fields: selectEvidenceFields(sanitized.fields, query, 20).items.map(item => item.field), documentEpoch: documentStats?.mutationEpoch ?? 0, documentId: documentStats?.documentId,
     documentGraph: documentStats?.documentId ? createHash('sha256').update(JSON.stringify(documentStats.documentRoots ?? [documentStats.documentId])).digest('hex') : undefined, ...selected });
+  if (!hasPrivateObservationData(selectedPage) && !structureRedacted && !sanitized.privacy.originRedacted)
+    mediaByObservation.set(selectedPage,observedMedia.filter(item => !privateInputs ||
+      privateInputs.sanitizeText(item.description) === item.description && privateInputs.sanitizeText(item.url) === item.url));
   renderedTextByObservation.set(selectedPage, renderedText);
   if (options.remember !== false) rememberPlanningObservation(selectedPage, viewerObservation, query);
   delete selectedPage.documentStats;
@@ -450,6 +472,7 @@ export interface BrowserTaskSessionEvidence {
   sourceCatalog?: ConversationSource[];
   readings?: SourceReading[];
   citedSources?: ConversationSource[];
+  excludedSources?: {url:string;origin:string}[];
   arrival?: {
     taskId: string;
     /** Present only when the observed arrival was bound to this action. */
@@ -536,6 +559,7 @@ export interface BrowserTaskOptions {
   getHumanInteraction?: () => HumanActivitySnapshot;
   beginAgentAction?: (isCurrent?: () => boolean) => () => void;
   takeUserGuidance?: () => string[];
+  onSourceMedia?: (url:string,document:string,media:ObservedMedia[] | undefined)=>void;
   attachmentUpdates?: {
     wakeup: string;
     waiting: () => boolean;
@@ -1112,6 +1136,8 @@ export async function runBrowserTask(
   let failureDiagnostic: AssistantInteractionResult['failureDiagnostic'];
   const result = (success: boolean, reply: string, modeOverride?: AssistantInteractionResult["mode"]): AssistantInteractionResult => {
     preserveReadback = modeOverride === "suspended";
+    if (sessionEvidence.excludedSources?.length) reply += '\nCobertura parcial. O conteúdo protegido das seguintes fontes ficou fora do resultado: ' +
+      [...new Set(sessionEvidence.excludedSources.map(item => item.origin))].join(', ')+'.';
     return privateInputs.sanitize({
     raw: "",
     reply,
@@ -3979,7 +4005,7 @@ export async function runBrowserTask(
       const observed = recoveryPending
         ? await sidecar.observeRecoveredTask(sidecarTaskId, options.browserScope.windowId!, observation, nativeController.signal)
         : await sidecar.observeTask(sidecarTaskId, observation);
-      if ((readings.length || options.webContentOnly || options.navigationRequested) && browserScopeIsCurrent(deps.browserManager, options.browserScope) && acquisition.window.status === 'consistent') {
+      if (!sessionEvidence.pendingSubmission && (readings.length || options.webContentOnly || options.navigationRequested) && browserScopeIsCurrent(deps.browserManager, options.browserScope) && acquisition.window.status === 'consistent') {
         const redirectedFrom = referencedNavigation?.matches(page.url) ? redirectOrigin : undefined;
         const readable = mayCiteCurrentPageText(page) && !page.privacy?.originRedacted && !page.privacy?.urlRedacted && !page.pdfIssue;
         const originalText = renderedTextByObservation.get(page);
@@ -3989,11 +4015,14 @@ export async function runBrowserTask(
           Boolean(page.content?.limitations.length) || !boundOriginal, redirectedFrom, boundOriginal);
         const reading = candidates.find(source => source.observed?.url === page.url && sourceReadingAnchors(source).length);
         const identity = JSON.stringify([objectiveRevision, page.url]);
-        if (reading?.observed && !reportedReadings.has(identity)) {
+        if (reading?.observed && !sessionEvidence.excludedSources?.some(item => item.url === page.url) && !reportedReadings.has(identity)) {
           reportedReadings.add(identity);
-          deps.progress?.({ type: 'sourceRead', title: privateInputs.sanitizeText(reading.observed.title), partial: reading.observed.partial,
+          deps.progress?.({ type: 'sourceRead', revision:objectiveRevision, total:readings.length ? new Set(readings.map(r => r.url)).size : undefined, title: privateInputs.sanitizeText(reading.observed.title), partial: reading.observed.partial,
             url: privateInputs.sanitizeText(reading.observed.url), excerpt:privateInputs.sanitizeText(sourceReadingAnchors(reading)[0].slice(0,900)) });
         }
+      }
+      if (browserScopeIsCurrent(deps.browserManager,options.browserScope) && acquisition.window.status === 'consistent') {
+        options.onSourceMedia?.(page.url,page.documentId ?? '',mediaByObservation.get(page));
       }
       if (observation.content?.control_facts) verificationControlFacts.set(page, {
         facts: observation.content.control_facts, window: observation.content.window, nodes
@@ -5012,10 +5041,41 @@ export async function runBrowserTask(
         return result(false, explanation, "suspended");
       }
       if (decision.kind === "help") {
-        deps.progress?.({ type: "waitingForHelp", message: privateInputs.sanitizeText(decision.message) });
+        const required = [...readings.map(r => r.url),...(options.openingSourceUrl ? [options.openingSourceUrl] : [])];
+        const assistance = !page.privacy?.originRedacted && !page.privacy?.urlRedacted ?
+          assistanceOffer(decision.dependency,page.url,readings.flatMap(r => r.observed ? [privateInputs.sanitizeText(r.observed.title)] : []),
+            required,sourceCatalog.map(s => s.url),options.webContentOnly === true && !options.wholeSource) : undefined;
+        if (assistance) {
+          reportedReadings.delete(JSON.stringify([objectiveRevision,page.url]));
+          for (const reading of readings) if (reading.observed?.url === page.url) delete reading.observed;
+          options.onSourceMedia?.(page.url,page.documentId ?? '',[]);
+        }
+        deps.progress?.({ type: "waitingForHelp", message: privateInputs.sanitizeText(decision.message), ...(assistance ? {assistance} : {}) });
         const support = await waitForUserSupport({ ...options, takeUserGuidance: takeGuidance }, activitySequence, cancelled, waitForHumanQuiet);
         if (support.kind === "guidance") {
-          await incorporateUserGuidance(support.messages, "Aplique-a à tarefa existente e reavalie a página observada.");
+          const path = support.messages.length === 1 && assistance?.paths.find(p => assistanceLabels[p] === support.messages[0]);
+          if (path === 'reobserve') {
+            await sidecar.recordTaskIntervention(sidecarTaskId,'human','unchanged');
+            feedback = "Reobserve the source in this tab now. Access is established only by fresh readable evidence. If still blocked, independently verify the dependency again.";
+            await sidecar.setTaskStrategy(sidecarTaskId,strategy+'\n'+feedback);
+            deps.progress?.({type:'narration',stage:'observation'});
+          } else if ((path === 'public_sources' || path === 'skip_source') && assistance) {
+            const excluded = sessionEvidence.excludedSources ??= [];
+            if (!excluded.some(item => item.url === page.url)) excluded.push({url:page.url,origin:assistance.source});
+            const remaining = sourceCatalog.filter(s => !excluded.some(item => item.url === s.url));
+            await sidecar.recordTaskIntervention(sidecarTaskId,'human','unchanged');
+            strategy += '\nThe user excluded the inaccessible source '+assistance.source+
+              '. Keep the original criteria. Never present its protected contents as verified. '+
+              (path === 'public_sources' ? 'Examine these alternative sources through ordinary authorized navigation: '+JSON.stringify(remaining)
+                : 'Continue the remaining investigation and report the coverage limitation.');
+            await sidecar.setTaskStrategy(sidecarTaskId,strategy);
+            deps.progress?.({type:'guidanceApplied',objective:privateInputs.sanitizeText(currentObjective),changed:false});
+            if (!remaining.length && path === 'skip_source' && !readings.some(s => s.observed)) {
+              return result(false,'A fonte foi pulada. Não há outra leitura verificada para esta consulta.');
+            }
+          } else {
+            await incorporateUserGuidance(support.messages, "Aplique-a à tarefa existente e reavalie a página observada.");
+          }
         } else {
           pendingIntervention = support.snapshot;
           activitySequence = support.snapshot.sequence;
@@ -5073,6 +5133,15 @@ export async function runBrowserTask(
       }
       const proposedAction = { ...decision.action };
       const action = { ...decision.action };
+      if (action.actionType === 'navigate' && sessionEvidence.excludedSources?.some(item => item.url === action.value)) {
+        await sidecar.discardTaskAction(sidecarTaskId,decision.generation,action.actionId,'User excluded this source');
+        feedback = 'Continue with another accessible source or report limited coverage.';
+        continue;
+      }
+      if (action.actionType === 'finish' && sessionEvidence.excludedSources?.some(item => item.url === page.url)) {
+        await sidecar.discardTaskAction(sidecarTaskId,decision.generation,action.actionId,'Excluded source cannot verify completion');
+        return result(false,'A página atual continua inacessível. O conteúdo protegido ficou fora da verificação.');
+      }
       if (decision.generation !== generation || decision.objectiveRevision !== objectiveRevision) {
         await sidecar.discardTaskAction(
           sidecarTaskId,
@@ -5726,10 +5795,18 @@ export async function runBrowserTask(
           field.name && field.value && !['hidden','submit','button'].includes(field.type?.toLowerCase() ?? '') &&
           page.fields.filter(other => other.name === field.name).length === 1 &&
           formMembers.some(member => (' ' + member + ' ').includes(' ' + field.name + ' '))) : [];
+        let reviewDestination = context.destinationOrigin;
+        if (context.transferPurpose === 'form_submission' && target?.interactionContext?.form_action) {
+          try {
+            const endpoint = new URL(target.interactionContext.form_action,page.url);
+            if (endpoint.origin === context.destinationOrigin && !endpoint.username && !endpoint.password && !isProtectedAuthUrl(endpoint.href))
+              reviewDestination = privateInputs.sanitizeText(endpoint.origin+endpoint.pathname);
+          } catch { /* The origin remains visible for a redacted or unsupported endpoint. */ }
+        }
         const approvalController = new AbortController();
         const approvalPromise = Promise.resolve(
           deps.requestApproval?.(privateInputs.approvalCommand(command, action.value), context, {
-            ...(submittedFields.length ? {reviewFields:submittedFields.slice(0,20).map(field => {
+            ...(context.transferPurpose === 'form_submission' ? {reviewDestination,reviewFields:submittedFields.slice(0,20).map(field => {
               const label = privateInputs.sanitizeText(field.name).slice(0,120);
               if (isSensitiveAgentField(field) || !privateInputs.isSanitized(field.value) || /\[redacted\]|\[private-input:/i.test(field.value)) return {label};
               return {label,value:privateInputs.sanitizeText(field.value).slice(0,240)};

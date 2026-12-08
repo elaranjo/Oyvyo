@@ -1,3 +1,4 @@
+import {chatMedia} from './chat_media';
 import { selectBoundSources } from '../attachments/relevance';
 import { AgentPrivateInputs } from '../security/agent_private_input';
 import { isProtectedAuthUrl } from '../security/protected_auth';
@@ -940,6 +941,15 @@ export function registerIpcHandlers(deps: IpcDeps): void {
       getActiveTabIdForWindow(owner.windowId) === owner.tab.id && owner.tab.messages === scope.conversation;
     return { scope, window: owner.caller.window, current };
   };
+
+  ipcMain.handle('agent-chat-media',async(event,id:unknown,load:unknown) => {
+    const owner = captureAttachmentOwner(event);
+    if (!owner || !owner.current() || typeof id !== 'string' || typeof load !== 'boolean') return;
+    const current = () => owner.current() && owner.scope.conversation.some(turn =>
+      turn.surface?.sources?.some(source => source.media?.some(item => item.id === id)));
+    if (!load) return current() && chatMedia.allowed(owner.scope,id);
+    return chatMedia.load(owner.scope,id,current,fetch);
+  });
 
   ipcMain.handle('agent-select-attachments', async event => {
     const owner = captureAttachmentOwner(event);
