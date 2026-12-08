@@ -1,4 +1,5 @@
-import { randomUUID, createHash } from 'crypto';
+import { createHash } from 'crypto';
+import { createObservationId } from './observation_id';
 import { parseStructureRead, validateStructureReadReceipt, type StructureReadRequest, type StructureReadReceipt, type StructureCaptureHint } from './structure_read';
 import { contextualExcerpt } from './context_excerpt';
 import type { PageUnderstandingSnapshot, PageRect } from '../ai/page_snapshot';
@@ -63,7 +64,7 @@ export function pageStructureEvidence(snapshot: PageUnderstandingSnapshot | null
   if (snapshot.contentPartial) limit('partial_document');
   if (redacted) limit('protected_data_redacted');
   if (!snapshot.accessibilityTree) limit('ax_unavailable');
-  const nonce = randomUUID();
+  const nonce = createObservationId();
   const candidates = new Map<string, { fragment: StructureFragment; text: string; partial: boolean }>();
   const regionRefs = new Map(snapshot.regions.map((region, index) => [region.id, `r-${nonce}-${index}`]));
   const folded = (value: string) => value.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();

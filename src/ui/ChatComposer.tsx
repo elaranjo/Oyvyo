@@ -1,4 +1,4 @@
-import React, { useCallback, useEffect, useRef, useState } from 'react';
+import React, { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import type { AttachmentReviewResult } from '../attachments/contracts';
 import type { ChatInput } from '../security/ipc_contracts';
 import { attachmentErrorKey, useTranslation } from './i18n';
@@ -20,6 +20,7 @@ export function ChatComposer({ modelKey, busy, send, abort }: Props) {
   const textarea = useRef<HTMLTextAreaElement>(null);
   const request = useRef(0);
   const pending = useRef(new Set<string>());
+  const submittingFiles = useRef(new Set<string>());
   const loaded = review?.key === modelKey;
   const files = loaded ? review.value.files : [];
   const api = window.electronBrowser;
@@ -72,10 +73,11 @@ export function ChatComposer({ modelKey, busy, send, abort }: Props) {
   const blocked = !text.trim() || loading || !loaded || (!files.length && errors.length > 0);
   const submit = async () => {
     if (blocked) return;
-    const sent = text, ids = files.map(file => file.id);
+    const sent = text, ids = files.filter(file => !file.incorporated && !submittingFiles.current.has(file.id)).map(file => file.id);
     const key = JSON.stringify([sent, ids, errors.length]);
     if (pending.current.has(key)) return;
     pending.current.add(key);
+    for (const id of ids) submittingFiles.current.add(id);
     setText('');
     try {
       const result = await send(ids.length ? {
@@ -83,14 +85,42 @@ export function ChatComposer({ modelKey, busy, send, abort }: Props) {
         ...(errors.length ? {unavailableFiles:true} : {}),
         ...(review?.value.revision ? { attachmentRevision:review.value.revision } : {})
       } : sent);
-      if (result === false) setText(current => current || sent);
-    } finally { pending.current.delete(key); }
+      let incorporated = ids;
+      if (result === false) {
+        setText(current => current || sent);
+        const stored = await api?.listChatAttachments?.();
+        incorporated = ids.filter(id => stored?.some(file => file.id === id && file.incorporated));
+      }
+      if (incorporated.length) setReview(previous => previous && ({
+        ...previous, value: { ...previous.value, files: previous.value.files.map(file =>
+          incorporated.includes(file.id) ? { ...file, incorporated: true } : file) }
+      }));
+    } catch {
+      setText(current => current || sent);
+    } finally {
+      pending.current.delete(key);
+      for (const id of ids) submittingFiles.current.delete(id);
+    }
   };
-  useEffect(() => {
-    const el = textarea.current;
-    if (!el) return;
-    el.style.height = 'auto';
-    el.style.height = Math.min(Math.max(el.scrollHeight, 28), 120) + 'px';
+  useLayoutEffect(() => {
+    const field = textarea.current;
+    if (!field) return;
+    if (!text) {
+      field.style.removeProperty('height');
+      return;
+    }
+    let measuredWidth = -1;
+    const resize = () => {
+      const width = field.offsetWidth;
+      if (!width || width === measuredWidth) return;
+      measuredWidth = width;
+      field.style.height = '28px';
+      field.style.height = Math.min(field.scrollHeight, 120) + 'px';
+    };
+    resize();
+    const observer = new ResizeObserver(resize);
+    observer.observe(field);
+    return () => observer.disconnect();
   }, [text]);
 
   return (
@@ -102,7 +132,7 @@ export function ChatComposer({ modelKey, busy, send, abort }: Props) {
             {files.map((file) => (
               <li key={file.id}>
                 <div>
-                  <strong>{file.name}</strong> <small>{file.kind.toUpperCase()}</small>
+                  <strong title={review?.value.destination}>{file.name}</strong> <small>{file.kind.toUpperCase()}</small>
                   <span role="status">
                     {t(file.progress ? `attach.${file.progress.stage}` : 'attach.ready')}
                     {file.progress?.mode && ' · ' + t(file.progress.mode === 'visual' ? 'attach.pixels' : 'attach.text')}

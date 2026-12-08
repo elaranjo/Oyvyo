@@ -32,3 +32,20 @@ it.each(['incorporated', 'finished', 'cancelled'])(
     expect(inbox.add(access, () => {})).toBe(false);
   }
 );
+
+it.each(['cancel','timeout'])('keeps an interrupted read out of the next request on %s', async outcome => {
+  const {AttachmentChatQueue} = await import('../attachments/task_updates.js');
+  const queue = new AttachmentChatQueue();
+  const owner = {}, config = new AbortController();
+  const dispatch = vi.fn();
+  const first = queue.submit(owner,'window',false,config.signal,async signal => {
+    dispatch('first');
+    await new Promise<void>((_resolve,reject)=>signal.addEventListener('abort',()=>reject(signal.reason),{once:true}));
+  });
+  const waiting = queue.submit(owner,'window',false,config.signal,async ()=>dispatch('obsolete'));
+  if (outcome === 'cancel') expect(queue.abort('window')).toBe(true);
+  else config.abort(new DOMException('deadline','TimeoutError'));
+  expect((await Promise.allSettled([first,waiting])).map(result=>result.status)).toEqual(['rejected','rejected']);
+  await queue.submit(owner,'window',false,new AbortController().signal,async ()=>dispatch('retry'));
+  expect(dispatch.mock.calls.flat()).toEqual(['first','retry']);
+});

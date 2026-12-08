@@ -7,7 +7,7 @@ const out=path.resolve(outArg),candidate=JSON.parse(fs.readFileSync(candidateArg
 const sha=p=>crypto.createHash('sha256').update(fs.readFileSync(p)).digest('hex'),files={...candidate.compiledSha256,[__filename]:sha(__filename),[path.resolve(candidateArg)]:sha(candidateArg)};
 for(const [p,h]of Object.entries(files))assert.equal(sha(p),h,p);
 const root=fs.mkdtempSync(path.join(os.tmpdir(),'oyvyo-ui-states-')),profile=path.join(root,'profile');fs.mkdirSync(profile);
-fs.writeFileSync(path.join(profile,'settings.json'),JSON.stringify({provider:'ollama',ollamaUrl:'http://127.0.0.1:1',models:{controller:'fixture',planning:'fixture',action:'fixture',perception:'fixture'},language:locale,useEmbeddedModels:false,simulateHuman:false,aiControlEnabled:false,allowRemoteScreenshotAnalysis:false}));
+fs.writeFileSync(path.join(profile,'settings.json'),JSON.stringify({provider:'ollama',ollamaUrl:'http://127.0.0.1:1',models:{controller:'fixture',action:'fixture'},language:locale,useEmbeddedModels:false,simulateHuman:false,aiControlEnabled:false,allowRemoteScreenshotAnalysis:false}));
 const report={schemaVersion:1,passed:false,locale,temporaryRoot:root,fixtureProgressMessagesPermissions:true,actualTaskOrModel:false,actualMainPreloadReact:true,packaged:false,cases:[],frozenSha256:files,acceptance:'not-attested'};
 fs.writeFileSync(path.join(out,'frozen-before-run.json'),JSON.stringify(report,null,2)+'\n');
 let child,main,ui,sidecarPid;const logs=[],delay=ms=>new Promise(resolve=>setTimeout(resolve,ms));

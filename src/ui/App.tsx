@@ -37,9 +37,7 @@ const DEFAULT_SETTINGS: SettingsState = {
   ollamaUrl: 'http://localhost:11434',
   models: {
     controller: 'llama3.2',
-    perception: 'llama3.2',
     action: 'llama3.2',
-    planning: 'llama3.2',
   },
   simulateHuman: true,
   aiControlEnabled: false,
@@ -61,6 +59,10 @@ const loadSettings = (): SettingsState => {
     return {
       ...DEFAULT_SETTINGS,
       ...parsed,
+      models: {
+        controller: parsed.models?.controller ?? DEFAULT_SETTINGS.models.controller,
+        action: parsed.models?.action ?? DEFAULT_SETTINGS.models.action,
+      },
       language: parsed.language ?? DEFAULT_SETTINGS.language,
       theme: parsed.theme ?? DEFAULT_SETTINGS.theme,
     };
@@ -618,7 +620,7 @@ export const App: React.FC = () => {
         api.setChatOpen?.(true).catch(() => {});
       }
     });
-    const unsubPermissionSettled = api.onPermissionSettled?.((settled: { requestId: string; approved: boolean; reason?: string }) => {
+    const unsubPermissionSettled = api.onPermissionSettled?.((settled: import('../agents/agent_permissions').ConsentSettlement) => {
       if (!settled.approved) showToast(`${settled.reason || 'A ação foi recusada ou cancelada.'} O agente não a executou.`);
       setPermissionPrompt((current) => {
         if (current?.id !== settled.requestId) return current;

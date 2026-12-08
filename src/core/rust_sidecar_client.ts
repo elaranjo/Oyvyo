@@ -183,6 +183,7 @@ interface PendingRequest {
   assessmentExpectation?: AssessmentReplyExpectation;
   capabilityExpectation?: { provider: string; model: string; profileId: string; revision: string; fingerprint: string };
   permissionApproved?: boolean;
+  consentSuspended?: boolean;
   observationExpectation?: { generation: number | undefined; nodeCount: number; native?: { fingerprint: string; actionId: string; beforeGeneration: number; revision: number } };
 
   acknowledgement?: TaskAcknowledgementExpectation;
@@ -311,7 +312,7 @@ export interface SidecarAgentState {
   last_action: unknown | null;
   error_message: string | null;
   help_message?: string | null;
-  suspension_reason?: 'global_action_budget' | 'global_planning_budget' | 'native_scope_reconciliation' | 'resource_unavailable' | 'user_requested' | null;
+  suspension_reason?: 'global_action_budget' | 'global_planning_budget' | 'native_scope_reconciliation' | 'resource_unavailable' | 'consent_pending' | 'user_requested' | null;
 }
 
 export type SidecarTaskDecision =
@@ -1091,6 +1092,7 @@ export class RustSidecarClient {
         } : undefined,
         operation: type, capabilityExpectation, terminalContinuation,
         cancelTarget: type === 'cancel' && typeof payload?.target_request_id === 'string' ? payload.target_request_id : undefined,
+        consentSuspended: type === 'agent_permission_resolve' && (payload?.outcome === 'expired' || payload?.outcome === 'unavailable'),
         permissionApproved: type === 'agent_permission_resolve' && typeof payload?.approved === 'boolean' ? payload.approved : undefined,
         observationExpectation: type === 'agent_observe' ? {
           ...(isNativeToolObservation(payload?.native_tool) ? { native: { fingerprint: nativeToolObservationDigest(payload.native_tool), actionId: payload.native_tool.action_id,
@@ -2133,14 +2135,15 @@ export class RustSidecarClient {
       generation: payload.generation, latencyMs: payload.latency_ms, risk: payload.risk, permission: payload.permission };
   }
 
-  async resolveTaskActionPermission(taskId: string, generation: number, actionId: string, approved: boolean, reason?: string): Promise<SidecarAgentState> {
+  async resolveTaskActionPermission(taskId: string, generation: number, actionId: string, approved: boolean, reason?: string, outcome?: import('../agents/agent_permissions').ConsentOutcome): Promise<SidecarAgentState> {
     this.requireAgentLoop();
-    const result = await this.request('agent_permission_resolve', { task_id: taskId, generation, action_id: actionId, approved, reason });
+    const result = await this.request('agent_permission_resolve', { task_id: taskId, generation, action_id: actionId, approved, reason, outcome });
     if (result?.type === 'agent_rejected') throw new Error(result.payload?.message ?? 'Rust rejected the permission response');
     if (result?.type !== 'agent_permission_resolved' || result.payload?.authorized !== approved || !this.isTaskState(result?.payload?.state, taskId)) {
       throw new Error('Rust sidecar returned an invalid permission response');
     }
-    if (result.payload.state.status !== (approved ? 'Executing' : 'Failed')) throw new Error('Rust sidecar returned an inconsistent resolveTaskActionPermission state');
+    const suspended = outcome === 'expired' || outcome === 'unavailable';
+    if (result.payload.state.status !== (approved ? 'Executing' : suspended ? 'Suspended' : 'Failed')) throw new Error('Rust sidecar returned an inconsistent resolveTaskActionPermission state');
     return result.payload.state;
   }
 
@@ -2296,7 +2299,8 @@ export class RustSidecarClient {
     if (expectedPhase && payload.state.status !== expectedPhase) invalid();
     if (pending.operation === 'agent_cancel' && !['Cancelled', 'Completed', 'Failed'].includes(payload.state.status)) invalid();
     if (pending.operation === 'agent_permission_resolve' && (typeof pending.permissionApproved !== 'boolean' ||
-        payload.authorized !== pending.permissionApproved || payload.state.status !== (pending.permissionApproved ? 'Executing' : 'Failed'))) invalid();
+        payload.authorized !== pending.permissionApproved || payload.state.status !== (pending.permissionApproved ? 'Executing' : pending.consentSuspended ? 'Suspended' : 'Failed') ||
+        (pending.consentSuspended && payload.state.suspension_reason !== 'consent_pending'))) invalid();
     if (pending.operation === 'agent_get_state' && !pending.recoveryInspection && !['agent_state','agent_state_not_found'].includes(result.type)) invalid();
     if (pending.recoveryInspection || pending.recoveryEffect) {
       const expected=pending.recoveryInspection??pending.recoveryEffect!;
@@ -2915,7 +2919,7 @@ export class RustSidecarClient {
       (state.last_action === null || this.isAgentAction(state.last_action, true)) &&
       (state.error_message === null || typeof state.error_message === 'string') &&
       (state.help_message == null || typeof state.help_message === 'string') &&
-      (state.suspension_reason == null || ['global_action_budget', 'global_planning_budget', 'native_scope_reconciliation', 'resource_unavailable', 'user_requested'].includes(state.suspension_reason)) &&
+      (state.suspension_reason == null || ['global_action_budget', 'global_planning_budget', 'native_scope_reconciliation', 'resource_unavailable', 'consent_pending', 'user_requested'].includes(state.suspension_reason)) &&
       (state.suspension_reason !== 'global_planning_budget' || this.status.capabilities.includes('agent.planning-budget.v1')) &&
       (state.suspension_reason !== 'native_scope_reconciliation' || this.status.capabilities.includes('agent.terminal-window-assessment.v1')) &&
       (state.status === 'Suspended' ? state.suspension_reason != null : state.suspension_reason == null);

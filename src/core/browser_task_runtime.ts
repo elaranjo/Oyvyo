@@ -443,6 +443,7 @@ function observationPrivacyNotice(page: PageObservation): string {
 export { isTerminalContinuationContext, type TerminalContinuationContext } from '../tools/terminal_task_continuation';
 /** Evidence retained only by the owning chat checkpoint during this app session. */
 export interface BrowserTaskSessionEvidence {
+  pendingSubmission?: string;
   confirmedAttachmentFields?: import('../attachments/task').ConfirmedAttachmentField[];
   attachmentSources?: import('../attachments/store').TaskAttachmentSnapshot;
   wholeSource?: boolean;
@@ -506,6 +507,7 @@ export interface BrowserTaskOptions {
   sidecar?: RustSidecarClient;
   nativeTools?: Pick<PageToolsDispatcher, 'getTaskToolExecutionCapabilities' | 'executeTaskTool' | 'observeTaskTool'> & Partial<Pick<PageToolsDispatcher, 'prepareTaskToolContext' | 'describeTaskTabTarget' | 'observeTaskTabTransition' | 'bindTaskTabTransition' | 'executeTerminalWindowTask' | 'readTaskZoomBaseline' | 'readTaskTabsBaseline'>>;
   resumeTaskId?: string;
+  resumeActionBudgetLimit?: number;
   /** Explicit host-selected recovery; the host keeps a physical destination lease until handoff. */
   recoverOperational?: {
     entry: OperationalRecoveryEntry;
@@ -594,6 +596,7 @@ function completionRelevantSignature(page: PageObservation, query: string, quote
 }
 
 interface PendingEffectCheck {
+  submission?: boolean;
   attachmentReference?: string;
   linkSelection?: ReturnType<typeof observedLinkSelection>;
   planStep: PlanStep;
@@ -1774,7 +1777,7 @@ export async function runBrowserTask(
       }
       observationGeneration = resumed.observationGeneration;
       step = resumed.state.step_count;
-      hardActionBudget = step + budgetExtension;
+      hardActionBudget = options.resumeActionBudgetLimit ?? (step + budgetExtension);
       actionBudget = Math.min(
         hardActionBudget,
         (Math.floor(step / softActionBudget) + 1) * softActionBudget
@@ -1973,6 +1976,7 @@ export async function runBrowserTask(
       }
       return undefined;
     };
+    const reportedReadings = new Set<string>();
     const incorporateUserGuidance = async (messages: string[], nextStep: string) => {
       const updates = options.attachmentUpdates;
       if (updates && messages.includes(updates.wakeup)) {
@@ -2027,6 +2031,7 @@ export async function runBrowserTask(
       } else {
         await sidecar.setTaskStrategy(sidecarTaskId, strategy);
       }
+      deps.progress?.({ type: 'guidanceApplied', objective: privateInputs.sanitizeText(currentObjective), changed: objectiveRevision !== previousObjectiveRevision });
       traceAgentEvent({ event: 'agent-guidance-applied', source: 'human_guidance', received: messages.length,
         previousObjectiveRevision, decision: objectiveRevision === previousObjectiveRevision ? 'retain_objective' : 'revise_objective', reason: 'guidance_applied' });
     };
@@ -3752,13 +3757,15 @@ export async function runBrowserTask(
       if (!(await ensureBrowserScope())) {
         throw new Error("Não foi possível restaurar o perfil e a aba associados à tarefa.");
       }
-      if (pendingEffectCheck && verificationLimits.stabilizationWindowMs > 0) {
+      if (pendingEffectCheck && verificationLimits.stabilizationWindowMs > 0 && deps.browserManager.waitForStability) {
+        deps.progress?.({ type: 'pageSettling', waiting: true });
         const stabilized = await deps.browserManager.waitForStability?.({
           timeoutMs: verificationLimits.stabilizationWindowMs,
           signal: nativeController.signal
         });
         pendingEffectCheck.stabilizationTimedOut = stabilized === false;
         cancelled();
+        deps.progress?.({ type: 'pageSettling', waiting: false });
       }
       const acquisitionRevision = objectiveRevision;
       const perception = deps.actionAgent.visualPerception;
@@ -3972,13 +3979,21 @@ export async function runBrowserTask(
       const observed = recoveryPending
         ? await sidecar.observeRecoveredTask(sidecarTaskId, options.browserScope.windowId!, observation, nativeController.signal)
         : await sidecar.observeTask(sidecarTaskId, observation);
-      if (readings.length && browserScopeIsCurrent(deps.browserManager, options.browserScope) && acquisition.window.status === 'consistent') {
+      if ((readings.length || options.webContentOnly || options.navigationRequested) && browserScopeIsCurrent(deps.browserManager, options.browserScope) && acquisition.window.status === 'consistent') {
         const redirectedFrom = referencedNavigation?.matches(page.url) ? redirectOrigin : undefined;
         const readable = mayCiteCurrentPageText(page) && !page.privacy?.originRedacted && !page.privacy?.urlRedacted && !page.pdfIssue;
         const originalText = renderedTextByObservation.get(page);
         const boundOriginal = readable && originalText && page.content?.document_sha256 === createHash('sha256').update(originalText).digest('hex') ? originalText : undefined;
-        recordSourceReading(readings, { url: page.url, title: page.title, text: readable ? page.text : '' }, currentObjective,
+        const candidates = readings.length ? readings : [{url:page.url, title:page.title} as SourceReading];
+        recordSourceReading(candidates, { url: page.url, title: page.title, text: readable ? page.text : '' }, currentObjective,
           Boolean(page.content?.limitations.length) || !boundOriginal, redirectedFrom, boundOriginal);
+        const reading = candidates.find(source => source.observed?.url === page.url && sourceReadingAnchors(source).length);
+        const identity = JSON.stringify([objectiveRevision, page.url]);
+        if (reading?.observed && !reportedReadings.has(identity)) {
+          reportedReadings.add(identity);
+          deps.progress?.({ type: 'sourceRead', title: privateInputs.sanitizeText(reading.observed.title), partial: reading.observed.partial,
+            url: privateInputs.sanitizeText(reading.observed.url), excerpt:privateInputs.sanitizeText(sourceReadingAnchors(reading)[0].slice(0,900)) });
+        }
       }
       if (observation.content?.control_facts) verificationControlFacts.set(page, {
         facts: observation.content.control_facts, window: observation.content.window, nodes
@@ -4217,6 +4232,18 @@ export async function runBrowserTask(
             continue;
           }
           const rustState = await sidecar.assessTaskEffect(assessment);
+          if (pending.submission && sessionEvidence.pendingSubmission === pending.actionId) {
+            if (assessment.effect === 'confirmed' && !pending.interventionOrigin) {
+              delete sessionEvidence.pendingSubmission;
+              deps.progress?.({type:'formOutcome',result:'confirmed'});
+            } else {
+              deps.progress?.({type:'formOutcome',result:'uncertain'});
+              await sidecar.pauseTask(sidecarTaskId,'The site did not confirm the form submission',true);
+              deps.progress?.({type:'suspended',taskId:sidecarTaskId,objective:currentObjective,strategy,
+                objectiveRevision,stepCount:step,reason:'resource_unavailable'});
+              return result(false,'O envio foi tentado, mas a página ainda não confirmou o resultado. Você pode pedir que eu confira novamente.','suspended');
+            }
+          }
           if (assessment.effect === 'confirmed' && pending.attachmentReference && attachmentReadback) {
             const receipt = await attachmentReadback.confirm(evaluateField, pending.attachmentReference, taskPageOrigin(page.url));
             if (receipt) {
@@ -5657,6 +5684,14 @@ export async function runBrowserTask(
           continue;
         }
       }
+      const submission = permissionDestination(action,currentActionTarget(action,marks),page.url).transferPurpose === 'form_submission';
+      if (submission && sessionEvidence.pendingSubmission) {
+        await sidecar.discardTaskAction(sidecarTaskId,generation,action.actionId,'Previous form submission still lacks confirmation');
+        await sidecar.pauseTask(sidecarTaskId,'Awaiting evidence of the previous form submission',true);
+        deps.progress?.({type:'suspended',taskId:sidecarTaskId,objective:currentObjective,strategy,objectiveRevision,stepCount:step,reason:'resource_unavailable'});
+        return result(false,'O envio anterior ainda não foi confirmado pelo site. A tarefa está pausada para conferir o resultado.','suspended');
+      }
+      if (submission) deps.progress?.({type:'formOutcome',result:'prepared'});
       if (decision.permission === "ask") {
         const target = currentActionTarget(action, marks);
         if (command.type === 'nativeTool' && (command.data.tool === 'tab_close' || command.data.tool === 'tab_activate') && nativeContext) {
@@ -5686,9 +5721,19 @@ export async function runBrowserTask(
           const label = options.nativeTools?.describeTaskTabTarget?.(nativeContext.scope, command.data.tab_id, command.data.tool);
           context.targetElement = { tagName: 'tab', role: 'tab', text: label };
         }
+        const formMembers = target?.interactionContext?.form_fields ?? [];
+        const submittedFields = context.transferPurpose === 'form_submission' ? page.fields.filter(field =>
+          field.name && field.value && !['hidden','submit','button'].includes(field.type?.toLowerCase() ?? '') &&
+          page.fields.filter(other => other.name === field.name).length === 1 &&
+          formMembers.some(member => (' ' + member + ' ').includes(' ' + field.name + ' '))) : [];
         const approvalController = new AbortController();
         const approvalPromise = Promise.resolve(
           deps.requestApproval?.(privateInputs.approvalCommand(command, action.value), context, {
+            ...(submittedFields.length ? {reviewFields:submittedFields.slice(0,20).map(field => {
+              const label = privateInputs.sanitizeText(field.name).slice(0,120);
+              if (isSensitiveAgentField(field) || !privateInputs.isSanitized(field.value) || /\[redacted\]|\[private-input:/i.test(field.value)) return {label};
+              return {label,value:privateInputs.sanitizeText(field.value).slice(0,240)};
+            })} : {}),
             risk: decision.risk,
             taskId: sidecarTaskId,
             pageGeneration: generation,
@@ -5699,30 +5744,30 @@ export async function runBrowserTask(
           (authorization) => ({ settled: true as const, authorization }),
           () => ({
             settled: true as const,
-            authorization: { approved: false, reason: "Falha ao obter autorização." }
+            authorization: { approved: false, outcome: "unavailable" as const }
           })
         );
-        let authorization: { approved: boolean; reason?: string } | undefined;
+        let authorization: Awaited<ReturnType<NonNullable<AssistantExecutionDeps['requestApproval']>>> | undefined;
         let pageChanged = false;
         let guidanceDuringApproval: string[] = [];
         let humanActivityDuringApproval: HumanActivitySnapshot | null = null;
         while (!authorization) {
           if (deps.isCancelled?.()) {
-            approvalController.abort("A tarefa foi cancelada pelo usuário.");
+            approvalController.abort('cancelled');
             await approvalPromise;
             cancelled();
           }
           cancelled();
           guidanceDuringApproval = takeGuidance();
           if (guidanceDuringApproval.length) {
-            approvalController.abort("Nova orientação do usuário invalidou a ação pendente.");
+            approvalController.abort('invalidated');
             await approvalPromise;
             break;
           }
           const interaction = options.getHumanInteraction?.();
           if (interaction && interaction.sequence !== activitySequence) {
             humanActivityDuringApproval = interaction;
-            approvalController.abort("Intervenção humana detectada enquanto a ação aguardava autorização.");
+            approvalController.abort('invalidated');
             await approvalPromise;
             break;
           }
@@ -5744,7 +5789,7 @@ export async function runBrowserTask(
           }
           if ((usedVisualGrounding && !await groundingSourceIsCurrent()) || !current || !actionContextIsCurrent(current) || !await destinationStillCurrent(action, marks, deps, page.url)) {
             pageChanged = true;
-            approvalController.abort("A página mudou enquanto a autorização estava pendente.");
+            approvalController.abort('invalidated');
             // The permission manager settles synchronously on abort, closing the renderer dialog.
             await approvalPromise;
             break;
@@ -5794,22 +5839,43 @@ export async function runBrowserTask(
             "Page changed while permission was pending. The consent was cancelled and the action discarded.";
           continue;
         }
-        const approved = authorization?.approved === true;
-        await sidecar.resolveTaskActionPermission(
-          sidecarTaskId,
-          generation,
-          action.actionId,
-          approved,
-          approved
-            ? undefined
-            : authorization?.reason || "Ação recusada, expirada ou sem interface de consentimento."
-        );
+        const outcome = authorization?.outcome ?? (authorization ? (authorization.approved ? 'approved' : 'declined') : 'unavailable');
+        const approved = outcome === 'approved' && authorization?.approved === true;
+        const recoverableConsent = outcome === 'expired' || outcome === 'unavailable';
+        const consentMessage = outcome === 'expired' ? 'A autorização expirou antes do envio.' : 'Não foi possível apresentar o pedido de autorização.';
+        let consentState: SidecarAgentState;
+        let persistenceUnconfirmed = false;
+        try {
+          consentState = await sidecar.resolveTaskActionPermission(sidecarTaskId, generation, action.actionId, approved,
+            approved ? undefined : authorization?.outcome ?? authorization?.reason ?? outcome, outcome);
+        } catch (error) {
+          if (!recoverableConsent || !operationalCapture?.failed || deps.isCancelled?.()) throw error;
+          // The write follows the native transition. Read back the original owner before promising a live resume.
+          const state = await options.sidecar?.getTaskState(sidecarTaskId).catch(() => undefined);
+          if (!state || state.status !== 'Suspended' || state.suspension_reason !== 'consent_pending') {
+            return { ...result(false, consentMessage + ' A gravação e a suspensão da tarefa não foram confirmadas. Confira a página antes de continuar.'), consentOutcome: outcome };
+          }
+          consentState = state;
+          persistenceUnconfirmed = true;
+        }
         traceAgentEvent({ event: 'agent-action-authorization', actionId: action.actionId, generation,
           source: 'human_consent', permission: approved ? 'allow' : 'deny', risk: decision.risk,
-          reason: approved ? 'approved' : 'denied' });
+          reason: outcome === 'declined' ? 'denied' : outcome });
         if (!approved) {
+          if (outcome !== 'declined') {
+            if (recoverableConsent && consentState.status === 'Suspended' && consentState.suspension_reason === 'consent_pending') {
+              deps.progress?.({ type: 'suspended', taskId: sidecarTaskId, objective: currentObjective, strategy,
+                objectiveRevision, stepCount: consentState.step_count, reason: outcome, actionBudgetLimit: hardActionBudget });
+              const saved = persistenceUnconfirmed ? ' A gravação do checkpoint não foi confirmada. A tarefa permanece disponível nesta sessão.' : '';
+              return { ...result(false, consentMessage + saved + ' A ação continua sem execução. Envie “retomar” para conferir a página e solicitar nova autorização.', 'suspended'), consentOutcome: outcome };
+            }
+            const message = outcome === 'invalidated' ? 'O contexto da autorização mudou antes do envio.'
+              : outcome === 'cancelled' ? 'O pedido de autorização foi cancelado.' : consentMessage;
+            return { ...result(false, message, 'aborted'), consentOutcome: outcome };
+          }
           const denied = result(false, 'A autorização solicitada foi negada. Nenhuma ação foi executada. A tarefa foi encerrada; envie uma nova instrução se quiser tentar outro caminho.', 'aborted');
           denied.authorizationDenied = true;
+          denied.consentOutcome = outcome;
           return denied;
         }
       }
@@ -6189,6 +6255,10 @@ export async function runBrowserTask(
         : summaries[0].result !== "success"
           ? "failed"
           : after ? "succeeded" : "dispatched");
+      if (submission && executionStatus !== 'failed') {
+        sessionEvidence.pendingSubmission = action.actionId;
+        deps.progress?.({type:'formOutcome',result:executionStatus === 'unknown' ? 'uncertain' : 'dispatched'});
+      }
       const successful = executionStatus === "succeeded";
       const selection = observedLinkSelection(action, marks, page);
       // Keep the physical arrival independently of later reasoning about page
@@ -6242,6 +6312,7 @@ export async function runBrowserTask(
       pendingEffectCheck = {
         planStep: item,
         ...(accessInterrupted ? { interventionOrigin: "unknown" as const } : {}),
+        submission,
         linkSelection: selection,
         attachmentReference: privateInputs.isAttachmentValue(action.value) ? action.value : undefined,
         taskId: sidecarTaskId,

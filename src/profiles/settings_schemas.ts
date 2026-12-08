@@ -98,7 +98,7 @@ export const BUILTIN_SEARCH_PROVIDERS: SearchProvider[] = [
 export const DEFAULT_BROWSER_SETTINGS: BrowserDefaultSettings = {
   schemaVersion: CURRENT_BROWSER_SETTINGS_SCHEMA_VERSION,
   startup: {
-    mode: 'new-tab',
+    mode: 'restore',
     homePages: ['https://www.google.com'],
   },
   search: {

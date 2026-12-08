@@ -1,3 +1,4 @@
+import type { WindowInput } from '../session/session_serializer';
 import { describe, it, expect, beforeEach, afterEach } from 'vitest';
 import fs from 'fs';
 import path from 'path';
@@ -109,6 +110,90 @@ describe('Startup and Crash Recovery (Group 5)', () => {
     sessionCoordinator.close();
   });
 
+  it('keeps the entire committed session on disk during a partial replay, then resumes autosave', async () => {
+    const windows = ['one', 'two'].map(id => ({ id, activeTabIndex: 0,
+      tabs: [{ id, url: `https://${id}.test/`, title: id }] }));
+    let current = true;
+    const coordinator = new SessionCoordinator({ storageFactory, tabRestoreHandler: {
+      openTab: async () => {
+        coordinator.notifyTabsChanged(profileContext1, [windows[0]]);
+        await coordinator.flushPendingSaves();
+        await coordinator.handleCleanShutdown(profileContext1, [windows[0]]);
+        current = false;
+        return 'one';
+      },
+    } });
+    const store = await coordinator.initializeForProfile(profileContext1);
+    await store.saveSnapshot(windows, true);
+    expect((await coordinator.restoreSession(profileContext1, () => current)).restoredCount).toBe(1);
+    await coordinator.close();
+    const retry = new SessionCoordinator({ storageFactory, tabRestoreHandler: { openTab: url => url } });
+    const recovered = await retry.initializeForProfile(profileContext1);
+    expect(recovered.wasUncleanShutdown()).toBe(true);
+    expect(recovered.getRecoverableSnapshot()?.windows.map(win => win.id)).toEqual(['one', 'two']);
+    expect(await retry.restoreSession(profileContext1)).toMatchObject({ success: true, restoredCount: 2 });
+    retry.notifyTabsChanged(profileContext1, [windows[1]]);
+    await retry.flushPendingSaves();
+    expect((await recovered.getLatestSnapshot())?.windows.map(win => win.id)).toEqual(['two']);
+    await retry.close();
+  });
+
+  it('replays complete per-window snapshots across edited and immediate restarts', async () => {
+    const tab = (id: string) => ({ id, url: 'https://same.test/', title: id });
+    const group = { id: 'group-a', name: 'A', color: 'blue', collapsed: true, orderedMemberIds: ['grouped'] };
+    const seed: WindowInput[] = [
+      { id: 'a', activeTabIndex: 2, groups: [group], tabs: [
+        { ...tab('pinned'), pinned: true }, { ...tab('grouped'), groupId: group.id, muted: true }, tab('move'),
+      ] },
+      { id: 'b', activeTabIndex: 1, tabs: [tab('remove'), tab('keep')] },
+      { id: 'c', activeTabIndex: 1, tabs: ['new1', 'new2'].map(id => ({ id, url: 'oyvyo://newtab', title: 'Nova aba' })) },
+    ];
+    const boot = (live: Map<string, WindowInput>) => {
+      const window = (id: string) => {
+        if (!live.has(id)) live.set(id, { id, tabs: [], activeTabIndex: 0, groups: [] });
+        return live.get(id)!;
+      };
+      return new SessionCoordinator({ storageFactory, tabRestoreHandler: {
+        restoreGroup: (group, _context, id) => { window(id).groups!.push(group); return true; },
+        openTab: (url, _context, active, options) => {
+          const win = window(options!.windowId!);
+          if (active) win.activeTabIndex = win.tabs.length;
+          win.tabs.push({ id: options!.id!, url, title: options!.title!, pinned: options!.pinned,
+            muted: options!.muted, groupId: options!.groupId });
+          return options!.id!;
+        },
+      } });
+    };
+    const shape = (windows: WindowInput[]) => windows.map(win => ({
+      id: win.id, active: win.tabs[win.activeTabIndex]?.id, groups: win.groups ?? [],
+      tabs: win.tabs.map(tab => [tab.id, tab.url, !!tab.pinned, !!tab.muted, tab.groupId]),
+    }));
+    const first = boot(new Map());
+    const other = { ...profileContext1, id: 'profile-other', partition: 'persist:other' };
+    await first.handleCleanShutdown(other, [{ id: 'other', activeTabIndex: 0, tabs: [tab('other')] }]);
+    await first.handleCleanShutdown(profileContext1, [...seed, { id: 'private', partition: 'private:hidden',
+      activeTabIndex: 0, tabs: [tab('private')] }]);
+    await first.close();
+    let expected = shape(seed);
+    for (let cycle = 0; cycle < 3; cycle++) {
+      const live = new Map<string, WindowInput>();
+      const coordinator = boot(live);
+      expect((await coordinator.restoreSession(profileContext1)).success).toBe(true);
+      expect(shape([...live.values()])).toEqual(expected);
+      if (cycle === 0) {
+        const a = live.get('a')!;
+        const b = live.get('b')!;
+        b.tabs.push(a.tabs.pop()!);
+        b.tabs.shift();
+        a.activeTabIndex = 1;
+        b.activeTabIndex = 1;
+        expected = shape([...live.values()]);
+      }
+      await coordinator.handleCleanShutdown(profileContext1, [...live.values()]);
+      await coordinator.close();
+    }
+  });
+
   it('5.2: Isolates invalid tab URLs during snapshot restoration without failing valid tabs', async () => {
     const sessionStore = new SessionStore({ storageFactory, profileContext: profileContext1 });
     await sessionStore.initialize();
@@ -129,7 +214,7 @@ describe('Startup and Crash Recovery (Group 5)', () => {
     expect(snap).not.toBeNull();
     // During serialization or load, javascript: should have been stripped or filtered
     expect(snap?.windows[0].tabs.some((t) => t.url.startsWith('javascript:'))).toBe(false);
-    expect(snap?.windows[0].tabs.length).toBe(2);
+    expect(snap?.windows[0].tabs.map(tab => tab.url)).toEqual(['https://valid-one.com/', 'oyvyo://newtab', 'https://valid-two.com/']);
 
     sessionStore.close();
   });

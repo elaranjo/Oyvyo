@@ -1,0 +1,27 @@
+## Context
+
+Em `src/main.ts`, a captura de encerramento enumera as janelas registradas por perfil. Em `src/main/tabs.ts`, a gravação durante o uso parte das abas vivas e depende da janela principal. O snapshot usa IDs como `win-3`, enquanto o histórico de fechamentos guarda IDs de execução como `window-3`. O próximo processo pode atribuir outros números. Tanto `session_serializer.ts` quanto `SessionStore.saveSnapshot` filtram destinos segundo sua elegibilidade para o histórico web.
+
+O shell e o conteúdo já encaminham eventos de teclado para `handleTabKeyboardShortcut`. O atalho lê `closedTabsHistory` em memória. Já `SessionCoordinator.reopenClosedTab`, usado pelo IPC de sessão, retira a entrada persistente antes de confirmar a criação. O smoke empacotado de encerramento verifica uma aba marcadora selecionada após um reinício. Esse resultado também seria possível se outra janela inteira tivesse desaparecido.
+
+## Goals / Non-Goals
+
+A unidade de recuperação é a sessão do perfil, e a unidade de seleção e reabertura pelo teclado é a janela. A mudança trata do conjunto de abas, seus destinos e metadados de organização já suportados. Formulários, memória das páginas e autenticação em sites ficam fora do escopo. As políticas existentes de inicialização, recuperação após crash e isolamento privado continuam governando quando recuperar dados.
+
+## Decisions
+
+1. **Capturar todas as janelas a partir do mesmo registro.** Compartilhar a projeção de janelas comuns por perfil entre autosave, fechamento e quit. Capturar a ordem e a seleção do domínio de abas. Atribuir a cada janela uma identidade persistente, associada ao ID Electron enquanto estiver viva e usada tanto no snapshot quanto no registro de fechamento. Na restauração, vincular a primeira janela ao shell inicial e materializar uma janela distinta para cada identidade restante. Usar a URL como chave perderia duas abas abertas no mesmo endereço.
+2. **Usar uma política de destinos própria da sessão.** Aplicar a mesma normalização no serializador e no store. Preservar HTTP(S) sanitizado e a rota canônica de Nova aba. Para uma aba comum com destino transitório ou proibido, gravar somente a representação segura de Nova aba, descartando título, ícone e URL de origem. Aplicar o filtro de perfil e privacidade antes da substituição. Permitir Nova aba também no registro de fechamento explícito. Ampliar o filtro global de histórico introduziria visitas artificiais.
+3. **Ordenar as gravações por perfil.** Capturar a sessão antes de iniciar a desmontagem da primeira janela em uma saída do aplicativo em qualquer plataforma. Coordenar escritas atrasadas e em andamento para que a revisão final seja durável e a última a prevalecer. Enquanto houver uma decisão de recuperação pendente ou janelas em reconstrução, conservar a revisão íntegra anterior. Voltar a publicar alterações reais ao concluir a restauração ou cancelar uma saída. Uma espera fixa após a criação da primeira janela ainda permitiria gravar uma sessão incompleta.
+4. **Consumir o mesmo registro em todos os caminhos de reabertura.** Resolver janela, perfil e partição pelo emissor. Encaminhar o atalho e o IPC de abas para uma operação que selecione a última entrada elegível da janela, crie e ative a aba e confirme o consumo pelo ID da entrada. O IPC que expõe a lista do perfil preserva seu escopo e seu formato de resposta. Serializar fechamento confirmado, reabertura e limpeza por perfil para que um atalho logo após fechar encontre o registro e dois comandos não o consumam duas vezes. Em falha de confirmação da escrita após criação, reconciliar a entrada em uso antes de aceitar nova tentativa. A pilha paralela em memória deixaria a limpeza e o reinício divergirem.
+5. **Manter o despacho do teclado na origem atual.** Usar os handlers existentes de `before-input-event` para shell e conteúdo, descartar autorrepetição e encaminhar uma única operação assíncrona por pressão. Preservar os modificadores de cada plataforma e a janela que recebeu o evento. Acrescentar um acelerador global criaria um segundo caminho para o mesmo gesto.
+
+## Risks / Trade-offs
+
+- **IDs legados ambíguos.** → Associar registros antigos pelos IDs correspondentes do snapshot do mesmo perfil quando houver vínculo inequívoco. Manter registros sem vínculo disponíveis pelo histórico do perfil. Atribuí-los automaticamente à janela focada poderia reabrir a aba na janela errada.
+- **Saída cancelada ou interrupção durante a restauração.** → Testar cancelamento, escrita já em andamento e reinício durante reconstrução com o mesmo diretório de perfil. Distinguir fechamento explícito de aba e desmontagem do aplicativo para preservar a fila de reabertura.
+- **Coexistência com mudanças de ciclo de vida e produtividade.** → Reutilizar os contratos de fechamento, metadados e gravação atômica de `complete-browser-lifecycle-and-recovery` e `complete-tab-navigation-and-productivity`. Verificar restauração de registros antigos e dos dados de pin, grupo e mute em testes de regressão.
+
+## Migration Plan
+
+Ler snapshots já suportados e vincular suas janelas na primeira recuperação bem-sucedida. Os campos atuais de ID aceitam strings, permitindo manter o formato e introduzir IDs estáveis em novas gravações. Verificar a leitura de dados novos pela versão anterior com uma cópia de perfil antes de decidir sobre incremento de schema. Em caso de regressão, a cópia preservada do perfil de teste permite repetir a restauração com o binário anterior.

@@ -1,3 +1,5 @@
+import { serializeSessionWindows } from './session_serializer';
+import { resolveLegacyClosedWindow } from './window_identity';
 import type { ProfileContext } from '../profiles/schemas';
 import { isProfileStoreWriteOutcomeUnknown } from '../profiles/profile_store_outcome';
 import { ProfileStorageFactory, type ProfileStoreHandle } from '../profiles/storage_factory';
@@ -13,7 +15,6 @@ import {
   type RecentlyClosedData,
   type SerializableWindow,
   type SessionSnapshot,
-  isAttachmentConversationReference,
   validateRecentlyClosedData,
   validateSessionSnapshot,
   migrateSessionSnapshot,
@@ -192,6 +193,11 @@ export class SessionStore {
         console.warn('[SessionStore] Rust SQLite recently-closed store unavailable; using profile JSON:', safeErrorNameForLog(error));
       }
     }
+    if (selectedRecentlyClosed && selectedSnapshot?.profileId === this.profileContext.id) {
+      for (const entry of selectedRecentlyClosed.tabs) {
+        if (entry.windowId) entry.windowId = resolveLegacyClosedWindow(entry.windowId, selectedSnapshot.windows);
+      }
+    }
     this.inMemoryRecentlyClosed = selectedRecentlyClosed ?? {
       schemaVersion: CURRENT_RECENTLY_CLOSED_SCHEMA_VERSION,
       profileId: this.profileContext.id,
@@ -252,32 +258,9 @@ export class SessionStore {
   public async saveSnapshot(windows: SerializableWindow[], cleanExit: boolean = false): Promise<void> {
     if (this.isClosed || !this.sessionHandle) return;
 
-    // Sanitize URLs in windows
-    const sanitizedWindows: SerializableWindow[] = windows.map((w) => {
-      const tabs = w.tabs
-        .filter((t) => isEligibleForHistory(t.url, this.profileContext.partition) ||
-          (this.profileContext.partition === 'persist:profile-' + this.profileContext.id &&
-            t.url === 'oyvyo://newtab' && isAttachmentConversationReference(t.attachmentConversationId)))
-        .map((t) => ({
-          ...t,
-          url: canonicalizeUrl(t.url, { stripFragment: false }) || t.url,
-          muted: Boolean(t.muted),
-        }));
-      const visibleIds = new Set(tabs.map((tab) => tab.id));
-      const groups = Array.isArray(w.groups)
-        ? w.groups
-          .map((group) => ({ ...group, orderedMemberIds: group.orderedMemberIds.filter((id) => visibleIds.has(id)) }))
-          .filter((group) => group.orderedMemberIds.length > 0)
-        : undefined;
-      return {
-        ...w,
-        tabs,
-        groups,
-        mruTabIds: Array.isArray(w.mruTabIds) ? w.mruTabIds.filter((id) => visibleIds.has(id)) : undefined,
-        activeTabIndex: tabs.length ? Math.min(w.activeTabIndex, tabs.length - 1) : 0,
-        closingPolicy: w.closingPolicy ?? 'new-tab',
-      };
-    }).filter((window) => window.tabs.length > 0);
+    const sanitizedWindows = serializeSessionWindows(windows.map(window => ({
+      ...window, partition: this.profileContext.partition,
+    })));
 
     const snapshot: SessionSnapshot = {
       schemaVersion: CURRENT_SESSION_SCHEMA_VERSION,
@@ -309,11 +292,6 @@ export class SessionStore {
    */
   public async recordClosedTab(tab: { url: string; title: string; favicon?: string; partition?: string; pinned?: boolean; groupId?: string; windowId?: string; muted?: boolean }): Promise<ClosedTabRecord | null> {
     if (this.isClosed) return null;
-
-    const partition = tab.partition || this.profileContext.partition;
-    if (!isEligibleForHistory(tab.url, partition)) {
-      return null;
-    }
 
     if (!this.inMemoryRecentlyClosed) {
       this.inMemoryRecentlyClosed = {
@@ -397,9 +375,11 @@ export class SessionStore {
     const index = this.inMemoryRecentlyClosed.tabs.findIndex((t) => t.id === id);
     if (index === -1) return null;
 
-    const [removed] = this.inMemoryRecentlyClosed.tabs.splice(index, 1);
-    await this.writeStore('recently_closed', CURRENT_RECENTLY_CLOSED_SCHEMA_VERSION, this.inMemoryRecentlyClosed);
-    return removed || null;
+    const removed = this.inMemoryRecentlyClosed.tabs[index];
+    const next = { ...this.inMemoryRecentlyClosed, tabs: this.inMemoryRecentlyClosed.tabs.filter(t => t.id !== id) };
+    await this.writeStore('recently_closed', CURRENT_RECENTLY_CLOSED_SCHEMA_VERSION, next);
+    this.inMemoryRecentlyClosed = next;
+    return removed;
   }
 
   /**
@@ -446,14 +426,16 @@ export class SessionStore {
 
   private prepareClosedTabRecord(tab: { url: string; title: string; favicon?: string; partition?: string; pinned?: boolean; groupId?: string; windowId?: string; muted?: boolean }): ClosedTabRecord | null {
     const partition = tab.partition || this.profileContext.partition;
-    if (!isEligibleForHistory(tab.url, partition)) return null;
-    const canonical = canonicalizeUrl(tab.url, { stripFragment: false });
+    if (partition !== this.profileContext.partition || partition.startsWith('private')) return null;
+    const newTab = tab.url === 'oyvyo://newtab' || tab.url === 'oyvyo://newtab/';
+    if (!newTab && !isEligibleForHistory(tab.url, partition)) return null;
+    const canonical = newTab ? 'oyvyo://newtab' : canonicalizeUrl(tab.url, { stripFragment: false });
     if (!canonical) return null;
     return {
       id: `closed-${Date.now()}-${Math.random().toString(36).substr(2, 6)}`,
       url: canonical,
-      title: tab.title || 'Untitled',
-      favicon: tab.favicon,
+      title: newTab ? 'Nova aba' : tab.title || 'Untitled',
+      favicon: newTab ? undefined : tab.favicon,
       closedAt: Date.now(),
       pinned: Boolean(tab.pinned),
       groupId: tab.groupId,

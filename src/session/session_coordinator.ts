@@ -8,7 +8,7 @@ import { type ClosedTabRecord, type ClosedWindowRecord, type SerializableGroup, 
 
 export interface TabRestoreHandler {
   bindPrimaryWindow?: (context: ProfileContext, savedWindowId: string, targetWindowId: string) => void;
-  openTab: (url: string, context: ProfileContext, activate?: boolean, options?: { attachmentConversationId?: string; reattachFiles?: boolean; id?: string; title?: string; favicon?: string; pinned?: boolean; groupId?: string; muted?: boolean; windowId?: string; closingPolicy?: 'new-tab' | 'close-window' }) => Promise<string | null> | string | null;
+  openTab: (url: string, context: ProfileContext, activate?: boolean, options?: { attachmentConversationId?: string; reattachFiles?: boolean; reopening?: boolean; id?: string; title?: string; favicon?: string; pinned?: boolean; groupId?: string; muted?: boolean; windowId?: string; closingPolicy?: 'new-tab' | 'close-window' }) => Promise<string | null> | string | null;
   restoreGroup?: (group: SerializableGroup, context: ProfileContext, windowId: string) => Promise<boolean> | boolean;
   clearTabs?: (context: ProfileContext) => void;
 }
@@ -32,6 +32,11 @@ export class SessionCoordinator implements SessionRestoreProvider {
   private debounceMs: number;
   private windowProvider?: WindowProvider;
   private stores = new Map<string, SessionStore>();
+  private openingStores = new Map<string, Promise<SessionStore>>();
+  private recentOperations = new Map<string, Promise<void>>();
+  private createdClosedTabs = new Map<string, string>();
+  private restoringProfiles = new Map<string, number>();
+  private saveOperations = new Map<string, Promise<void>>();
   private profileContexts = new Map<string, ProfileContext>();
   private debouncedSaveTimers = new Map<string, NodeJS.Timeout>();
   private pendingSaveOperations = new Map<string, () => Promise<void>>();
@@ -57,6 +62,8 @@ export class SessionCoordinator implements SessionRestoreProvider {
 
   public async getStoreForProfile(contextOrId: ProfileContext | string): Promise<SessionStore> {
     const profileId = typeof contextOrId === 'string' ? contextOrId : contextOrId.id;
+    const opening = this.openingStores.get(profileId);
+    if (opening) return opening;
     let store = this.stores.get(profileId);
     if (!store) {
       const context: ProfileContext =
@@ -75,8 +82,13 @@ export class SessionCoordinator implements SessionRestoreProvider {
         profileContext: context,
         persistence: this.persistence,
       });
-      await store.initialize();
-      this.stores.set(profileId, store);
+      const newStore = store;
+      const initialized = newStore.initialize().then(() => {
+        this.stores.set(profileId, newStore);
+        return newStore;
+      }).finally(() => this.openingStores.delete(profileId));
+      this.openingStores.set(profileId, initialized);
+      return initialized;
     }
     return store;
   }
@@ -105,6 +117,7 @@ export class SessionCoordinator implements SessionRestoreProvider {
   }
 
   private scheduleSave(profileId: string, operation: () => Promise<void>): void {
+    if (this.restoringProfiles.has(profileId)) return;
     this.pendingSaveOperations.set(profileId, operation);
     const existing = this.debouncedSaveTimers.get(profileId);
     if (existing) clearTimeout(existing);
@@ -112,15 +125,26 @@ export class SessionCoordinator implements SessionRestoreProvider {
     this.debouncedSaveTimers.set(profileId, timer);
   }
 
+  private async enqueueSave(profileId: string, operation: () => Promise<void>): Promise<void> {
+    const previous = this.saveOperations.get(profileId);
+    const next = (previous ?? Promise.resolve()).catch(() => {}).then(operation);
+    this.saveOperations.set(profileId, next);
+    try {
+      await next;
+    } finally {
+      if (this.saveOperations.get(profileId) === next) this.saveOperations.delete(profileId);
+    }
+  }
+
   private async flushProfileSave(profileId: string): Promise<void> {
     const timer = this.debouncedSaveTimers.get(profileId);
     if (timer) clearTimeout(timer);
     this.debouncedSaveTimers.delete(profileId);
     const operation = this.pendingSaveOperations.get(profileId);
-    if (!operation) return;
+    if (!operation) return this.saveOperations.get(profileId);
     this.pendingSaveOperations.delete(profileId);
     try {
-      await operation();
+      await this.enqueueSave(profileId, operation);
     } catch (err) {
       console.warn('[SessionCoordinator] Failed to save debounced snapshot:', safeErrorNameForLog(err));
       throw err;
@@ -128,43 +152,32 @@ export class SessionCoordinator implements SessionRestoreProvider {
   }
 
   public async flushPendingSaves(): Promise<void> {
-    await Promise.all([...this.pendingSaveOperations.keys()].map((profileId) => this.flushProfileSave(profileId)));
+    await Promise.all(Array.from(new Set([...this.pendingSaveOperations.keys(), ...this.saveOperations.keys()])).map((profileId) => this.flushProfileSave(profileId)));
   }
 
   /**
    * Immediately flushes and marks clean shutdown for all or specific profiles.
    */
   public async handleCleanShutdown(context: ProfileContext, windows: WindowInput[]): Promise<void> {
-    const existing = this.debouncedSaveTimers.get(context.id);
-    if (existing) {
-      clearTimeout(existing);
-      this.debouncedSaveTimers.delete(context.id);
-    }
-    this.pendingSaveOperations.delete(context.id);
-
-    try {
-      const store = await this.getStoreForProfile(context);
-      const serialized = serializeSessionWindows(windows);
-      await store.saveSnapshot(serialized, true);
-    } catch (err) {
-      console.warn('[SessionCoordinator] Failed to write clean shutdown snapshot:', safeErrorNameForLog(err));
-      throw err;
-    }
+    await this.saveSnapshotNow(context, windows, true);
   }
 
-  public async saveSnapshotNow(context: ProfileContext, windows: WindowInput[]): Promise<void> {
+  public async saveSnapshotNow(context: ProfileContext, windows: WindowInput[], cleanExit = false): Promise<void> {
     this.profileContexts.set(context.id, context);
     const timer = this.debouncedSaveTimers.get(context.id);
     if (timer) clearTimeout(timer);
     this.debouncedSaveTimers.delete(context.id);
     this.pendingSaveOperations.delete(context.id);
-    const store = await this.getStoreForProfile(context);
-    await store.saveSnapshot(serializeSessionWindows(windows), false);
+    if (this.restoringProfiles.has(context.id)) return;
+    await this.enqueueSave(context.id, async () => {
+      const store = await this.getStoreForProfile(context);
+      await store.saveSnapshot(serializeSessionWindows(windows), cleanExit);
+    });
   }
 
   public async markAllProfilesClean(): Promise<void> {
     for (const [profileId, context] of this.profileContexts) {
-      if (context.partition.startsWith('private:')) continue;
+      if (context.partition.startsWith('private:') || this.restoringProfiles.has(profileId)) continue;
       const store = await this.getStoreForProfile(context);
       const snapshot = await store.getLatestSnapshot();
       if (snapshot) await store.saveSnapshot(snapshot.windows, true);
@@ -188,12 +201,28 @@ export class SessionCoordinator implements SessionRestoreProvider {
   /**
    * Implements SessionRestoreProvider interface for StartupCoordinator.
    */
+  public async withProtectedSnapshot<T>(profileId: string, operation: () => Promise<T>): Promise<T> {
+    this.restoringProfiles.set(profileId, (this.restoringProfiles.get(profileId) ?? 0) + 1);
+    const timer = this.debouncedSaveTimers.get(profileId);
+    if (timer) clearTimeout(timer);
+    this.debouncedSaveTimers.delete(profileId);
+    this.pendingSaveOperations.delete(profileId);
+    try {
+      await this.saveOperations.get(profileId);
+      return await operation();
+    } finally {
+      const remaining = this.restoringProfiles.get(profileId)! - 1;
+      if (remaining) this.restoringProfiles.set(profileId, remaining);
+      else this.restoringProfiles.delete(profileId);
+    }
+  }
+
   public restoreSession(context: ProfileContext, isCallerCurrent = () => true, primaryWindowId?: string): Promise<SessionRestoreResult> {
-    return this.restoreTabs(context, isCallerCurrent, primaryWindowId, false);
+    return this.withProtectedSnapshot(context.id, () => this.restoreTabs(context, isCallerCurrent, primaryWindowId, false));
   }
 
   public restorePinnedTabs(context: ProfileContext, isCallerCurrent = () => true, primaryWindowId?: string): Promise<SessionRestoreResult> {
-    return this.restoreTabs(context, isCallerCurrent, primaryWindowId, true);
+    return this.withProtectedSnapshot(context.id, () => this.restoreTabs(context, isCallerCurrent, primaryWindowId, true));
   }
 
   private async restoreTabs(context: ProfileContext, isCallerCurrent: () => boolean, primaryWindowId: string | undefined, pinnedOnly: boolean): Promise<SessionRestoreResult> {
@@ -207,6 +236,8 @@ export class SessionCoordinator implements SessionRestoreProvider {
         return { success: false, restoredCount: 0, error: 'No previous session found' };
       }
 
+      // A crash half-way through replay must offer the original complete session.
+      if (!pinnedOnly && snapshot.cleanExit) await store.saveSnapshot(snapshot.windows, false);
       let restoredCount = 0;
       if (this.tabRestoreHandler) {
         if (primaryWindowId) this.tabRestoreHandler.bindPrimaryWindow?.(context, snapshot.windows[0].id, primaryWindowId);
@@ -266,34 +297,55 @@ export class SessionCoordinator implements SessionRestoreProvider {
   /**
    * Records a closed tab for reopening.
    */
+  private runRecentOperation<T>(context: ProfileContext, operation: (store: SessionStore) => Promise<T>): Promise<T> {
+    const previous = this.recentOperations.get(context.id) ?? Promise.resolve();
+    const result = previous.then(async () => operation(await this.getStoreForProfile(context)));
+    const settled = result.then(() => {}, () => {});
+    this.recentOperations.set(context.id, settled);
+    void settled.then(() => {
+      if (this.recentOperations.get(context.id) === settled) this.recentOperations.delete(context.id);
+    });
+    return result;
+  }
+
+  public async clearRecentlyClosed(context: ProfileContext): Promise<void> {
+    await this.runRecentOperation(context, async store => {
+      const entries = store.getRecentlyClosedTabs();
+      await store.clearRecentlyClosed();
+      for (const entry of entries) this.createdClosedTabs.delete(entry.id);
+    });
+  }
+
   public async recordClosedTab(context: ProfileContext, tab: { url: string; title: string; favicon?: string; partition?: string; pinned?: boolean; groupId?: string; windowId?: string; muted?: boolean }): Promise<ClosedTabRecord | null> {
-    const store = await this.getStoreForProfile(context);
-    return await store.recordClosedTab(tab);
+    return this.runRecentOperation(context, store => store.recordClosedTab(tab));
   }
 
   /**
    * Reopens the most recently closed tab into the profile.
    */
   public async reopenClosedTab(context: ProfileContext): Promise<ClosedTabRecord | null> {
-    const store = await this.getStoreForProfile(context);
-    const popped = await store.popRecentlyClosedTab();
-    if (popped && this.tabRestoreHandler) {
-      await this.tabRestoreHandler.openTab(popped.url, context, true, {
-        id: popped.id,
-        title: popped.title,
-        favicon: popped.favicon,
-        pinned: popped.pinned,
-        groupId: popped.groupId,
-        muted: popped.muted,
-        windowId: popped.windowId,
-      });
-    }
-    return popped;
+    return (await this.openRecentlyClosedTab(context))?.record ?? null;
+  }
+
+  public async openRecentlyClosedTab(context: ProfileContext, windowId?: string, current = () => true) {
+    if (context.partition.startsWith('private:')) return null;
+    return this.runRecentOperation(context, async store => {
+      const record = store.getRecentlyClosedTabs().find(entry => !windowId || entry.windowId === windowId);
+      if (!record || !this.tabRestoreHandler || !current()) return null;
+      // A failed acknowledgement must retry consumption without creating another view.
+      const tabId = this.createdClosedTabs.get(record.id) ?? await this.tabRestoreHandler.openTab(
+        record.url, context, true, { ...record, reopening: true },
+      );
+      if (!tabId) return null;
+      this.createdClosedTabs.set(record.id, tabId);
+      await store.removeClosedTab(record.id);
+      this.createdClosedTabs.delete(record.id);
+      return { record, tabId };
+    });
   }
 
   public async recordClosedWindow(context: ProfileContext, window: { id: string; tabs: Array<{ url: string; title: string; favicon?: string; partition?: string; pinned?: boolean; groupId?: string; muted?: boolean }>; activeTabIndex: number }): Promise<ClosedWindowRecord | null> {
-    const store = await this.getStoreForProfile(context);
-    return store.recordClosedWindow(window);
+    return this.runRecentOperation(context, store => store.recordClosedWindow(window));
   }
 
   public async getRecentlyClosedWindows(context: ProfileContext): Promise<ClosedWindowRecord[]> {
@@ -322,11 +374,11 @@ export class SessionCoordinator implements SessionRestoreProvider {
   }
 
   public async getRecentlyClosedTabs(context: ProfileContext): Promise<ClosedTabRecord[]> {
-    const store = await this.getStoreForProfile(context);
-    return store.getRecentlyClosedTabs();
+    return this.runRecentOperation(context, async store => store.getRecentlyClosedTabs());
   }
 
   public async closeAll(): Promise<void> {
+    await Promise.all(this.recentOperations.values());
     await this.flushPendingSaves();
     for (const timer of this.debouncedSaveTimers.values()) {
       clearTimeout(timer);

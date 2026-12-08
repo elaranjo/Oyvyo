@@ -11,7 +11,7 @@ import {
 
 export interface RegisterHistoryIpcOptions {
   historyService: HistoryService;
-  getSessionStoreForProfile?: (profileId: string) => Promise<SessionStore | null> | SessionStore | null;
+  getSessionStoreForProfile?: (profileId: string) => Promise<Pick<SessionStore, 'clearRecentlyClosed'> | null> | Pick<SessionStore, 'clearRecentlyClosed'> | null;
 }
 
 export function registerHistoryIpc(options: RegisterHistoryIpcOptions): void {

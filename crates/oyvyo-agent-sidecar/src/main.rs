@@ -4041,32 +4041,35 @@ impl AgentService {
                 message: "only a suspended task without a pending action can resume".into(),
             };
         }
-        let next_max_steps = match task.max_steps.checked_add(additional_steps) {
-            Some(value) => value,
-            None => {
+        // Waiting for a new consent does not grant extra action or planning budget.
+        if task.core.state().suspension_reason != Some(SuspensionReason::ConsentPending) {
+            let next_max_steps = match task.max_steps.checked_add(additional_steps) {
+                Some(value) => value,
+                None => {
+                    return Response::AgentRejected {
+                        code: "resume_budget_rejected",
+                        message: "maximum action budget overflowed".into(),
+                    }
+                }
+            };
+            let Some(next_planning_limit) = task
+                .planning_calls_limit
+                .checked_add(planning_allowance(additional_steps))
+            else {
                 return Response::AgentRejected {
                     code: "resume_budget_rejected",
-                    message: "maximum action budget overflowed".into(),
-                }
+                    message: "maximum planning budget overflowed".into(),
+                };
+            };
+            if let Err(message) = task.core.extend_action_budget(additional_steps) {
+                return Response::AgentRejected {
+                    code: "resume_budget_rejected",
+                    message,
+                };
             }
-        };
-        let Some(next_planning_limit) = task
-            .planning_calls_limit
-            .checked_add(planning_allowance(additional_steps))
-        else {
-            return Response::AgentRejected {
-                code: "resume_budget_rejected",
-                message: "maximum planning budget overflowed".into(),
-            };
-        };
-        if let Err(message) = task.core.extend_action_budget(additional_steps) {
-            return Response::AgentRejected {
-                code: "resume_budget_rejected",
-                message,
-            };
+            task.max_steps = next_max_steps;
+            task.planning_calls_limit = next_planning_limit;
         }
-        task.max_steps = next_max_steps;
-        task.planning_calls_limit = next_planning_limit;
         if let Err(message) = task.core.transition(AgentState::Planning) {
             return Response::AgentRejected {
                 code: "invalid_task_state",
@@ -7492,6 +7495,7 @@ impl AgentService {
         }
     }
 
+    #[cfg(test)]
     fn resolve_permission(
         &mut self,
         task_id: String,
@@ -7499,6 +7503,18 @@ impl AgentService {
         action_id: String,
         approved: bool,
         reason: Option<String>,
+    ) -> Response {
+        self.resolve_consent(task_id, generation, action_id, approved, reason, None)
+    }
+
+    fn resolve_consent(
+        &mut self,
+        task_id: String,
+        generation: u64,
+        action_id: String,
+        approved: bool,
+        reason: Option<String>,
+        outcome: Option<protocol::ConsentOutcome>,
     ) -> Response {
         let Some(task) = self.tasks.get_mut(&task_id) else {
             return Response::AgentRejected {
@@ -7537,11 +7553,23 @@ impl AgentService {
                 reason: None,
             }
         } else {
+            if !task.pending_authorized && !task.pending_dispatch_reserved {
+                task.repetition_gate.retire_unapproved_proposal(&action_id);
+            }
             task.pending_action = None;
             task.pending_risk = None;
             task.pending_permission = None;
             task.pending_authorized = false;
             task.pending_dispatch_reserved = false;
+            if matches!(outcome, Some(protocol::ConsentOutcome::Expired | protocol::ConsentOutcome::Unavailable)) {
+                task.pending_expectation = None;
+                task.pending_effect_expectation = None;
+                task.pending_typed_expectation = None;
+                if let Err(message) = task.core.transition(AgentState::Suspended(SuspensionReason::ConsentPending)) {
+                    return Response::AgentRejected { code: "invalid_task_state", message };
+                }
+                return Response::AgentPermissionResolved { authorized: false, state: task.core.state(), reason };
+            }
             let denial_reason = reason.unwrap_or_else(|| "Permission denied".into());
             let _ = task
                 .core
@@ -7606,6 +7634,9 @@ impl AgentService {
                 code: "stale_action",
                 message: "discard request does not match the pending action".into(),
             };
+        }
+        if task.core.state().status == "WaitingApproval" && !task.pending_authorized && !task.pending_dispatch_reserved {
+            task.repetition_gate.retire_unapproved_proposal(&action_id);
         }
         task.pending_action = None;
         task.pending_risk = None;
@@ -8698,8 +8729,9 @@ fn response_for_with_agent(
             action_id,
             approved,
             reason,
+            outcome,
         } => (
-            agent_service.resolve_permission(task_id, generation, action_id, approved, reason),
+            agent_service.resolve_consent(task_id, generation, action_id, approved, reason, outcome),
             false,
         ),
         Request::AgentDiscardAction {
@@ -15652,7 +15684,7 @@ mod tests {
             }
             let mut review = serde_json::json!({"schema_version":1,"task_id":"terminal-assist","profile_id":"profile","tab_id":"tab","objective_revision":1,"generation":generation,
                 "observation_fingerprint":service.tasks["terminal-assist"].observation.as_ref().unwrap().fingerprint,"verdict":"human_only","dependency":"human_decision","quote":"Escolha sua preferência de entrega",
-                "question":"Qual opção de entrega você prefere?","next_action":null,"explanation":"A contribuição específica deve ser decidida a partir da evidência atual, não dos contadores."});
+                "question":{"ask": "Qual opção de entrega você prefere?", "reason": "As duas opções estão disponíveis.", "next_step": "Com a escolha, vou preparar a entrega."},"next_action":null,"explanation":"A contribuição específica deve ser decidida a partir da evidência atual, não dos contadores."});
             if mode == "investigate" {
                 review["verdict"] = serde_json::json!("investigate");
                 review["dependency"] = serde_json::Value::Null;
@@ -15808,7 +15840,7 @@ mod tests {
             );
             let mut review = serde_json::json!({"schema_version":1,"task_id":"assist","profile_id":"profile","tab_id":"tab","objective_revision":1,"generation":1,
                 "observation_fingerprint":service.tasks["assist"].observation.as_ref().unwrap().fingerprint,"verdict":"human_only","dependency":"human_decision",
-                "quote":"Escolha sua preferência de entrega","question":"Qual opção de entrega você prefere?","next_action":null,"explanation":"A preferência pessoal de entrega ainda não foi fornecida pelo usuário."});
+                "quote":"Escolha sua preferência de entrega","question":{"ask": "Qual opção de entrega você prefere?", "reason": "As duas opções estão disponíveis.", "next_step": "Com a escolha, vou preparar a entrega."},"next_action":null,"explanation":"A preferência pessoal de entrega ainda não foi fornecida pelo usuário."});
             if ["investigate", "unsafe-action"].contains(&mode) {
                 review["verdict"] = serde_json::json!("investigate");
                 review["dependency"] = serde_json::Value::Null;
@@ -15927,7 +15959,7 @@ mod tests {
             drop(captured);
             if mode == "human" {
                 assert!(
-                    matches!(&response,Response::AgentHelpRequired {message,state} if message=="Qual opção de entrega você prefere?" && state.step_count==0),
+                    matches!(&response,Response::AgentHelpRequired {message,state} if message=="Qual opção de entrega você prefere?\nAs duas opções estão disponíveis. Com a escolha, vou preparar a entrega." && state.step_count==0),
                     "{response:?}"
                 );
                 let task = &service.tasks["assist"];
@@ -20398,6 +20430,42 @@ mod tests {
         assert!(service.tasks["task-completion-assessment"]
             .pending_completion_proposal
             .is_none());
+    }
+
+    #[test]
+    fn consent_pause_retires_the_old_action_and_preserves_both_budgets_on_resume() {
+        for outcome in [protocol::ConsentOutcome::Expired, protocol::ConsentOutcome::Unavailable] {
+            let mut service = AgentService::default();
+            let id = "course";
+            service.start_task(id.into(), "Choose a course".into(), false, "profile".into(), "tab".into(), None, Some(4), vec![]);
+            service.observe(id.into(), "profile".into(), "tab".into(), 3, "https://example.test/".into(),
+                "Course".into(), "Review".into(), vec![], vec![]);
+            let task = service.tasks.get_mut(id).unwrap();
+            task.core.transition(AgentState::WaitingApproval).unwrap();
+            task.pending_action = Some((AgentActionCommand { action_id: "first".into(), action_type: "click".into(),
+                target_id: Some(1), x: None, y: None, value: None, thought: None, effect_dependency: None }, 3));
+            task.pending_risk = Some(ActionRisk::Sensitive);
+            task.pending_permission = Some(PermissionDecision::Ask);
+            let proposal = task.pending_action.as_ref().unwrap().0.clone();
+            let mut dispatched = proposal.clone();
+            dispatched.action_id = "already-dispatched".into();
+            remember_repetition(task, &dispatched);
+            remember_repetition(task, &proposal);
+            let budgets = (task.max_steps, task.planning_calls_limit, task.core.state().step_count);
+            let paused = service.resolve_consent(id.into(), 3, "first".into(), false, None, Some(outcome));
+            assert!(matches!(paused, Response::AgentPermissionResolved { authorized: false, state, .. }
+                if state.suspension_reason == Some(SuspensionReason::ConsentPending)));
+            let resumed = service.resume_task(id.into(), "profile".into(), "tab".into(), 100);
+            assert!(matches!(resumed, Response::AgentResumed { state, observation_generation: 3, .. } if state.task_id == id && state.status == "Planning"));
+            let task = &service.tasks[id];
+            let retained = task.repetition_gate.recovery_entries();
+            assert_eq!(retained.len(), 1);
+            assert_eq!(serde_json::to_value(&retained[0]).unwrap()["action_id"], "already-dispatched");
+            assert_eq!((task.max_steps, task.planning_calls_limit, task.core.state().step_count), budgets);
+            assert!(task.pending_action.is_none() && !task.pending_authorized);
+            assert!(matches!(service.resolve_permission(id.into(), 3, "first".into(), true, None),
+                Response::AgentRejected { code: "no_pending_action", .. }));
+        }
     }
 
     #[test]

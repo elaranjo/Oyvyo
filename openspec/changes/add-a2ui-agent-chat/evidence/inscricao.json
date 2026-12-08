@@ -1,0 +1,184 @@
+{
+  "turns": [
+    {
+      "role": "user",
+      "text": "Abra os três cursos vinculados, compare as opções de até seis horas semanais e prepare a inscrição na turma que eu escolher. Peça autorização antes de enviar."
+    },
+    {
+      "kind": "discovery",
+      "role": "assistant",
+      "text": "Li Desenho."
+    },
+    {
+      "kind": "decision",
+      "role": "assistant",
+      "text": "Você autorizou a ação em Abrir curso Oficina."
+    },
+    {
+      "kind": "discovery",
+      "role": "assistant",
+      "text": "Li Oficina."
+    },
+    {
+      "kind": "decision",
+      "role": "assistant",
+      "text": "Você autorizou a ação em Abrir curso Laboratório."
+    },
+    {
+      "kind": "discovery",
+      "role": "assistant",
+      "text": "Li Laboratório."
+    },
+    {
+      "kind": "question",
+      "role": "assistant",
+      "text": "Você prefere a turma Matutina ou Noturna?\nAs duas turmas estão disponíveis e a preferência é sua. Com a escolha, vou preparar a inscrição."
+    },
+    {
+      "kind": "answer",
+      "role": "user",
+      "text": "Qual é o andamento?\n(Desenho, Oficina)"
+    },
+    {
+      "role": "assistant",
+      "text": "Você prefere a turma Matutina ou Noturna?\nAs duas turmas estão disponíveis e a preferência é sua. Com a escolha, vou preparar a inscrição."
+    },
+    {
+      "kind": "answer",
+      "role": "user",
+      "text": "Confira os exercícios práticos para os dois cursos selecionados, mantendo o limite de seis horas semanais.\n(Desenho, Oficina)"
+    },
+    {
+      "kind": "guidance",
+      "role": "assistant",
+      "text": "Incorporei sua orientação à tarefa “Abra os três cursos vinculados, compare as opções de até seis horas semanais e prepare a inscrição na turma que eu escolher. Peça autorização antes de enviar.”."
+    },
+    {
+      "kind": "decision",
+      "role": "assistant",
+      "text": "Você autorizou a ação em Consultar exercícios."
+    },
+    {
+      "kind": "question",
+      "role": "assistant",
+      "text": "Você prefere a turma Matutina ou Noturna?\nAs duas turmas estão disponíveis e a preferência é sua. Com a escolha, vou preparar a inscrição."
+    },
+    {
+      "kind": "answer",
+      "role": "user",
+      "text": "Matutina"
+    },
+    {
+      "kind": "guidance",
+      "role": "assistant",
+      "text": "Incorporei sua orientação à tarefa “Abra os três cursos vinculados, compare as opções de até seis horas semanais e prepare a inscrição na turma que eu escolher. Peça autorização antes de enviar.”."
+    },
+    {
+      "kind": "effect",
+      "role": "assistant",
+      "text": "Preparei o formulário para envio."
+    },
+    {
+      "kind": "review",
+      "role": "assistant",
+      "text": "Confira os valores observados antes de autorizar a ação.\nturma · Matutina"
+    },
+    {
+      "kind": "answer",
+      "role": "user",
+      "text": "turma = Noturna"
+    },
+    {
+      "kind": "decision",
+      "role": "assistant",
+      "text": "O pedido para Enviar inscrição perdeu a validade."
+    },
+    {
+      "kind": "guidance",
+      "role": "assistant",
+      "text": "Incorporei sua orientação à tarefa “Abra os três cursos vinculados, compare as opções de até seis horas semanais e prepare a inscrição na turma que eu escolher. Peça autorização antes de enviar.”."
+    },
+    {
+      "kind": "effect",
+      "role": "assistant",
+      "text": "Preparei o formulário para envio."
+    },
+    {
+      "kind": "review",
+      "role": "assistant",
+      "text": "Confira os valores observados antes de autorizar a ação.\nturma · Noturna"
+    },
+    {
+      "kind": "decision",
+      "role": "assistant",
+      "text": "O pedido para Enviar inscrição expirou."
+    },
+    {
+      "role": "assistant",
+      "text": "A autorização expirou antes do envio. A ação continua sem execução. Envie “retomar” para conferir a página e solicitar nova autorização.",
+      "consent": "expired",
+      "outcome": "suspended"
+    },
+    {
+      "role": "user",
+      "text": "Retome a mesma inscrição na turma Noturna e peça nova autorização."
+    },
+    {
+      "kind": "effect",
+      "role": "assistant",
+      "text": "Preparei o formulário para envio."
+    },
+    {
+      "kind": "review",
+      "role": "assistant",
+      "text": "Confira os valores observados antes de autorizar a ação.\nturma · Noturna"
+    },
+    {
+      "kind": "decision",
+      "role": "assistant",
+      "text": "Você autorizou a ação em Enviar inscrição."
+    },
+    {
+      "kind": "effect",
+      "role": "assistant",
+      "text": "Enviei o formulário e vou conferir a confirmação no site."
+    },
+    {
+      "kind": "effect",
+      "role": "assistant",
+      "text": "O site confirmou o resultado do envio."
+    },
+    {
+      "role": "assistant",
+      "text": "Inscrição confirmada: Noturna\nEvidência na página: Inscrição confirmada: Noturna",
+      "outcome": "completed"
+    }
+  ],
+  "events": [
+    "opened requested local course",
+    "opened requested local course",
+    {
+      "step": "comparison",
+      "rows": [
+        "Desenho\nCarga semanal 4 horas semanais\nVer evidência da fonte",
+        "Laboratório\nCarga semanal 8 horas semanais\nVer evidência da fonte",
+        "Oficina\nCarga semanal 6 horas semanais\nVer evidência da fonte"
+      ],
+      "selected": [
+        "Desenho",
+        "Oficina"
+      ]
+    },
+    "read exercises on local course",
+    "4.1 passed",
+    {
+      "step": "4.2 passed",
+      "first": "permission-title-permission-1796711457269-qv2qgckz",
+      "corrected": "permission-title-permission-1796711459724-vqrjdlxv",
+      "renewed": "permission-title-permission-1796711520711-tudai3vq"
+    }
+  ],
+  "receipts": [
+    "Noturna"
+  ]
+}

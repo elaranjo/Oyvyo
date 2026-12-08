@@ -202,6 +202,8 @@ describe('preload', () => {
   });
 
   it('resolves permission decisions through IPC', async () => {
+    await exposed.acknowledgePermissionPresentation('permission-1');
+    expect(invokeMock).toHaveBeenCalledWith('agent-permission-presented', 'permission-1');
     await exposed.resolvePermission('permission-1', false, 'Declined by user.');
     expect(invokeMock).toHaveBeenCalledWith('agent-permission-resolve', { requestId: 'permission-1', approved: false, reason: 'Declined by user.' });
   });

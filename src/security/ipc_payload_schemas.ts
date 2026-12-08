@@ -1,3 +1,5 @@
+import { AGENT_MODEL_ROLES } from '../ai/model_roles';
+
 type RecordValue = Record<string, unknown>;
 
 export function isIpcRecord(value: unknown): value is RecordValue {
@@ -392,8 +394,8 @@ export function validateAgentSettingsPayload(value: unknown): boolean {
   if (value.provider !== undefined && !['ollama', 'anthropic', 'gemini', 'openai', 'embedded'].includes(String(value.provider))) return false;
   const models = value.models;
   if (!boundedString(value.ollamaUrl, 2048) || !isIpcRecord(models) ||
-      !hasOnlyIpcKeys(models, ['controller', 'perception', 'action', 'planning']) ||
-      !['controller', 'perception', 'action', 'planning'].every((key) => boundedString(models[key], 256)) ||
+      !hasOnlyIpcKeys(models, AGENT_MODEL_ROLES) ||
+      !AGENT_MODEL_ROLES.every((key) => boundedString(models[key], 256)) ||
       typeof value.simulateHuman !== 'boolean' || typeof value.aiControlEnabled !== 'boolean') return false;
   for (const key of ['apiKey', 'anthropicApiKey', 'geminiApiKey', 'openaiApiKey'] as const) {
     if (value[key] !== undefined && !boundedString(value[key], 8192)) return false;

@@ -1,5 +1,5 @@
 import { expect, it, vi } from 'vitest';
-import { ATTACHMENT_USE_MS, authorizeAttachmentUse } from '../attachments/access';
+import { ATTACHMENT_USE_MS, attachmentDestinationLabel, authorizeAttachmentUse } from '../attachments/access';
 import type { ChatAttachmentStore, AttachmentFile } from '../attachments/store';
 
 const scope = { profileId: 'p', partition: 'p', windowId: 'w', conversation: [] };
@@ -31,9 +31,7 @@ it('binds access to the file, representation, purpose, destination, and live own
   let current = true;
   const input = options();
   const access = await authorizeAttachmentUse({ ...input, current: () => current });
-  expect(input.confirm).toHaveBeenCalledWith(
-    expect.objectContaining({ destination: expect.stringContaining('pode executar na nuvem') })
-  );
+  expect(attachmentDestinationLabel(destination)).toContain('pode executar na nuvem');
   expect(access.grantFor('file', 'text')).toMatchObject({
     source_id: 'file',
     window_id: 'w',
@@ -46,10 +44,10 @@ it('binds access to the file, representation, purpose, destination, and live own
   expect(() => access.check()).toThrow('ATTACHMENT_ACCESS_EXPIRED');
 });
 
-it('requires affirmative attachment consent and expires it even for a loopback destination', async () => {
+it('requires a live authorized owner and expires access even for a loopback destination', async () => {
   const input = options();
-  await expect(authorizeAttachmentUse({ ...input, confirm: async () => false })).rejects.toThrow(
-    'ATTACHMENT_ACCESS_DECLINED'
+  await expect(authorizeAttachmentUse({ ...input, current: () => false })).rejects.toThrow(
+    'ATTACHMENT_ACCESS_EXPIRED'
   );
   vi.useFakeTimers();
   try {
@@ -68,7 +66,7 @@ it('authorizes actual files, modes and readers while keeping derived delivery se
   expect(() => access.grantFor('file', 'visual', reader)).toThrow('ATTACHMENT_SCOPE_MISMATCH');
   await access.authorizeTransfer(['file'], 'visual', reader);
   await access.authorizeTransfer(['file'], 'visual', reader);
-  expect(input.confirm).toHaveBeenCalledTimes(2);
+  expect(input.confirm).not.toHaveBeenCalled();
   expect(access.grantFor('file', 'visual', reader)).toMatchObject({
     source_id: 'file',
     destination: reader,
@@ -79,10 +77,10 @@ it('authorizes actual files, modes and readers while keeping derived delivery se
   await expect(
     access.authorizeTransfer(['file'], 'visual', { ...reader, endpoint: 'http://elsewhere' })
   ).rejects.toThrow();
-  expect(input.confirm).toHaveBeenCalledTimes(2);
+  expect(input.confirm).not.toHaveBeenCalled();
 });
 
-it.each(['decline', 'revoke', 'reconfigure'])('discards a pending reader grant on %s', async (outcome) => {
+it.each(['revoke', 'reconfigure'])('discards a pending reader grant on %s', async (outcome) => {
   const input = options(),
     controller = new AbortController();
   const ownFile = { ...file, lifetime: new AbortController() };
@@ -92,12 +90,25 @@ it.each(['decline', 'revoke', 'reconfigure'])('discards a pending reader grant o
     store: { resolve: () => ownFile } as unknown as ChatAttachmentStore
   });
   const reader = { ...destination, model: 'other' };
-  input.confirm.mockImplementationOnce(async () => {
-    if (outcome === 'revoke') ownFile.lifetime.abort();
-    if (outcome === 'reconfigure') controller.abort();
-    return outcome !== 'decline';
-  });
+  if (outcome === 'revoke') ownFile.lifetime.abort();
+  else controller.abort();
   await expect(access.authorizeTransfer(['file'], 'visual', reader)).rejects.toThrow();
   expect(() => access.grantFor('file', 'visual', reader)).toThrow();
   expect(() => access.assertTransfer(['file'], 'derived', destination)).toThrow();
 });
+
+it.each([{ endpoint: 'http://localhost:23456' }, { provider: 'openai' as const, endpoint: undefined }])(
+  'requires a new user request before sending derived evidence to a changed destination',
+  async change => {
+    const config = new AbortController();
+    const original = options();
+    const access = await authorizeAttachmentUse({ ...original, configSignal:config.signal });
+    const next = { ...destination, ...change, revision:'2' };
+    await expect(access.authorizeTransfer(['file'], 'derived', next)).rejects.toThrow('SCOPE_MISMATCH');
+    config.abort();
+    expect(() => access.assertTransfer(['file'], 'derived', destination)).toThrow('ACCESS_EXPIRED');
+    const following = await authorizeAttachmentUse({ ...original, destination:next, question:'Continue.' });
+    following.assertTransfer(['file'], 'derived', next);
+    expect(following.grantFor('file','text').destination).toEqual(next);
+  }
+);

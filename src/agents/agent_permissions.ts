@@ -49,7 +49,10 @@ export interface PermissionRequest {
   target?: ElementContextInfo;
 }
 
+export interface ReviewField { label: string; value?: string }
 export interface PermissionApprovalMetadata {
+  /** Display-safe observation. Protected fields have no value. */
+  reviewFields?: ReviewField[];
   risk?: CommandRisk;
   taskId?: string;
   pageGeneration?: number;
@@ -223,11 +226,43 @@ export function evaluatePermission(
   return { decision: 'ask', risk, reason: 'Confirmação explícita necessária para ação mutável ou sensível.' };
 }
 
+export type ConsentOutcome = 'approved' | 'declined' | 'expired' | 'unavailable' | 'invalidated' | 'cancelled';
+
+export interface ConsentResult {
+  approved: boolean;
+  outcome: ConsentOutcome;
+  reason?: string;
+}
+
+export type ConsentSettlement = ConsentResult & { requestId: string };
+
+const consentReason: Record<Exclude<ConsentOutcome, 'approved'>, string> = {
+  declined: 'Ação recusada pelo usuário.',
+  expired: 'A autorização expirou.',
+  unavailable: 'Não foi possível apresentar o pedido de autorização.',
+  invalidated: 'O contexto da autorização mudou.',
+  cancelled: 'A solicitação foi encerrada.',
+};
+
+function consentResult(outcome: ConsentOutcome, detail?: string): ConsentResult {
+  if (outcome === 'approved') return { approved: true, outcome };
+  return { approved: false, outcome, reason: detail?.trim().slice(0, 256) || consentReason[outcome] };
+}
+
+interface PendingConsent {
+  awaitingPresentation?: boolean;
+  resolve: (result: ConsentResult) => void;
+  timer: ReturnType<typeof setTimeout>;
+  request: PermissionRequest;
+  signal?: AbortSignal;
+  abort?: () => void;
+}
+
 export class PermissionManager {
-  private readonly pending = new Map<string, { resolve: (approved: boolean) => void; timer: ReturnType<typeof setTimeout>; request: PermissionRequest; signal?: AbortSignal; abort?: () => void }>();
+  private readonly pending = new Map<string, PendingConsent>();
   private readonly timeoutMs: number;
   private onRequest?: (request: PermissionRequest) => void;
-  private onSettled?: (id: string, approved: boolean, reason?: string) => void;
+  private onSettled?: (id: string, result: ConsentResult) => void;
 
   public constructor(options: PermissionManagerOptions = {}) {
     this.timeoutMs = options.timeoutMs ?? 60_000;
@@ -238,12 +273,17 @@ export class PermissionManager {
     this.onRequest = handler;
   }
 
-  public setSettledHandler(handler: (id: string, approved: boolean, reason?: string) => void): void {
+  public setSettledHandler(handler: (id: string, result: ConsentResult) => void): void {
     this.onSettled = handler;
   }
 
-  public request(command: ActionCommand, context?: PermissionContext, metadata: PermissionApprovalMetadata = {}): Promise<boolean> {
-    if (metadata.signal?.aborted) return Promise.resolve(false);
+  public async request(command: ActionCommand, context?: PermissionContext, metadata: PermissionApprovalMetadata = {}): Promise<boolean> {
+    return (await this.requestDecision(command, context, metadata)).approved;
+  }
+
+  public requestDecision(command: ActionCommand, context?: PermissionContext, metadata: PermissionApprovalMetadata = {}): Promise<ConsentResult> {
+    const abortOutcome = () => metadata.signal?.reason === 'invalidated' ? 'invalidated' : 'cancelled';
+    if (metadata.signal?.aborted) return Promise.resolve(consentResult(abortOutcome()));
     const id = `permission-${Date.now()}-${Math.random().toString(36).slice(2, 10)}`;
     const risk = metadata.risk ?? classifyCommand(command, context);
     const request: PermissionRequest = {
@@ -262,31 +302,61 @@ export class PermissionManager {
       tabId: context?.tabId,
       target: context?.targetElement,
     };
-    if (!this.onRequest) return Promise.resolve(false);
+    if (!this.onRequest) return Promise.resolve(consentResult('unavailable'));
     return new Promise((resolve) => {
-      const timer = setTimeout(() => this.resolve(id, false, 'A autorização expirou.'), this.timeoutMs);
-      const pending: { resolve: (approved: boolean) => void; timer: ReturnType<typeof setTimeout>; request: PermissionRequest; signal?: AbortSignal; abort?: () => void } = {
+      const timer = setTimeout(() => this.expire(id), this.timeoutMs);
+      const pending: PendingConsent = {
         resolve, timer, request, signal: metadata.signal,
       };
       if (metadata.signal) {
-        pending.abort = () => this.resolve(id, false,
-          typeof metadata.signal?.reason === 'string' ? metadata.signal.reason : 'A autorização foi cancelada.');
+        pending.abort = () => this.settle(id, abortOutcome());
         metadata.signal.addEventListener('abort', pending.abort, { once: true });
       }
       this.pending.set(id, pending);
-      this.onRequest?.(request);
+      try {
+        this.onRequest?.(request);
+      } catch {
+        this.settle(id, 'unavailable');
+      }
     });
+  }
+
+  public awaitPresentation(id: string): void {
+    const pending = this.pending.get(id);
+    if (pending) pending.awaitingPresentation = true;
+  }
+
+  public acknowledgePresentation(id: string): boolean {
+    const pending = this.pending.get(id);
+    if (!pending || Date.now() >= pending.request.expiresAt) return false;
+    pending.awaitingPresentation = false;
+    return true;
+  }
+
+  private expire(id: string): void {
+    this.settle(id, this.pending.get(id)?.awaitingPresentation ? 'unavailable' : 'expired');
   }
 
   public resolve(id: string, approved: boolean, reason?: string): boolean {
     const pending = this.pending.get(id);
     if (!pending) return false;
+    if (Date.now() >= pending.request.expiresAt) {
+      this.expire(id);
+      return false;
+    }
+    if (pending.awaitingPresentation) return false;
+    return this.settle(id, approved ? 'approved' : 'declined', reason);
+  }
+
+  public settle(id: string, outcome: ConsentOutcome, reason?: string): boolean {
+    const pending = this.pending.get(id);
+    if (!pending) return false;
     clearTimeout(pending.timer);
     if (pending.signal && pending.abort) pending.signal.removeEventListener('abort', pending.abort);
     this.pending.delete(id);
-    pending.resolve(approved);
-    const safeReason = typeof reason === 'string' && reason.trim() ? reason.trim().slice(0, 256) : 'Ação recusada pelo usuário.';
-    this.onSettled?.(id, approved, approved ? undefined : safeReason);
+    const result = consentResult(outcome, reason);
+    pending.resolve(result);
+    this.onSettled?.(id, result);
     return true;
   }
 
@@ -302,11 +372,7 @@ export class PermissionManager {
   private cancelMatching(matches: (request: PermissionRequest) => boolean): void {
     for (const [id, pending] of this.pending) {
       if (!matches(pending.request)) continue;
-      clearTimeout(pending.timer);
-      if (pending.signal && pending.abort) pending.signal.removeEventListener('abort', pending.abort);
-      this.pending.delete(id);
-      pending.resolve(false);
-      this.onSettled?.(id, false, 'A solicitação foi encerrada.');
+      this.settle(id, 'cancelled');
     }
   }
 }

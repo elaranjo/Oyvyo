@@ -35,9 +35,13 @@ let currentQuestion = '',
   names = ['Nome', 'Inscrição'];
 let values = ['Alba Neris', 'QP-8591'];
 const receipt = () => (mode === 'catalog' ? 'Microscópio Boreal' : 'Campos preenchidos');
-const routingOnly = process.argv.includes('--routing');
+const routingRestart = continuityPhase?.startsWith('routing-');
+const routingOnly = routingRestart || process.argv.includes('--routing');
+const restoring = continuityPhase === 'second' || continuityPhase === 'routing-second';
 let visualAvailable = true;
 const deliveries = [];
+const turnMetrics = new Map();
+let documentDialogs = 0;
 const privateFixture = continuityPhase?.startsWith('private');
 let releaseEffect;
 const effectGate = new Promise((resolve) => {
@@ -74,6 +78,22 @@ function reply(body) {
     last = messages.at(-1).content;
   const joined = messages.map((m) => m.content).join('\n');
   const keys = Object.keys(body.format?.properties ?? {});
+  if (routingOnly) {
+    const metric = turnMetrics.get(currentQuestion) ?? {models:[], parts:[], documentDialogs:0};
+    if (!metric.models.includes(body.model)) metric.models.push(body.model);
+    metric.documentDialogs = documentDialogs;
+    if (keys.includes('facts')) {
+      const payload = JSON.parse(last.split('\n')[0]);
+      const image = messages.at(-1).images?.[0];
+      const size = image && nativeImage.createFromBuffer(Buffer.from(image,'base64')).getSize();
+      metric.parts.push({page:payload.page, textBytes:Buffer.byteLength(payload.quoted_text || ''),
+        pixels:size ? size.width*size.height : 0, model:body.model});
+    } else {
+      assert.ok(!joined.includes('SOURCE_MARKER_PDF'), 'raw page text leaked into a Controller call');
+      assert.ok(!messages.some(message=>message.images?.length) || last.includes('Echo nonce'), 'source image leaked outside reader');
+    }
+    turnMetrics.set(currentQuestion,metric);
+  }
   const token = last.match(/token equal to ([0-9a-f]+)\./);
   if (token) return { token: token[1] };
   if (last.includes('Echo nonce') && messages.at(-1).images?.length === 2) {
@@ -94,7 +114,37 @@ function reply(body) {
       nonce: last.match(/Echo nonce '([^']+)'/)[1]
     };
   }
-  if (continuityPhase && keys.includes('fill_only')) {
+  if (mode === 'unrelated') {
+    assert.ok(!/2030|A barra azul|SOURCE_MARKER/.test(joined));
+    assert.ok(!messages.some(message=>message.images?.length));
+    if (keys.includes('source_indices')) return {source_indices:[]};
+    if (keys.includes('kind')) return {kind:'conversation'};
+    if (!keys.length) return 'Quatro.';
+  }
+  if (keys.includes('source_indices'))
+    return {source_indices:JSON.parse(last).sources.map((_,i)=>i+1)};
+  if (keys.includes('supported')) {
+    const {observations,fields} = JSON.parse(last);
+    const supported = observations.filter(entry => fields.length
+      ? fields.every(label=>entry.facts.some(fact=>fact.label===label))
+      : /\d{2}\/\d{2}\/\d{4}|barra azul é maior/.test(entry.observation)).map(entry=>entry.id);
+    return {supported, enough:!!supported.length};
+  }
+  if (keys.includes('sufficient')) {
+    const {catalog, question, fields} = JSON.parse(last);
+    const selected = catalog.filter(entry => {
+      if (/menor/.test(question)) return false;
+      if (fields.length) return fields.every(label=>entry.labels.includes(label));
+      if (/mais alta/.test(question)) return entry.mode === 'visual' && /maior/.test(entry.question);
+      return /prazo|data|formato|ISO/i.test(question) && /prazo|data/i.test(entry.question);
+    }).map(entry=>entry.id);
+    return {selected,sufficient:!!selected.length,missing_pages:[]};
+  }
+  if (keys.includes('citations')) {
+    const {question,findings} = JSON.parse(last);
+    return {answer:/formato ISO/i.test(question) ? '2030-09-17' : findings[0].answer, citations:[findings[0].id]};
+  }
+  if (continuityPhase && !routingRestart && keys.includes('fill_only')) {
     const { question, files } = JSON.parse(last);
     const readOnly = /prazo/i.test(question);
     const preferred = files.findIndex((f) => question.includes(f.name));
@@ -297,6 +347,7 @@ async function ask(question, expectedSuccess = true) {
     35000
   );
   const msg = tabs.getBrowserTabs().get('attachment-tab').messages.at(-1);
+  if (turnMetrics.has(question)) turnMetrics.get(question).answer = msg.text;
   if (expectedSuccess === false) assert.ok(!msg.success, JSON.stringify(msg));
   else assert.equal(msg.success, expectedSuccess, JSON.stringify(msg));
   await check(
@@ -347,7 +398,7 @@ async function run() {
       assert.ok(++requests < 120);
       if (continuityPhase === 'first' && body.format?.properties?.effect) await effectGate;
       const answer = reply(body);
-      res.end(JSON.stringify({ message: { content: JSON.stringify(answer) }, done: true }));
+      res.end(JSON.stringify({ message: { content: typeof answer === 'string' ? answer : JSON.stringify(answer) }, done: true }));
     } catch (error) {
       console.error(error.message);
       res.statusCode = 400;
@@ -356,17 +407,17 @@ async function run() {
   });
   await new Promise((resolve) =>
     server.listen(
-      continuityPhase === 'second' ? Number(fs.readFileSync(path.join(shared, 'port'), 'utf8')) : 0,
+      restoring ? Number(fs.readFileSync(path.join(shared, 'port'), 'utf8')) : 0,
       '127.0.0.1',
       resolve
     )
   );
-  if (continuityPhase === 'first') fs.writeFileSync(path.join(shared, 'port'), String(server.address().port));
+  if (continuityPhase === 'first' || continuityPhase === 'routing-first') fs.writeFileSync(path.join(shared, 'port'), String(server.address().port));
   const endpoint = 'http://127.0.0.1:' + server.address().port;
   Object.assign(settingsCache, {
     provider: 'ollama',
     ollamaUrl: endpoint,
-    language: 'pt-BR',
+    language: process.argv.includes('--english') ? 'en' : 'pt-BR',
     models: {
       ...settingsCache.models,
       controller: routingOnly ? 'text-only' : 'synthetic-reader',
@@ -476,8 +527,8 @@ async function run() {
   });
   dialog.showOpenDialog = async () => ({ canceled: false, filePaths: selected });
   dialog.showMessageBox = async (_win, config) => {
-    assert.ok(config.detail.includes(currentQuestion));
-    return { response: 0 };
+    documentDialogs++;
+    throw new Error('Unexpected document dialog: ' + config.message);
   };
   let sessionStore;
   if (continuityPhase && !privateFixture) {
@@ -487,7 +538,7 @@ async function run() {
     });
     await sessionStore.initialize();
   }
-  if (continuityPhase === 'second') {
+  if (restoring) {
     const [
       {
         tabs: [saved]
@@ -501,7 +552,106 @@ async function run() {
   await check(() => ui("Boolean(document.querySelector('.agent-toggle-btn'))"), 'Oyvyo browser shell');
   await ui("document.querySelector('.agent-toggle-btn').click()");
 
-  if (continuityPhase) {
+  if (process.argv.includes('--draft')) {
+    const { ipcMain } = require('electron');
+    const calls = [];
+    let release;
+    ipcMain.removeHandler('agent-send-chat');
+    ipcMain.handle('agent-send-chat', async (_event, payload) => {
+      calls.push(payload);
+      if (calls.length === 1) return {success:false, error:'fixture failure before acceptance'};
+      if (calls.length === 2) await new Promise(resolve => { release = resolve; });
+      return {success:true};
+    });
+    const paths = ['primeira.txt','segunda.txt'].map(name => path.join(root,name));
+    for (const file of paths) fs.writeFileSync(file,'fixture');
+    await attach([paths[0]]);
+    await send('Use a primeira.');
+    await check(() => calls.length === 1, 'pre-acceptance failure received');
+    await check(() => ui("document.querySelector('textarea').value === 'Use a primeira.' && !document.querySelector('.agent-input-box [type=submit]').disabled"), 'draft restored');
+    await ui("document.querySelector('.agent-input-box').requestSubmit()");
+    await check(() => !!release,'retry received');
+    assert.deepEqual(calls[0].attachmentIds, calls[1].attachmentIds);
+    await attach([paths[1]]);
+    release();
+    await wait(150);
+    await send('Use a segunda.');
+    await check(() => calls.length === 3,'second file accepted');
+    assert.equal(calls[2].attachmentIds.length,1);
+    assert.ok(!calls[0].attachmentIds.includes(calls[2].attachmentIds[0]));
+    await send('Continue.');
+    await check(() => calls.length === 4,'ordinary followup');
+    assert.equal(calls[3].attachmentIds, undefined);
+    for (const file of paths) await click('Remover ' + path.basename(file));
+    console.log(JSON.stringify({case:'draft-retry-and-concurrent-selection',newIds:calls.map(c=>c.attachmentIds?.length ?? 0)}));
+    return;
+  }
+  if (process.argv.includes('--layout')) {
+    const samples = await ui(`new Promise(resolve => {
+      const rows = [];
+      function measure() {
+        const field = document.querySelector('.agent-input-box textarea');
+        if (field) rows.push([field.offsetWidth, field.offsetHeight, field.value, field.placeholder]);
+        if (rows.length < 35) requestAnimationFrame(measure);
+        else resolve(rows);
+      }
+      measure();
+    })`);
+    assert.ok(samples.every(([, height, value]) => height === 28 && value === ''));
+    assert.ok(samples.at(-1)[0] > 100);
+    assert.equal(samples.at(-1)[3], process.argv.includes('--english')
+      ? 'Describe the goal or action…' : 'Descreva o objetivo ou ação…');
+    if (process.env.OYVYO_LAYOUT_IMAGE) {
+      const bounds = await ui(`(() => {
+        const {x,y,width,height} = document.querySelector('.agent-input-box').getBoundingClientRect();
+        return { x:Math.floor(x), y:Math.floor(y), width:Math.ceil(width), height:Math.ceil(height) };
+      })()`);
+      fs.writeFileSync(process.env.OYVYO_LAYOUT_IMAGE, (await win.webContents.capturePage(bounds)).toPNG());
+    }
+    console.log(JSON.stringify({case:'empty-composer', first:samples[0], settled:samples.at(-1)}));
+    if (!process.argv.includes('--english')) {
+      const measure = () => ui(`(() => {
+        const field = document.querySelector('.agent-input-box textarea');
+        return {height:field.offsetHeight, scroll:field.scrollHeight, value:field.value};
+      })()`);
+      const focus = () => ui("document.querySelector('.agent-input-box textarea').focus()");
+      const replace = async (value) => {
+        await ui("document.querySelector('.agent-input-box textarea').select()");
+        if (value) await win.webContents.insertText(value);
+        else win.webContents.sendInputEvent({type:'keyDown',keyCode:'Backspace'});
+      };
+      await focus();
+      await win.webContents.insertText('Uma linha');
+      for (const type of ['keyDown','char','keyUp'])
+        win.webContents.sendInputEvent({type,keyCode:'Return',modifiers:['shift']});
+      await win.webContents.insertText('Outra linha');
+      await check(async () => (await measure()).height === 48, 'Shift+Enter grows');
+      const draft = 'texto com largura variável '.repeat(4).trim();
+      await replace(draft);
+      await ui("document.querySelector('.agent-input-box').style.width='260px'");
+      await wait(100);
+      const narrow = await measure();
+      await ui("document.querySelector('.agent-input-box').style.width='500px'");
+      await check(async () => (await measure()).height < narrow.height, 'rewrap after resize');
+      assert.equal((await measure()).value,draft);
+      await replace(Array(12).fill('Uma linha').join('\n'));
+      await check(async () => { const m = await measure(); return m.height === 120 && m.scroll > 120; }, 'scrollable paste');
+      await replace('');
+      await check(async () => (await measure()).height === 28, 'empty after deleting');
+      const fixture = path.join(root, 'compacto.txt');
+      fs.writeFileSync(fixture, 'Nome Alba Neris');
+      await attach([fixture]);
+      assert.equal((await measure()).height,28);
+      await click('Remover compacto.txt');
+      await check(() => ui("!document.querySelector('.chat-attachments')"), 'removed source');
+      assert.equal((await measure()).height,28);
+      await attach([fixture]);
+      await send('Qual é o nome?');
+      await check(async () => { const m = await measure(); return !m.value && m.height === 28; }, 'compact after send');
+    }
+    return;
+  }
+  if (continuityPhase && !routingRestart) {
     const messages = tabs.getBrowserTabs().get(tabId).messages;
     const serialize = () =>
       load('session/session_serializer').serializeSessionWindows([tabs.getWindowSessionInput(win, profile)]);
@@ -630,12 +780,23 @@ async function run() {
     return;
   }
   if (routingOnly) {
-    const mixed = path.join(root, 'relatorio.pdf');
+    if (restoring) {
+      assert.equal(requests,0);
+      await check(()=>ui("document.body.innerText.includes('relatorio.pdf')"),'restored PDF');
+      mode = 'pdf';
+      const answer = await ask('Repita a data no formato ISO.');
+      assert.ok(answer.includes('2030-09-17') && answer.includes('relatorio.pdf, p. 2'));
+      assert.deepEqual(deliveries, []);
+      console.log(JSON.stringify({phase:continuityPhase, pid:process.pid, answer, rawDeliveries:0, turns:Object.fromEntries(turnMetrics), documentDialogs}));
+      return;
+    }
+    assert.equal(await ui("document.querySelector('.agent-input-box textarea').offsetHeight"),28);
+    const mixed = path.join(shared || root, 'relatorio.pdf');
     const render = new BrowserWindow({ show: false, webPreferences: { sandbox: true } });
     await render.loadURL(
       'data:text/html;charset=utf-8,' +
         encodeURIComponent(
-          '<p style="break-after:page">Capa</p><p>Prazo 17/09/2030</p><svg width="160" height="100"><rect x="15" y="60" width="35" height="35" fill="red"/><rect x="85" y="10" width="35" height="85" fill="blue"/></svg>'
+          '<p style="break-after:page">Capa</p><p>Prazo 17/09/2030 SOURCE_MARKER_PDF</p><svg width="160" height="100"><rect x="15" y="60" width="35" height="35" fill="red"/><rect x="85" y="10" width="35" height="85" fill="blue"/></svg>'
         )
     );
     fs.writeFileSync(mixed, await render.webContents.printToPDF({ printBackground: true }));
@@ -644,12 +805,39 @@ async function run() {
     await attach([mixed]);
     assert.equal(requests, 0, 'selection must stay local');
     mode = 'pdf';
+    if (process.argv.includes('--simultaneous')) {
+      const [id] = await ui("window.electronBrowser.listChatAttachments().then(files=>files.map(file=>file.id))");
+      const first = 'Qual é o prazo na página 2?';
+      const next = 'Mostre essa data no formato ISO.';
+      currentQuestion = first;
+      const replies = await ui(`Promise.all([
+        window.electronBrowser.sendChat({text:${JSON.stringify(first)},attachmentIds:[${JSON.stringify(id)}],requestId:'parallel-first'}),
+        window.electronBrowser.sendChat({text:${JSON.stringify(next)},requestId:'parallel-followup'})
+      ])`);
+      assert.deepEqual(replies.map(r=>r.success),[true,true]);
+      const answers = tabs.getBrowserTabs().get(tabId).messages.filter(m=>m.role==='assistant').map(m=>m.text);
+      assert.ok(answers.some(answer=>answer.includes('17/09/2030')));
+      assert.ok(answers.some(answer=>answer.includes('2030-09-17')));
+      assert.equal(deliveries.length,1);
+      console.log(JSON.stringify({case:'simultaneous-attachment-questions',answers,deliveries}));
+      return;
+    }
     const date = await ask('Qual é o prazo na página 2?');
     assert.ok(date.includes('17/09/2030') && date.includes('relatorio.pdf, p. 2'));
+    const formatted = await ask('Mostre essa data no formato ISO.');
+    assert.ok(formatted.includes('2030-09-17') && formatted.includes('relatorio.pdf, p. 2'));
+    assert.equal(deliveries.length,1);
+    mode = 'unrelated';
+    const independent = await ask('Quanto é dois mais dois?');
+    assert.ok(independent.includes('Quatro'));
+    assert.equal(deliveries.length,1);
     mode = 'chart';
     const chart = await ask('Qual é a cor da maior barra na página 2?');
     assert.ok(chart.includes('azul') && chart.includes('relatorio.pdf, p. 2'));
     visualAvailable = false;
+    const sameChart = await ask('Qual era a cor da barra mais alta na página 2?');
+    assert.ok(sameChart.includes('azul') && sameChart.includes('relatorio.pdf, p. 2'));
+    assert.equal(deliveries.length, 2);
     const unavailable = await ask('Qual é a cor da menor barra na página 2?', false);
     assert.match(unavailable, /Busque um modelo capaz de interpretar imagens/);
     mode = 'pdf';
@@ -658,13 +846,13 @@ async function run() {
     assert.deepEqual(settingsCache.models, models);
     assert.deepEqual(deliveries, [
       { model: 'text-only', representation: 'text' },
-      { model: 'synthetic-reader', representation: 'visual' },
-      { model: 'text-only', representation: 'text' }
+      { model: 'synthetic-reader', representation: 'visual' }
     ]);
     console.log(
       JSON.stringify({
         case: 'automatic-attachment-routing',
         date,
+        formatted, independent, turns:Object.fromEntries(turnMetrics), documentDialogs,
         chart,
         unavailable,
         deliveries,
@@ -672,6 +860,12 @@ async function run() {
         requests
       })
     );
+    if (routingRestart) {
+      const windows = load('session/session_serializer').serializeSessionWindows([tabs.getWindowSessionInput(win, profile)]);
+      assert.ok(windows[0].tabs[0].attachmentConversationId);
+      await sessionStore.saveSnapshot(windows,true);
+      console.log(JSON.stringify({phase:continuityPhase,pid:process.pid,turns:Object.fromEntries(turnMetrics),documentDialogs}));
+    }
     return;
   }
   await attach([source]);

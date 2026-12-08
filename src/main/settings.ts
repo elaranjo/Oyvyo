@@ -1,4 +1,5 @@
 import fs from 'fs';
+import { AGENT_MODEL_ROLES } from '../ai/model_roles';
 import path from 'path';
 import { createHash } from 'crypto';
 import { app, nativeTheme, safeStorage } from 'electron';
@@ -16,9 +17,7 @@ export const DEFAULT_AGENT_SETTINGS: SettingsState = {
   ollamaUrl: 'http://localhost:11434',
   models: {
     controller: 'llama3.2',
-    perception: 'llama3.2',
     action: 'llama3.2',
-    planning: 'llama3.2',
   },
   laya: {
     mode: 'off',
@@ -393,8 +392,7 @@ export async function applyAgentSettings(next: SettingsState, explicitClears: re
     settingsCache.anthropicApiKey !== next.anthropicApiKey ||
     settingsCache.geminiApiKey !== next.geminiApiKey ||
     settingsCache.openaiApiKey !== next.openaiApiKey ||
-    (Object.keys(next.models) as Array<keyof SettingsState['models']>)
-      .some(role => settingsCache.models[role] !== next.models[role]);
+    AGENT_MODEL_ROLES.some(role => settingsCache.models[role] !== next.models[role]);
   settingsRevision++;
   settingsCache = {
     ...next,
@@ -451,13 +449,7 @@ export function coerceSettings(payload: unknown): SettingsState | null {
   if (!models) {
     return null;
   }
-  const requiredModelKeys: Array<keyof SettingsState['models']> = [
-    'controller',
-    'perception',
-    'action',
-    'planning',
-  ];
-  for (const key of requiredModelKeys) {
+  for (const key of AGENT_MODEL_ROLES) {
     if (typeof models[key] !== 'string') {
       return null;
     }
@@ -553,7 +545,7 @@ export function coerceSettings(payload: unknown): SettingsState | null {
   };
 
   const rawUrl = candidate.ollamaUrl.trim();
-  const ollamaCloudModelSelected = Object.values(models).some((model) => /-cloud(?:$|[-:.])/i.test(model!));
+  const ollamaCloudModelSelected = AGENT_MODEL_ROLES.some(role => /-cloud(?:$|[-:.])/i.test(models[role]));
   // A cloud-tagged Ollama model must use the Cloud API directly. Older saved
   // settings pointed every Ollama model at localhost, so migrate that default
   // while preserving any explicitly configured non-local endpoint.
@@ -568,9 +560,7 @@ export function coerceSettings(payload: unknown): SettingsState | null {
     ollamaUrl: normalizedOllamaUrl,
     models: {
       controller: models.controller!,
-      perception: models.perception!,
       action: models.action!,
-      planning: models.planning!,
     },
     laya,
     simulateHuman: candidate.simulateHuman,
@@ -611,7 +601,7 @@ export async function configureModelsOnStartup(listModels: () => Promise<string[
     const newModels = { ...currentModels };
     let changed = false;
 
-    for (const role of ['controller', 'perception', 'action', 'planning'] as const) {
+    for (const role of AGENT_MODEL_ROLES) {
       const configuredModel = currentModels[role]?.trim();
       const isDefaultUnmodified = !configuredModel || configuredModel === DEFAULT_AGENT_SETTINGS.models[role];
       if (!isDefaultUnmodified) continue;

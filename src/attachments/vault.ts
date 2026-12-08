@@ -16,6 +16,7 @@ export interface StoredAttachmentTask {
   fillOnly: boolean;
 }
 export interface AttachmentManifest {
+  readings?: { version: 1; entries: import('./evidence').SourceEvidence[] };
   owner?: string;
   version: 1;
   conversationId: string;
@@ -143,7 +144,7 @@ export class AttachmentVault {
         current();
         db.exec('BEGIN IMMEDIATE');
         try {
-          const manifest = this.manifest(db, key, scope.profileId, conversation) ?? {
+          const manifest: AttachmentManifest = this.manifest(db, key, scope.profileId, conversation) ?? {
             version: 1 as const,
             owner: scope.conversationOwnerId,
             conversationId: conversation,
@@ -172,6 +173,29 @@ export class AttachmentVault {
               (previous) => previous.binding.taskId !== task.binding.taskId
             );
             manifest.tasks.push(task);
+          }
+          // Keep the encrypted source usable even if its recoverable observations do not fit.
+          const incoming = new Set(files.map(file => file.info.id));
+          const entries = [
+            ...(manifest.readings?.version === 1 ? manifest.readings.entries.filter(entry => !incoming.has(entry.sourceId)) : []),
+            ...files.flatMap(file => file.evidence ?? [])
+          ];
+          delete manifest.readings;
+          const used = db.prepare(
+            'SELECT (SELECT COALESCE(SUM(length(sealed)),0) FROM manifests WHERE conversation<>?) + (SELECT COALESCE(SUM(length(sealed)),0) FROM files) AS bytes'
+          ).get(conversation);
+          const budget = Math.min(1024 * 1024, this.quotaBytes - Number(used?.bytes) - 28);
+          if (entries.length) {
+            manifest.readings = {version:1, entries:[]};
+            let remaining = budget - Buffer.byteLength(JSON.stringify(manifest));
+            for (const entry of entries.reverse()) {
+              const size = Buffer.byteLength(JSON.stringify(entry)) + 1;
+              if (size > remaining) continue;
+              manifest.readings.entries.push(entry);
+              remaining -= size;
+            }
+            if (manifest.readings.entries.length) manifest.readings.entries.reverse();
+            else delete manifest.readings;
           }
           const plain = Buffer.from(JSON.stringify(manifest));
           try {
@@ -246,6 +270,7 @@ export class AttachmentVault {
     for (const id of ids)
       db.prepare('DELETE FROM files WHERE conversation=? AND source=?').run(conversation, id);
     manifest.files = manifest.files.filter((file) => !ids.includes(file.id));
+    if (manifest.readings) manifest.readings.entries = manifest.readings.entries.filter(entry => !ids.includes(entry.sourceId));
     for (const task of manifest.tasks) {
       if (!task.binding.sourceIds.some((id) => ids.includes(id))) continue;
       task.binding.revision++;
@@ -306,7 +331,9 @@ export class AttachmentVault {
             JSON.stringify([scope.profileId, conversation, info.id]),
             row.sealed as Uint8Array
           );
-          files.push({ info, data, lifetime: new AbortController() });
+          const evidence = manifest.readings?.version === 1
+            ? manifest.readings.entries.filter(entry => entry.version === 1 && entry.sourceId === info.id) : [];
+          files.push({ info, data, lifetime: new AbortController(), evidence });
           if (data.length !== info.size) throw new AttachmentError('ATTACHMENT_COPY_CORRUPT');
         }
         return { manifest, files };

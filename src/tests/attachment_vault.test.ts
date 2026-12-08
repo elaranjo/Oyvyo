@@ -199,3 +199,30 @@ it('cannot reopen normal files in a private partition and erases the closed conv
   vi.mocked(f.protection.available).mockResolvedValue(true);
   expect(await f.vault.load(f.scope,f.conversation)).toBeUndefined();
 });
+
+it('restores scoped readings after compaction, evicts them within quota, and accepts old manifests', async () => {
+  const f = await setup();
+  await f.vault.save(f.scope,f.conversation,[f.file],()=>{});
+  const legacy = await f.vault.load(f.scope,f.conversation);
+  expect(legacy?.manifest.readings).toBeUndefined();
+  expect(legacy?.files[0].evidence).toEqual([]);
+  const reading = {version:1 as const, sourceId:f.file.info.id,partDigest:'part',mode:'text' as const,
+    partial:false,page:1,question:'Qual a data?',observation:'17/09/2030',quote:marker, facts:[]};
+  f.file.evidence = [reading];
+  await f.vault.save(f.scope,f.conversation,[f.file],()=>{},f.task);
+  const cold = new AttachmentVault(()=>f.root,f.protection);
+  const saved = (await cold.load(f.scope,f.conversation))!;
+  expect(saved.files[0].evidence).toEqual([reading]);
+  const owner = {...f.scope,conversation:[{text:'Resumo'}]};
+  const store = new ChatAttachmentStore();
+  store.restore(owner,saved.manifest,saved.files);
+  expect(store.resolve(owner,f.file.info.id)?.evidence).toEqual([reading]);
+  const tight = new AttachmentVault(()=>f.root,f.protection, Buffer.byteLength(JSON.stringify(legacy!.manifest))+
+    Buffer.byteLength(JSON.stringify(f.task))+f.file.data.length+80);
+  await tight.save(f.scope,f.conversation,[f.file],()=>{},f.task);
+  expect((await cold.load(f.scope,f.conversation))?.files[0]).toMatchObject({data:f.file.data,evidence:[]});
+  f.file.lifetime.abort();
+  await expect(cold.save(f.scope,f.conversation,[f.file],()=>{})).rejects.toThrow('ATTACHMENT_UNAVAILABLE');
+  await cold.removeSource(f.scope,f.conversation,f.file.info.id);
+  expect(await cold.load(f.scope,f.conversation)).toBeUndefined();
+});

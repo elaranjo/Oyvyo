@@ -32,7 +32,7 @@ export interface WindowInput {
  * Serializes window and tab state into a sanitized, safe representation.
  * - Filters out private partitions.
  * - Strips userinfo credentials and sensitive tokens from URLs.
- * - Filters out invalid or internal schemes.
+ * - Represents non-web destinations with a safe new tab.
  * - Preserves exact tab ordering and active tab index.
  */
 export function serializeSessionWindows(windows: WindowInput[]): SerializableWindow[] {
@@ -53,7 +53,6 @@ export function serializeSessionWindows(windows: WindowInput[]): SerializableWin
       const canonical = isEligibleForHistory(tab.url, tabPartition)
         ? canonicalizeUrl(tab.url, { stripFragment: false })
         : null;
-      if (!canonical && !isAttachmentConversationReference(tab.attachmentConversationId)) continue;
       sanitizedTabs.push({
         id: tab.id,
         url: canonical ?? 'oyvyo://newtab',

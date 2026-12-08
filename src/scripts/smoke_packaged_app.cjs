@@ -472,7 +472,7 @@ async function main() {
     const settingsFile = path.join(profile, 'settings.json');
     const settings = {
       provider: realOpenAI ? 'openai' : 'ollama', ollamaUrl: `http://127.0.0.1:${fixtureServer.address().port}`,
-      models: realOpenAI ? { controller: 'gpt-5-mini', perception: 'gpt-5-mini', action: 'gpt-5-mini', planning: 'gpt-5-mini' } : { controller: 'fixture', perception: 'fixture', action: 'fixture', planning: 'fixture' },
+      models: realOpenAI ? { controller: 'gpt-5-mini', action: 'gpt-5-mini' } : { controller: 'fixture', action: 'fixture' },
       laya: { mode: 'off' }, simulateHuman: true, aiControlEnabled: false, useEmbeddedModels: false
     };
     await fs.writeFile(settingsFile, JSON.stringify(settings), { flag: 'wx' });

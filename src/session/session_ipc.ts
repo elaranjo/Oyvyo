@@ -33,9 +33,10 @@ export function registerSessionIpc(options: RegisterSessionIpcOptions): void {
     async (context, _payload, _event, isCallerCurrent) => {
       const store = await sessionCoordinator.getStoreForProfile(context);
       if (!isCallerCurrent()) return { success: false, restoredCount: 0, error: 'UNAUTHORIZED_CONTEXT' };
+      if (!store.wasUncleanShutdown()) return { success: false, restoredCount: 0 };
       const res = await sessionCoordinator.restoreSession(context, isCallerCurrent);
       if (!isCallerCurrent()) return { success: false, restoredCount: res.restoredCount, error: 'UNAUTHORIZED_CONTEXT' };
-      store.clearCrashState();
+      if (res.success) store.clearCrashState();
       return { success: res.success, restoredCount: res.restoredCount, error: res.error };
     },
     'Restores tabs from an unclean shutdown session snapshot'
@@ -49,7 +50,7 @@ export function registerSessionIpc(options: RegisterSessionIpcOptions): void {
     'session-discard-crash',
     async (context) => {
       const store = await sessionCoordinator.getStoreForProfile(context);
-      store.clearCrashState();
+      if (store.wasUncleanShutdown()) await store.discardCrashSnapshot();
       return { success: true };
     },
     'Discards crash session snapshot and continues with clean session'

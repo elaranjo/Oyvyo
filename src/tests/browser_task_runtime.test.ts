@@ -272,6 +272,7 @@ function setup(actions: Record<string, unknown>[]) {
   };
   const taskState: {
     task_id: string;
+    suspension_reason?: 'consent_pending';
     status: string;
     step_count: number;
     active_url: string;
@@ -360,7 +361,12 @@ function setup(actions: Record<string, unknown>[]) {
       };
     }),
     resolveTaskActionPermission: vi.fn(
-      async (_taskId: string, _generation: number, _actionId: string, approved: boolean) => {
+      async (_taskId: string, _generation: number, _actionId: string, approved: boolean, _reason?: string, outcome?: string) => {
+        if (outcome === 'expired' || outcome === 'unavailable') {
+          taskState.status = 'Suspended';
+          taskState.suspension_reason = 'consent_pending';
+          return taskState;
+        }
         if (!approved) taskState.status = "Failed";
         else taskState.status = "Executing";
         return taskState;
@@ -3056,12 +3062,66 @@ describe("Rust sidecar browser task integration", () => {
     expect(res.reply).toBe("A autorização solicitada foi negada. Nenhuma ação foi executada. A tarefa foi encerrada; envie uma nova instrução se quiser tentar outro caminho.");
     expect(res.reply).not.toContain(privateReason);
     expect(sidecar.resolveTaskActionPermission).toHaveBeenCalledWith(
-      expect.any(String), 1, "action-1", false, privateReason
+      expect.any(String), 1, "action-1", false, privateReason, "declined"
     );
     expect(execute).not.toHaveBeenCalled();
     expect(sidecar.nextTaskAction).toHaveBeenCalledTimes(1);
   });
-  it("shows an expired consent as a terminal failure without retrying the action", async () => {
+  it.each(['missing handler', 'throwing presenter', 'missing receipt'])('reports unavailable consent for %s without dispatch', async mode => {
+    const { sidecar, deps, execute } = setup([{ ...click, permission: 'ask', risk: 'mutating' }]);
+    const manager = new PermissionManager({ timeoutMs: 10 });
+    if (mode === 'throwing presenter') manager.setRequestHandler(() => { throw new Error('detached'); });
+    if (mode === 'missing receipt') manager.setRequestHandler(req => manager.awaitPresentation(req.id));
+    deps.requestApproval = (command, context, meta) => manager.requestDecision(command, context, meta);
+    const result = await runBrowserTask({ instruction: 'Abra Passagens', browserScope: { profileId: 'profile-test', tabId: 'tab-test' }, deps, sidecar, reasoning: {} as any });
+    expect(result).toMatchObject({ consentOutcome: 'unavailable', reply: expect.stringContaining('apresentar') });
+    expect(execute).not.toHaveBeenCalled();
+  });
+  it('reobserves a suspended consent and issues a fresh request in the same task', async () => {
+    const ask = { ...click, permission: 'ask', risk: 'mutating' };
+    const { deps, sidecar, execute, taskState } = setup([ask, ask, finish]);
+    vi.mocked(sidecar.resumeTask).mockImplementation(async taskId => ({
+      state: { ...taskState, status: 'Planning', task_id: taskId, last_action: null, suspension_reason: null },
+      objectiveRevision: 1, observationGeneration: 1,
+    }));
+    const requests: string[] = [];
+    const manager = new PermissionManager({ onRequest: request => {
+      requests.push(request.id);
+      if (requests.length === 1) manager.settle(request.id, 'expired');
+      else manager.resolve(request.id, true);
+    } });
+    deps.requestApproval = (command, context, meta) => manager.requestDecision(command, context, meta);
+    const opts = { instruction: 'Abra Passagens', browserScope: { profileId: 'profile-test', tabId: 'tab-test' }, deps, sidecar, reasoning: testReasoning };
+    const first = await runBrowserTask(opts);
+    expect(first.suspended).toBe(true);
+    expect(execute).not.toHaveBeenCalled();
+    const second = await runBrowserTask({ ...opts, resumeTaskId: first.taskId, resumeObjective: opts.instruction, resumeActionBudgetLimit: 20 });
+    expect(second.success, second.reply).toBe(true);
+    expect(requests).toHaveLength(2);
+    expect(new Set(requests).size).toBe(2);
+    expect(manager.resolve(requests[0], true)).toBe(false);
+    const decisions = vi.mocked(sidecar.resolveTaskActionPermission).mock.calls;
+    expect(decisions[1][0]).toBe(first.taskId);
+    expect(decisions[1][1]).toBeGreaterThan(decisions[0][1]);
+    expect(execute).toHaveBeenCalledOnce();
+  });
+
+  it('reports a live consent suspension when its checkpoint write fails', async () => {
+    const { sidecar, deps, execute, taskState } = setup([{ ...click, permission: 'ask', risk: 'mutating' }]);
+    sidecar.status.capabilities.push('agent.task-storage.v1', 'agent.checkpoint-write.v1', 'agent.checkpoint-dispatch.v1',
+      'agent.operational-capture.v1', 'agent.checkpoint-planning-budget.v1', 'agent.checkpoint-planning-progress.v1');
+    (sidecar as any).writeTaskCheckpoint = vi.fn(async () => {
+      if (taskState.suspension_reason === 'consent_pending') throw new Error('fixture write failure');
+      return {};
+    });
+    deps.requestApproval = async () => ({ approved: false, outcome: 'unavailable' });
+    const result = await runBrowserTask({ instruction: 'Abra Passagens', browserScope: { profileId: 'profile-test', tabId: 'tab-test' },
+      taskStorage: { kind: 'normal', profile_id: 'profile-test' }, operationalCheckpoints: { isCurrent: () => true }, deps, sidecar, reasoning: testReasoning });
+    expect(result).toMatchObject({ suspended: true, consentOutcome: 'unavailable', reply: expect.stringContaining('gravação do checkpoint não foi confirmada') });
+    expect(execute).not.toHaveBeenCalled();
+  });
+
+  it("preserves the expiry cause without retrying the action", async () => {
     const { sidecar, deps, execute } = setup([
       { ...click, permission: "ask", risk: "mutating" },
       click
@@ -3070,10 +3130,7 @@ describe("Rust sidecar browser task integration", () => {
       timeoutMs: 10,
       onRequest: () => undefined
     });
-    deps.requestApproval = async (command, context, metadata) => {
-      const approved = await permissionManager.request(command, context, metadata);
-      return { approved, reason: approved ? undefined : "Ação rejeitada ou confirmação expirada." };
-    };
+    deps.requestApproval = (command, context, metadata) => permissionManager.requestDecision(command, context, metadata);
 
     const result = await runBrowserTask({
       browserScope: { profileId: "profile-test", tabId: "tab-test" },
@@ -3084,15 +3141,11 @@ describe("Rust sidecar browser task integration", () => {
     });
 
     expect(result.success).toBe(false);
-    // The adapter returns only a boolean, so denial and expiry share the same
-    // terminal, non-sensitive message while remaining non-retryable.
-    expect(result.reply).toBe("A autorização solicitada foi negada. Nenhuma ação foi executada. A tarefa foi encerrada; envie uma nova instrução se quiser tentar outro caminho.");
+    expect(result).toMatchObject({ consentOutcome: "expired", suspended: true });
+    expect(result.reply).toContain("expirou");
+    expect(result.authorizationDenied).toBeFalsy();
     expect(sidecar.resolveTaskActionPermission).toHaveBeenCalledWith(
-      expect.any(String),
-      1,
-      "action-1",
-      false,
-      "Ação rejeitada ou confirmação expirada."
+      expect.any(String), 1, "action-1", false, "expired", "expired"
     );
     expect(sidecar.nextTaskAction).toHaveBeenCalledTimes(1);
     expect(execute).not.toHaveBeenCalled();
@@ -3157,7 +3210,7 @@ describe("Rust sidecar browser task integration", () => {
     });
 
     expect(deps.requestApproval).toHaveBeenCalledOnce();
-    expect(sidecar.resolveTaskActionPermission).toHaveBeenCalledWith(expect.any(String), 1, 'action-1', true, undefined);
+    expect(sidecar.resolveTaskActionPermission).toHaveBeenCalledWith(expect.any(String), 1, 'action-1', true, undefined, 'approved');
     expect(execute).toHaveBeenCalledOnce();
     expect(result.success).toBe(true);
   });
@@ -3276,7 +3329,8 @@ describe("Rust sidecar browser task integration", () => {
       1,
       "action-1",
       true,
-      undefined
+      undefined,
+      "approved"
     );
     expect(execute).toHaveBeenCalledTimes(1);
   });
@@ -5087,7 +5141,7 @@ describe("runtime screenshot consent", () => {
     });
     await runBrowserTask({ instruction: 'Open the requested result', browserScope: { profileId: 'profile-test', tabId: 'tab-test' }, reasoning: testReasoning, deps, sidecar });
     expect(execute).not.toHaveBeenCalled();
-    expect(sidecar.resolveTaskActionPermission).not.toHaveBeenCalledWith(expect.any(String), 1, 'action-1', true, undefined);
+    expect(sidecar.resolveTaskActionPermission).not.toHaveBeenCalledWith(expect.any(String), 1, 'action-1', true, undefined, 'approved');
     expect(sidecar.discardTaskAction).toHaveBeenCalledWith(expect.any(String), 1, 'action-1', 'Page changed while permission was pending');
   });
 
@@ -5102,7 +5156,7 @@ describe("runtime screenshot consent", () => {
     if (scenario !== 'lost-focus') expect(deps.requestApproval).not.toHaveBeenCalled();
     else {
       expect(deps.requestApproval).toHaveBeenCalledWith(expect.anything(), expect.objectContaining({ destinationOrigin: 'https://example.com', transferPurpose: 'clipboard_paste' }), expect.anything());
-      expect(sidecar.resolveTaskActionPermission).not.toHaveBeenCalledWith(expect.any(String), 1, 'action-1', true, undefined);
+      expect(sidecar.resolveTaskActionPermission).not.toHaveBeenCalledWith(expect.any(String), 1, 'action-1', true, undefined, 'approved');
     }
   });
   it('dispatches the canonical clipboard chord only after consent for the observed focused document', async () => {
@@ -5111,7 +5165,7 @@ describe("runtime screenshot consent", () => {
     setMarks([{ ...element, interactionContext: { active: true, document_origin: 'https://example.com', control_type: 'text', form_fields: [] } }]);
     deps.requestApproval = vi.fn(async () => ({ approved: true }));
     await runBrowserTask({ instruction: 'Paste into the selected field', browserScope: { profileId: 'profile-test', tabId: 'tab-test' }, reasoning: testReasoning, deps, sidecar });
-    expect(sidecar.resolveTaskActionPermission).toHaveBeenCalledWith(expect.any(String), 1, 'action-1', true, undefined);
+    expect(sidecar.resolveTaskActionPermission).toHaveBeenCalledWith(expect.any(String), 1, 'action-1', true, undefined, 'approved');
     expect(execute).toHaveBeenCalledWith(expect.objectContaining({ type: 'keyPress', data: { key: 'v', modifiers: 2 } }));
   });
   it('discards clipboard consent when the receiving origin changes while approval is pending', async () => {
@@ -5129,10 +5183,49 @@ describe("runtime screenshot consent", () => {
     expect(deps.requestApproval).toHaveBeenCalledWith(expect.anything(), expect.objectContaining({
       destinationOrigin: 'https://example.com', transferPurpose: 'clipboard_paste',
     }), expect.anything());
-    expect(sidecar.resolveTaskActionPermission).not.toHaveBeenCalledWith(expect.any(String), 1, 'action-1', true, undefined);
+    expect(sidecar.resolveTaskActionPermission).not.toHaveBeenCalledWith(expect.any(String), 1, 'action-1', true, undefined, 'approved');
     expect(sidecar.discardTaskAction).toHaveBeenCalledWith(expect.any(String), 1, 'action-1', 'Page changed while permission was pending');
     expect(execute).not.toHaveBeenCalled();
   });
+  it('reviews only the submitter fields and retires its consent when the user corrects the class', async () => {
+    const {sidecar,deps,execute,setMarks,setPage,element} = setup([{...click, permission:'ask',risk:'mutating'}]);
+    setPage('Course registration',[
+      {name:'class',type:'text',value:'Morning'},
+      {name:'password',type:'password',value:'SensitivePasswordFixture'},
+      {name:'unrelated',type:'text',value:'Other form'},
+    ]);
+    setMarks([{...element,interactionContext:{active:false,control_type:'submit',destination:null,
+      form_action:'https://receiver.test/collect',form_method:'post',form_role:null,form_name:'Schedule',
+      form_fields:['text class','password password']}}]);
+    const guidance:string[] = [];
+    let review:unknown;
+    deps.requestApproval=vi.fn(async (_command,_context,metadata)=>{
+      review=metadata?.reviewFields;
+      guidance.push('class = Evening');
+      return await new Promise<{approved:boolean;outcome:'invalidated'}>(resolve=>metadata!.signal!.addEventListener('abort',()=>resolve({approved:false,outcome:'invalidated'}),{once:true}));
+    });
+    await runBrowserTask({instruction:'Submit the selected class',browserScope:{profileId:'profile-test',tabId:'tab-test'},
+      reasoning:testReasoning,deps,sidecar,takeUserGuidance:()=>guidance.splice(0)});
+    expect(review).toEqual([{label:'class',value:'Morning'},{label:'password'}]);
+    expect(sidecar.discardTaskAction).toHaveBeenCalledWith(expect.any(String),1,'action-1',expect.stringContaining('guidance'));
+    expect(execute).not.toHaveBeenCalled();
+  });
+
+  it('separates preparation, dispatch and an unconfirmed submission without repeating it', async () => {
+    const submit = {...click,permission:'ask',risk:'mutating'};
+    const {sidecar,deps,execute,reasoning,setMarks,element}=setup([submit,submit]);
+    setMarks([{...element,interactionContext:{active:false,control_type:'submit',destination:null,
+      form_action:'https://receiver.test/collect',form_method:'post',form_role:null,form_name:'Schedule',form_fields:[]}}]);
+    execute.mockImplementation(async()=>{});
+    const events:string[]=[];
+    deps.progress=event=>{if(event.type==='formOutcome')events.push(event.result);};
+    const response=await runBrowserTask({instruction:'Submit the chosen class',browserScope:{profileId:'profile-test',tabId:'tab-test'},
+      reasoning,deps,sidecar});
+    expect(events).toEqual(['prepared','dispatched','uncertain']);
+    expect(response.suspended).toBe(true);
+    expect(execute).toHaveBeenCalledTimes(1);
+  });
+
   it.each(['deny', 'destination-change'])('binds destination consent and prevents dispatch on %s', async outcome => {
     const { sidecar, deps, execute, setMarks, element } = setup([{ ...click, permission: 'ask', risk: 'mutating' }]);
     const context = { active: false, control_type: 'submit', destination: null, form_action: 'https://receiver.test/collect', form_method: 'post', form_role: null, form_name: 'Search', form_fields: [] };
@@ -5144,9 +5237,9 @@ describe("runtime screenshot consent", () => {
     await runBrowserTask({ instruction: 'Open the requested result', browserScope: { profileId: 'profile-test', tabId: 'tab-test' }, reasoning: testReasoning, deps, sidecar });
     expect(deps.requestApproval).toHaveBeenCalledWith(expect.anything(), expect.objectContaining({ destinationOrigin: 'https://receiver.test', transferPurpose: 'form_submission' }), expect.objectContaining({ taskId: expect.any(String), actionId: 'action-1', pageGeneration: 1 }));
     expect(execute).not.toHaveBeenCalled();
-    if (outcome === 'deny') expect(sidecar.resolveTaskActionPermission).toHaveBeenCalledWith(expect.any(String), 1, 'action-1', false, expect.any(String));
+    if (outcome === 'deny') expect(sidecar.resolveTaskActionPermission).toHaveBeenCalledWith(expect.any(String), 1, 'action-1', false, expect.any(String), 'declined');
     else {
-      expect(sidecar.resolveTaskActionPermission).not.toHaveBeenCalledWith(expect.any(String), 1, 'action-1', true, undefined);
+      expect(sidecar.resolveTaskActionPermission).not.toHaveBeenCalledWith(expect.any(String), 1, 'action-1', true, undefined, 'approved');
       expect(sidecar.discardTaskAction).toHaveBeenCalledWith(expect.any(String), 1, 'action-1', 'Page changed while permission was pending');
     }
   });
@@ -5159,7 +5252,7 @@ describe("runtime screenshot consent", () => {
       taskState.status = 'Executing'; return taskState;
     });
     await runBrowserTask({ instruction: 'Open the result', browserScope: { profileId: 'profile-test', tabId: 'tab-test' }, reasoning: testReasoning, deps, sidecar });
-    expect(sidecar.resolveTaskActionPermission).toHaveBeenCalledWith(expect.any(String), 1, 'action-1', true, undefined);
+    expect(sidecar.resolveTaskActionPermission).toHaveBeenCalledWith(expect.any(String), 1, 'action-1', true, undefined, 'approved');
     expect(sidecar.discardTaskAction).toHaveBeenCalledWith(expect.any(String), 1, 'action-1', 'Page or destination changed before dispatch');
     expect(execute).not.toHaveBeenCalled();
   });
@@ -8716,7 +8809,7 @@ it.each([true, false])('correlates consent outcome %s only after the Rust permis
   deps.requestApproval = async () => ({ approved, reason: 'SYNTHETIC_PRIVATE_CONSENT_REASON' });
   const result = await runBrowserTask({ instruction: 'Read the public result.', browserScope: { profileId: 'profile-test', tabId: 'tab-test' }, sidecar, deps, reasoning: textGroundedReasoning });
   expect(result.success).toBe(approved);
-  expect(sidecar.resolveTaskActionPermission).toHaveBeenCalledWith(expect.any(String), 1, 'action-1', approved, approved ? undefined : 'SYNTHETIC_PRIVATE_CONSENT_REASON');
+  expect(sidecar.resolveTaskActionPermission).toHaveBeenCalledWith(expect.any(String), 1, 'action-1', approved, approved ? undefined : 'SYNTHETIC_PRIVATE_CONSENT_REASON', approved ? 'approved' : 'declined');
   const trace = (deps.log as any).mock.calls.map(([entry]: any[]) => sanitizeDiagnosticEntry(entry));
   const selected = trace.find((entry: any) => entry.event === 'rust-action-selected');
   const authorization = trace.find((entry: any) => entry.event === 'agent-action-authorization');

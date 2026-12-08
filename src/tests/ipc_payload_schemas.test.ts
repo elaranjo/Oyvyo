@@ -220,8 +220,10 @@ describe('privileged IPC payload schemas', () => {
     expect(validateBrowserLayout(Number.POSITIVE_INFINITY)).toBe(false);
     expect(validateOverlayState('generic-modal', true)).toBe(true);
     expect(validateOverlayState('generic-modal', 'true')).toBe(false);
-    const agentSettings = { ollamaUrl: 'http://localhost:11434', models: { controller: 'a', perception: 'b', action: 'c', planning: 'd' }, simulateHuman: true, aiControlEnabled: false };
+    const agentSettings = { ollamaUrl: 'http://localhost:11434', models: { controller: 'a', action: 'c' }, simulateHuman: true, aiControlEnabled: false };
     expect(validateAgentSettingsPayload(agentSettings)).toBe(true);
+    expect(validateAgentSettingsPayload({ ...agentSettings, models: { controller: 'a' } })).toBe(false);
+    expect(validateAgentSettingsPayload({ ...agentSettings, models: { ...agentSettings.models, perception: 'retired' } })).toBe(false);
     expect(validateAgentSettingsPayload({ ...agentSettings, arbitrary: 'value' })).toBe(false);
     expect(validateModelProvider('gemini')).toBe(true);
     expect(validateModelProvider('openai')).toBe(true);

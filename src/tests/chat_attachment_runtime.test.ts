@@ -42,8 +42,7 @@ async function fixture() {
     destination,
     current: () => true,
     configSignal: config.signal,
-    modeFor: () => 'text',
-    confirm: async () => true
+    modeFor: () => 'text'
   });
   const client = {
     getAttachmentCapability: vi.fn(cap),

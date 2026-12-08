@@ -16,6 +16,7 @@ export interface AttachmentScope {
 }
 
 export interface AttachmentFile {
+  evidence?: import('./evidence').SourceEvidence[];
   progress?: import('./contracts').AttachmentProgress;
   info: AttachmentInfo;
   data: Buffer;
@@ -104,6 +105,7 @@ export class ChatAttachmentStore {
         files.length !== manifest.files.length || manifest.tasks.some(task => task.binding.conversationId !== manifest.conversationId ||
           task.binding.sourceIds.some(id => !files.some(file => file.info.id === id))))
       throw new AttachmentError('ATTACHMENT_SCOPE_MISMATCH');
+    for (const file of files) file.info.incorporated = true;
     conversationIds.set(scope.conversation, manifest.conversationId);
     this.#collections.set(scope.conversation, {owner:scope, files:new Map(files.map(file => [file.info.id,file])),
       tasks:new Map(manifest.tasks.map(task => [task.binding.taskId, structuredClone(task.binding)]))});
@@ -203,6 +205,7 @@ export class ChatAttachmentStore {
       task.revision++;
     }
     file.lifetime.abort();
+    delete file.evidence;
     file.data.fill(0);
     return true;
   }

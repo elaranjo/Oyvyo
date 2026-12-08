@@ -44,7 +44,7 @@ function processRows(){return execFileSync('ps',['-axo','pid=,ppid=,command='],{
  sidecarPid=processRows().find(row=>row.parent===child.pid&&row.command.includes(env.OYVYO_AGENT_BIN))?.pid;assert.ok(sidecarPid,'Observe the owned sidecar before exercising failure paths');
  const normal=await evaluate('window.electronBrowser.getCurrentProfile()');assert.equal(normal.success,true);
  const priorSettings=await evaluate('window.electronBrowser.getSettings()');
- const configured=await evaluate(`window.electronBrowser.updateSettings(${JSON.stringify({...priorSettings.settings,provider:'ollama',ollamaUrl:endpoint,models:{controller:'fixture-active-chat',perception:'fixture-active-chat',action:'fixture-active-chat',planning:'fixture-active-chat'},useEmbeddedModels:false,simulateHuman:false,aiControlEnabled:false,allowRemoteScreenshotAnalysis:false})})`);assert.equal(configured.success,true,JSON.stringify(configured));
+ const configured=await evaluate(`window.electronBrowser.updateSettings(${JSON.stringify({...priorSettings.settings,provider:'ollama',ollamaUrl:endpoint,models:{controller:'fixture-active-chat',action:'fixture-active-chat'},useEmbeddedModels:false,simulateHuman:false,aiControlEnabled:false,allowRemoteScreenshotAnalysis:false})})`);assert.equal(configured.success,true,JSON.stringify(configured));
  assert.equal((await evaluate('window.electronBrowser.openPrivateWindow()')).success,true);
  const privateTarget=await waitFor(async()=>{const list=await CDP.List({host:'127.0.0.1',port});return list.find(item=>item.id!==target.id&&item.type==='page'&&/index\.html/.test(item.url));});
  const privateConnection=await CDP({host:'127.0.0.1',port,target:privateTarget});

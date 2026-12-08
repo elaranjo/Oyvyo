@@ -154,15 +154,158 @@ describe('production browser task through chat', () => {
       pauseTask: vi.fn(async () => ({ ...state, status: 'Suspended' })), assessWithProviderVision: vi.fn(),
       assessTaskCompletion: vi.fn(async (assessment: any) => ({ completed: assessment.completed, status: assessment.status, state })) };
     fixture.push.mockImplementation((_tabId: string, message: any) => { fixture.tab.messages.push(message); return true; });
-    registerChatRuntimeForTest({ getExtensions: () => ({ isBusy: false, aiControl: { getMode: () => 'AI' }, browserManager: manager,
+    const extensions = { isBusy: false, aiControl: { getMode: () => 'AI' }, browserManager: manager,
       decisionGate: gate, actionAgent: { visualPerception: { invalidateObservation: vi.fn(), markInteractiveElements: async () => [],
         unmarkElements: async () => {} }, scheduleCursorDismissal: async () => {} },
-      embeddedModels: { pinActiveTask: () => {}, unpinActiveTask: () => {} } }) as any,
-      getSidecar: () => sidecar, appendSessionLog: vi.fn() });
+      embeddedModels: { pinActiveTask: () => {}, unpinActiveTask: () => {} } };
+    registerChatRuntimeForTest({ getExtensions: () => extensions as any, getSidecar: () => sidecar, appendSessionLog: vi.fn() });
     fixture.run.mockImplementation(options => actual.runBrowserTask(options));
     return { sidecar, captureScreenshot, lateCompletionStarted,
       releaseLate: (value = completionResponse(true)) => releaseLateCompletion(value) };
   }
+
+  it('handles a status question and a one-time selection inside the same active task', async () => {
+    const { sidecar } = await installProductionChatHarness('pending');
+    let ready!: () => void, finish!: () => void;
+    const waiting = new Promise<void>(done => { ready = done; });
+    const completed = new Promise<void>(done => { finish = done; });
+    let readGuidance!: () => string[];
+    fixture.run.mockImplementationOnce(async options => {
+      await options.onTaskStarted('live-task');
+      const current = fixture.tab.messages.at(-1);
+      options.deps.progress({ type: 'pageSettling', waiting: true });
+      expect(current.text).toContain('automatically');
+      options.deps.progress({ type: 'pageSettling', waiting: false });
+      const wait = { type: 'interactionWait', reason: 'native_input_active', waiting: true, taskId: 'live-task', objectiveRevision: 1, generation: 1 };
+      options.deps.progress(wait);
+      expect(current.text).toContain('Finish interacting on the page');
+      options.deps.progress({ ...wait, waiting: false });
+      const observing = { type: 'phase', phase: 'observation', round: 1 };
+      options.deps.progress(observing);
+      options.deps.progress(observing);
+      expect(current.progressLog.filter((p: any) => p.stage === 'observation')).toHaveLength(1);
+      options.deps.progress({ type: 'sourceRead', title: 'Evening syllabus', partial: false });
+      options.deps.progress({ type: 'waitingForHelp', message: 'Which class? Both fit six hours. I will prepare your choice.' });
+      options.deps.progress({ type: 'waitingForHelp', message: 'Which class? Both fit six hours. I will prepare your choice.' });
+      expect(current.text).toContain('Reply in the chat');
+      readGuidance = options.takeUserGuidance;
+      ready();
+      await completed;
+      options.deps.progress({ type: 'guidanceApplied', objective: 'Check evening exercises', changed: true });
+      options.deps.progress({ type: 'phase', phase: 'verification', round: 2 });
+      return { success: true, reply: 'Done', execution: [] };
+    });
+    const task = handleChatInput('Compare classes up to six hours', fixture.tab.id);
+    await waiting;
+    try {
+      const interactionId = fixture.tab.messages.find(turn => turn.interactionId)?.interactionId;
+      expect(interactionId).toBeTruthy();
+      sidecar.planWithProvider.mockResolvedValueOnce('{"route":"status"}');
+      await handleChatInput({ text: 'Where did you get to?', interactionId }, fixture.tab.id);
+      expect(fixture.tab.messages.at(-1).text).toContain('Both fit six hours');
+      expect(readGuidance()).toEqual([]);
+      sidecar.planWithProvider.mockResolvedValueOnce('{"route":"guidance"}');
+      const choice = { text: 'Check practical exercises for the evening class first', interactionId };
+      expect((await handleChatInput(choice, fixture.tab.id)).queued).toBe(true);
+      expect((await handleChatInput(choice, fixture.tab.id)).success).toBe(false);
+      expect(readGuidance()).toEqual([choice.text]);
+    } finally {
+      finish();
+      await task;
+    }
+    const entries = fixture.tab.messages.filter(message => message.entryKind);
+    expect(entries.map(message => message.entryKind)).toEqual(['discovery', 'question', 'answer', 'answer', 'guidance']);
+    expect(entries[0].text).toContain('Evening syllabus');
+    expect(entries[1].text).toContain('Which class?');
+    expect(entries[3].text).toContain('practical exercises');
+    expect(entries[4].text).toContain('Check evening exercises');
+    expect(entries.every(entry => entry.taskTurnId === fixture.tab.messages.at(-1).id)).toBe(true);
+  });
+
+  it('renders the composed options only on their active task and consumes the bound action once', async () => {
+    const {sidecar} = await installProductionChatHarness('pending');
+    let ready!: () => void, finish!: () => void;
+    const waiting = new Promise<void>(resolve => {ready=resolve;});
+    const completed = new Promise<void>(resolve => {finish=resolve;});
+    let take!: () => string[];
+    fixture.run.mockImplementationOnce(async options => {
+      await options.onTaskStarted('task-with-choices');
+      sidecar.planWithProvider.mockResolvedValueOnce(JSON.stringify({components:[
+        {id:'root',component:'Button',child:'label'}, {id:'label',component:'Text',text:'evening'}]}));
+      options.deps.progress({type:'waitingForHelp',message:'Morning or evening? I need the class to check the schedule.'});
+      take=options.takeUserGuidance;
+      ready(); await completed;
+      return {success:true,reply:'Done',execution:[]};
+    });
+    const task = handleChatInput('Inspect two classes',fixture.tab.id);
+    try {
+      await waiting;
+      await vi.waitFor(() => expect(fixture.tab.messages.find(entry => entry.surface)).toBeTruthy());
+      const {surface} = fixture.tab.messages.find(entry => entry.surface);
+      const action = {name:'answer',surfaceId:surface.id,sourceComponentId:'root',context:{},timestamp:new Date().toISOString()};
+      const input = {interactionId:surface.id,text:'untrusted replacement',surfaceEvent:{version:'1.0',action}};
+      expect((await handleChatInput(input,'foreign-tab')).success).toBe(false);
+      expect((await handleChatInput({...input,surfaceEvent:{version:'1.0',action:{...action,name:'approve'}}}, fixture.tab.id)).success).toBe(false);
+      expect(take()).toEqual([]);
+      expect((await handleChatInput(input,fixture.tab.id)).queued).toBe(true);
+      expect(take()).toEqual(['evening']);
+      expect((await handleChatInput(input,fixture.tab.id)).success).toBe(false);
+    } finally { finish(); await task; }
+  });
+
+  it('keeps the user-selected source identities on a follow-up during an active comparison', async () => {
+    const {sidecar} = await installProductionChatHarness('pending');
+    let ready!:()=>void, finish!:()=>void;
+    const waiting=new Promise<void>(resolve=>{ready=resolve;});
+    const completed=new Promise<void>(resolve=>{finish=resolve;});
+    let take!:()=>string[];
+    fixture.run.mockImplementationOnce(async options=>{
+      await options.onTaskStarted('comparison-task');
+      sidecar.planWithProvider.mockResolvedValueOnce('{"fields":["Hours"],"facts":[]}');
+      for (const title of ['Physics','Arts']) options.deps.progress({type:'sourceRead',title,partial:false,
+        url:'https://example.test/'+title,excerpt:'Public course schedule for '+title});
+      take=options.takeUserGuidance; ready(); await completed;
+      return {success:true,reply:'Done',execution:[]};
+    });
+    const task=handleChatInput('Compare public courses within six hours',fixture.tab.id);
+    try {
+      await waiting;
+      const surface=fixture.tab.messages.find(message=>message.surface)?.surface;
+      expect(surface.sources.map((source:any)=>source.title)).toEqual(['Arts','Physics']);
+      const selection={surfaceId:surface.id,ids:surface.sources.map((source:any)=>source.id)};
+      expect((await handleChatInput({text:'Find exercises',selection:{...selection,ids:[crypto.randomUUID()]}},fixture.tab.id)).success).toBe(false);
+      sidecar.planWithProvider.mockResolvedValueOnce('{"route":"guidance"}');
+      await handleChatInput({text:'Find exercises',selection},fixture.tab.id);
+      const [guidance]=take();
+      expect(guidance).toContain('Find exercises');
+      expect(guidance).toContain('https://example.test/Arts');
+      expect(guidance).toContain('https://example.test/Physics');
+    } finally{finish();await task;}
+  });
+
+  it('keeps the prepared summary and avoids a dispatch entry when consent was unavailable', async () => {
+    await installProductionChatHarness('pending');
+    fixture.run.mockImplementationOnce(async options=>{
+      options.deps.progress({type:'formOutcome',result:'prepared'});
+      await options.deps.requestApproval({type:'clickId',data:{id:1}}, {tabId:fixture.tab.id},
+        {reviewFields:[{label:'Class',value:'Evening'}]});
+      return {success:false,mode:'suspended',suspended:true,reply:'Paused',execution:[]};
+    });
+    await handleChatInput('Submit the chosen class',fixture.tab.id);
+    expect(fixture.tab.messages.filter(message=>message.entryKind==='review').map(message=>message.text).join()).toContain('Evening');
+    expect(fixture.tab.messages.filter(message=>message.entryKind==='effect').map(message=>message.text)).toEqual(['I prepared the form for submission.']);
+  });
+
+  it('retains failed presentation in the owning transcript', async () => {
+    await installProductionChatHarness('pending');
+    fixture.run.mockImplementationOnce(async options => {
+      const decision = await options.deps.requestApproval({type:'clickId', data:{id:1}}, { tabId: fixture.tab.id });
+      expect(decision.outcome).toBe('unavailable');
+      return { success: false, reply: decision.reason, consentOutcome: decision.outcome, mode: 'aborted', execution: [] };
+    });
+    await handleChatInput('Submit the selected course', fixture.tab.id);
+    expect(fixture.tab.messages.at(-1)).toMatchObject({role:'assistant', consentOutcome:'unavailable', text:expect.stringContaining('apresentar')});
+  });
 
   it('delivers a confirmed completion to the owning chat window', async () => {
     const harness = await installProductionChatHarness('complete');

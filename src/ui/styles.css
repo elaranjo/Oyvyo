@@ -1427,6 +1427,11 @@ body {
 .agent-input-box input,
 .agent-input-box textarea {
   flex: 1;
+  min-width: 0;
+  box-sizing: border-box;
+  line-height: 20px;
+  padding: 4px 2px;
+  height: 28px;
   border: none;
   outline: none;
   background: transparent;
@@ -2906,3 +2911,22 @@ input:checked + .slider:before {
   justify-content: flex-end;
   margin-top: 8px;
 }
+
+.chat-surface-column { display: grid; gap: var(--space-2); }
+.chat-comparison-source { border-top: 1px solid var(--divider-subtle); padding-block: var(--space-2); }
+.chat-comparison-source label { display: flex; align-items: center; gap: var(--space-2); font-weight: 600; cursor: pointer; }
+.chat-comparison-source input { accent-color: var(--accent); }
+.chat-comparison-source details { margin-top: var(--space-1); }
+.chat-comparison-source summary { cursor: pointer; }
+.chat-comparison-source :is(input, summary):focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.chat-comparison-source blockquote { margin: var(--space-2) 0; padding-left: var(--space-3); border-left: 2px solid var(--border-accent); }
+
+.agent-sidebar .decision-gate-card { flex: 0 1 auto; max-height: 36vh; overflow-y: auto; margin: 4px 10px; }
+.decision-gate-card .decision-actions { position: sticky; bottom: 0; padding: 6px 0; background: var(--surface); }
+.chat-review-form { display: grid; gap: var(--space-2); }
+.chat-review-form label { display: grid; gap: var(--space-1); font-weight: 600; }
+.chat-review-form .form-input { min-width: 0; box-sizing: border-box; }
+.chat-review-form .form-input:not(:focus) { border-color: var(--muted); }
+[data-chat-surface] .btn-secondary { background: var(--surface-warm); border-color: var(--border-accent); }
+[data-chat-surface] .btn-secondary:enabled:hover { background: var(--accent-soft); border-color: var(--accent); }
+[data-chat-surface] .btn:disabled { opacity: .6; cursor: default; }

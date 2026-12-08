@@ -24,7 +24,7 @@ const server = http.createServer((request, response) => {
         output = { schema_version: 1, task_id: context.task_id, profile_id: context.profile_id, tab_id: context.tab_id,
           objective_revision: context.objective_revision, generation: context.generation,
           observation_fingerprint: context.observation_fingerprint, verdict: 'human_only', dependency: 'human_decision',
-          quote: 'Escolha sua preferência de entrega', question: 'Qual opção de entrega você prefere?', next_action: null,
+          quote: 'Escolha sua preferência de entrega', question: {"ask": "Qual opção de entrega você prefere?", "reason": "As duas opções estão disponíveis.", "next_step": "Com a escolha, vou preparar a entrega."}, next_action: null,
           explanation: 'Synthetic protocol fixture establishes a user preference dependency.' };
       } else if (input.model === 'contract-tab-create') output = { action_type: 'native_tool', target_id: null, x: null, y: null, value: JSON.stringify({ tool: 'tab_create', url: 'https://contract.invalid/new' }), thought: 'Requested new destination tab exists and becomes active', effect_dependency: 'independent' };
       else if (input.model === 'contract-tab-self-close') output = { action_type: 'native_tool', target_id: null, x: null, y: null, value: JSON.stringify({ tool: 'tab_close', tab_id: 'contract-tab' }), thought: 'This tab is absent from native inventory while the task continues in the survivor', effect_dependency: 'independent' };

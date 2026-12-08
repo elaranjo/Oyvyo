@@ -142,8 +142,7 @@ const originalClipboardWrite = clipboard.writeText, originalSaveDialog = dialog.
     assert.equal(pageToolsDispatcher.isAgentControlActive(), false);
     settingsCache.provider = realOpenAI ? 'openai' : 'ollama'; settingsCache.ollamaUrl = endpoint;
     settingsCache.models.controller = realOpenAI ? 'gpt-5-mini' : 'native-chat-fixture';
-    settingsCache.models.planning = settingsCache.models.controller; settingsCache.models.action = settingsCache.models.controller;
-    settingsCache.models.perception = settingsCache.models.controller;
+    settingsCache.models.action = settingsCache.models.controller;
     registerChatRuntime({ operationalCheckpointsEnabled:true, getExtensions: () => extensions, getSidecar: () => client, appendSessionLog: item => {diagnostics.push(item);fs.writeFileSync(path.join(reportDir,'progress.json'),JSON.stringify({modelCalls,dialogs,fileExports,approvalRequests,initialPendingChecks,diagnostics},null,2)+'\n');} });
     const results = [];
     for (const value of [{ tool: 'save_pdf', landscape:false, print_background:true }]) {

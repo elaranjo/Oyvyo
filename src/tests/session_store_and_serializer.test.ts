@@ -1,3 +1,4 @@
+import { isEligibleForHistory } from '../history/url_sanitizer';
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
 import fs from 'fs';
 import path from 'path';
@@ -106,10 +107,35 @@ describe('Session Serialization and Atomic Snapshots (Group 4)', () => {
 
     const serialized = serializeWindowSnapshots(rawWindows);
     expect(serialized.length).toBe(1);
-    expect(serialized[0].tabs.length).toBe(1); // tab-2 (private) and tab-3 (blank) excluded
+    expect(serialized[0].tabs.map(tab => tab.id)).toEqual(['tab-1', 'tab-3']);
+    expect(serialized[0].tabs[1].url).toBe('oyvyo://newtab');
     expect(serialized[0].tabs[0].url).toBe('https://example.com/dashboard?page=home');
     expect(serialized[0].tabs[0].title).toBe('Dashboard');
     expect(serialized[0].activeTabIndex).toBe(0);
+  });
+
+  it('round-trips repeated new tabs, selected fallback and sanitized web URLs without changing history eligibility', async () => {
+    const urls = ['oyvyo://newtab', 'oyvyo://newtab/', 'https://user:SECRET@web.test/?token=SECRET', 'blob:SECRET'];
+    const windows = serializeWindowSnapshots([{ id: 'saved', activeTabIndex: 3,
+      tabs: urls.map((url, index) => ({ id: String(index), url, title: index === 3 ? 'SECRET' : 'Page',
+        favicon: index === 3 ? 'data:SECRET' : undefined })),
+    }, { id: 'private', partition: 'private:hidden', activeTabIndex: 0,
+      tabs: [{ id: 'private', url: 'https://SECRET/', title: 'SECRET' }] }]);
+    const store = new SessionStore({ storageFactory, profileContext: profileContext1 });
+    await store.initialize();
+    await store.saveSnapshot(windows, true);
+    store.close();
+    const reopened = new SessionStore({ storageFactory, profileContext: profileContext1 });
+    await reopened.initialize();
+    const saved = await reopened.getLatestSnapshot();
+    expect(saved?.windows).toHaveLength(1);
+    expect(saved?.windows[0].activeTabIndex).toBe(3);
+    expect(saved?.windows[0].tabs.map(tab => tab.url)).toEqual([
+      'oyvyo://newtab', 'oyvyo://newtab', 'https://web.test/', 'oyvyo://newtab',
+    ]);
+    expect(JSON.stringify(saved)).not.toContain('SECRET');
+    expect(isEligibleForHistory('oyvyo://newtab', profileContext1.partition)).toBe(false);
+    reopened.close();
   });
 
   it('4.2: Debounces atomic snapshots upon rapid event bursts', async () => {
@@ -145,6 +171,71 @@ describe('Session Serialization and Atomic Snapshots (Group 4)', () => {
     expect(snap?.windows[0].tabs[0].url).toBe('https://burst.com/');
 
     coordinator.close();
+  });
+
+  it('commits the final pre-close session after an in-flight autosave', async () => {
+    let release!: () => void;
+    let started!: () => void;
+    const gate = new Promise<void>(resolve => { release = resolve; });
+    const writing = new Promise<void>(resolve => { started = resolve; });
+    const coordinator = new SessionCoordinator({ storageFactory, persistence: {
+      read: async () => null, write: async () => { started(); await gate; },
+    } });
+    const window = (id: string) => ({ id, activeTabIndex: 0, tabs: [{ id, title: id, url: 'https://example.com' }] });
+    coordinator.notifyTabsChanged(profileContext1, [window('old')]);
+    const flush = coordinator.flushPendingSaves();
+    await writing;
+    coordinator.notifyTabsChanged(profileContext1, [window('draining')]);
+    const final = coordinator.handleCleanShutdown(profileContext1, [window('before-close')]);
+    release();
+    await Promise.all([flush, final]);
+    await coordinator.close();
+    const reopened = new SessionStore({ storageFactory, profileContext: profileContext1 });
+    await reopened.initialize();
+    expect(await reopened.getLatestSnapshot()).toMatchObject({ revision: 2, cleanExit: true, windows: [{ id: 'before-close' }] });
+    reopened.close();
+  });
+
+  it('orders close/reopen, retries creation, and reconciles a failed consumption without a duplicate', async () => {
+    const open = vi.fn(async (_url: string): Promise<string | null> => 'created');
+    const coordinator = new SessionCoordinator({ storageFactory, tabRestoreHandler: { openTab: open } });
+    const record = (title: string) => coordinator.recordClosedTab(profileContext1, { title, url: `https://${title}.test/`, windowId: 'w' });
+    const reopen = () => coordinator.openRecentlyClosedTab(profileContext1, 'w');
+    await record('a');
+    const closing = record('b');
+    const [b, a] = await Promise.all([reopen(), reopen()]);
+    await closing;
+    expect([b?.record.title, a?.record.title]).toEqual(['b', 'a']);
+    expect(open).toHaveBeenCalledTimes(2);
+    expect(await reopen()).toBeNull();
+    await record('c');
+    open.mockResolvedValueOnce(null);
+    expect(await reopen()).toBeNull();
+    const store = await coordinator.getStoreForProfile(profileContext1);
+    const write = vi.spyOn(store as any, 'writeStore').mockRejectedValueOnce(new Error('disk error'));
+    await expect(reopen()).rejects.toThrow('disk error');
+    expect(store.getRecentlyClosedTabs()).toHaveLength(1);
+    expect((await reopen())?.record.title).toBe('c');
+    expect(open).toHaveBeenCalledTimes(4);
+    expect(store.getRecentlyClosedTabs()).toEqual([]);
+    write.mockRestore();
+    await coordinator.close();
+  });
+
+  it('reopens only the restored secondary window entries and keeps profile-level reopen available', async () => {
+    const first = new SessionCoordinator({ storageFactory });
+    const primary = { title: 'primary', url: 'https://one.test/', windowId: 'durable-one' };
+    const secondary = { title: 'secondary', url: 'https://two.test/', windowId: 'durable-two' };
+    await first.recordClosedTab(profileContext1, secondary);
+    await first.recordClosedTab(profileContext1, primary);
+    await first.close();
+    const openTab = vi.fn(async () => 'created');
+    const second = new SessionCoordinator({ storageFactory, tabRestoreHandler: { openTab } });
+    expect((await second.openRecentlyClosedTab(profileContext1, secondary.windowId))?.record.url).toBe(secondary.url);
+    expect(await second.openRecentlyClosedTab(profileContext1, secondary.windowId)).toBeNull();
+    expect((await second.reopenClosedTab(profileContext1))?.url).toBe(primary.url);
+    expect(openTab).toHaveBeenCalledTimes(2);
+    await second.close();
   });
 
   it('4.3: Manages clean shutdown markers vs unclean crash detection', async () => {

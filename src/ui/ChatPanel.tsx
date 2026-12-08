@@ -11,6 +11,14 @@ import Icon from './Icon';
 import WindowControls from './WindowControls';
 import { useTranslation } from './i18n';
 
+const ChatSurfaceView = React.lazy(() => import('./a2ui/ChatSurfaceView.js'));
+
+class SurfaceFallback extends React.Component<{text:string; children:React.ReactNode}, {failed:boolean}> {
+  state = {failed:false};
+  static getDerivedStateFromError() { return {failed:true}; }
+  render() { return this.state.failed ? <p>{this.props.text}</p> : this.props.children; }
+}
+
 const permissionRiskLabels = {
   read: 'chat.permission.riskValue.read', reversible: 'chat.permission.riskValue.reversible',
   mutating: 'chat.permission.riskValue.mutating', sensitive: 'chat.permission.riskValue.sensitive',
@@ -18,6 +26,10 @@ const permissionRiskLabels = {
 } as const;
 
 export interface ChatMessage {
+  surface?: import('../agents/chat_surface').ChatSurface;
+  taskTurnId?: string;
+  entryKind?: 'discovery' | 'question' | 'answer' | 'guidance' | 'decision' | 'review' | 'effect';
+  interactionId?: string;
   taskOutcome?: ChatTaskOutcome;
   goal?: { id: string; text: string };
   failureDiagnostic?: import('../agents/task_contracts').AgentFailureDiagnostic;
@@ -120,6 +132,14 @@ export const ChatPanel: React.FC<ChatPanelProps> = ({
   };
   const permissionRisk = permissionRequest && typeof permissionRequest.risk === 'string' && Object.hasOwn(permissionRiskLabels, permissionRequest.risk)
     ? permissionRequest.risk as keyof typeof permissionRiskLabels : 'unknown';
+  const consentCard = useRef<HTMLDivElement>(null);
+  const permissionId = permissionRequest?.id;
+  useLayoutEffect(() => {
+    if (!permissionId || !consentCard.current?.isConnected) return;
+    void window.electronBrowser?.acknowledgePermissionPresentation?.(permissionId).catch(() => {});
+  }, [permissionId]);
+  const [selection, setSelection] = useState<import('../agents/chat_surface').SourceSelection>();
+  const currentSelection = selection?.ids.length && messages.some(message => message.surface?.id === selection.surfaceId) ? selection : undefined;
   const [savedTasksOpen, setSavedTasksOpen] = useState(false);
   const scrollRef = useRef<HTMLDivElement>(null);
   const followLatest = useRef(true);
@@ -143,6 +163,7 @@ export const ChatPanel: React.FC<ChatPanelProps> = ({
   // Plans belong to the latest assistant turn. Falling back to an older plan
   // makes a failed/new request display stale goals as if they were completed.
   const activePlanMessage = getActivePlanMessage(messages);
+  const openQuestion = agentBusy ? messages.find(message => message.interactionId)?.interactionId : undefined;
   const activityLabel = t(agentActivityLabelKey({ busy: agentBusy, activity, waiting: Boolean(interactionWaitReason), waitReason: interactionWaitReason, permissionPending: Boolean(permissionRequest), hasAction: Boolean(lastAction) }));
 
   return (
@@ -184,45 +205,7 @@ export const ChatPanel: React.FC<ChatPanelProps> = ({
 
       {/* Main Agent Scroll Area */}
       <div className="agent-scroll" ref={scrollRef} onScroll={trackScroll}>
-        {/* Decision Gate Card (Permission Interception) */}
-        {permissionRequest && (
-          <div className="decision-gate-card" role="alertdialog" aria-labelledby={`permission-title-${permissionRequest.id}`}>
-            <div className="gate-header">
-              <span className="gate-badge">Decision Gate</span>
-              <span style={{ fontSize: 11, color: 'var(--muted)', fontFamily: 'var(--font-mono)' }}>
-                #{permissionRequest.id ? permissionRequest.id.slice(-6).toUpperCase() : 'AUTH'}
-              </span>
-            </div>
-            <h4 id={`permission-title-${permissionRequest.id}`}>{t('chat.permission.title')}</h4>
-            <div className="decision-gate-details">
-              <div><span>{t('chat.permission.label.action')}</span><strong>{permissionRequest.command.type === 'nativeTool' ? t(permissionRequest.command.data && typeof permissionRequest.command.data === 'object' && 'tool' in permissionRequest.command.data && permissionRequest.command.data.tool === 'tab_close' ? 'chat.permission.nativeCloseTab' : permissionRequest.command.data && typeof permissionRequest.command.data === 'object' && 'tool' in permissionRequest.command.data && permissionRequest.command.data.tool === 'tab_activate' ? 'chat.permission.nativeActivateTab' : permissionRequest.command.data && typeof permissionRequest.command.data === 'object' && 'tool' in permissionRequest.command.data && permissionRequest.command.data.tool === 'tab_create' ? 'chat.permission.nativeCreateTab' : 'chat.permission.nativeTool') : permissionRequest.command.type}</strong></div>
-              <div><span>{t('chat.permission.label.target')}</span><strong>{permissionRequest.target?.ariaLabel || permissionRequest.target?.text || permissionRequest.target?.name || permissionRequest.description}</strong></div>
-              {permissionRequest.currentUrl && <div className="decision-gate-page"><span>{t('chat.permission.label.page')}</span><strong>{permissionRequest.currentUrl}</strong></div>}
-              {permissionRequest.destinationOrigin && <div className="decision-gate-page"><span>{t('chat.permission.destination')}</span><strong>{permissionRequest.destinationOrigin}</strong></div>}
-              {permissionRequest.transferPurpose && <div><span>{t('chat.permission.purpose')}</span><strong>{t(`chat.permission.purpose.${permissionRequest.transferPurpose}`)}</strong></div>}
-              <div><span>{t('chat.permission.label.risk')}</span><strong className={`risk-${permissionRisk}`}>{t(permissionRiskLabels[permissionRisk])}</strong></div>
-              {permissionRequest.taskId && <div><span>{t('chat.permission.label.task')}</span><strong>{permissionRequest.taskId}</strong></div>}
-              {permissionRequest.actionId && <div><span>{t('chat.permission.label.reference')}</span><strong>{t('chat.permission.referenceValue', { actionId: permissionRequest.actionId, generation: permissionRequest.pageGeneration ?? '—' })}</strong></div>}
-              <div><span>{t('chat.permission.label.expires')}</span><strong>{new Date(permissionRequest.expiresAt).toLocaleTimeString(locale)}</strong></div>
-            </div>
-            <div className="decision-actions">
-              <button
-                type="button"
-                className="btn btn-primary"
-                onClick={() => onPermissionDecision?.(permissionRequest.id, true)}
-              >
-                {t('chat.permission.approve')}
-              </button>
-              <button
-                type="button"
-                className="btn btn-secondary"
-                onClick={() => onPermissionDecision?.(permissionRequest.id, false)}
-              >
-                {t('chat.permission.reject')}
-              </button>
-            </div>
-          </div>
-        )}
+
 
         {/* Goals Summary Card (Active plan goals) */}
         {activePlanMessage?.plan && activePlanMessage.plan.length > 0 && (() => {
@@ -361,7 +344,7 @@ export const ChatPanel: React.FC<ChatPanelProps> = ({
         <div style={{ display: 'flex', flexDirection: 'column', gap: 10, marginTop: 4 }}>
           {messages.map((msg) => {
             const body = msg.text || msg.content || '';
-            if (!body && !msg.plan?.length && !msg.thinking && !msg.progressLog?.length) return null;
+            if (!msg.surface && !body && !msg.plan?.length && !msg.thinking && !msg.progressLog?.length) return null;
             const isUser = msg.role === 'user';
             const isSystem = msg.role === 'system';
             const outcome = msg.role === 'assistant' ? visibleChatTaskOutcome(msg) : undefined;
@@ -419,6 +402,23 @@ export const ChatPanel: React.FC<ChatPanelProps> = ({
                     <dt>{t('chat.failure.next')}</dt><dd>{t(`chat.failure.next.${msg.failureDiagnostic.nextStep}`)}</dd>
                   </dl>
                 </details> : null}
+                {msg.surface && (!msg.surface.review || msg.surface.id === openQuestion) && <SurfaceFallback key={msg.surface.id} text={body === msg.surface.fallback ? '' : msg.surface.fallback}><React.Suspense fallback={<p>{msg.surface.fallback}</p>}>
+                  <ChatSurfaceView presentation={msg.surface}
+                    labels={{evidence:t('chat.source.evidence'),open:t('chat.source.open'),unknown:t('chat.source.unknown'), revise:t('chat.review.revise'),masked:t('chat.review.masked')}}
+                    selected={currentSelection?.surfaceId === msg.surface.id ? currentSelection.ids : []}
+                    toggle={id => {
+                      const surfaceId = msg.surface!.id;
+                      setSelection(previous => {
+                        const ids = previous?.surfaceId === surfaceId ? previous.ids : [];
+                        return {surfaceId,ids:ids.includes(id) ? ids.filter(value => value !== id) : [...ids,id]};
+                      });
+                    }} active={Boolean(openQuestion && (msg.surface.id === openQuestion || msg.interactionId === openQuestion))} onAction={action => {
+                    const answer = action.name === 'revise' ? t('chat.review.revise') : msg.surface?.answers?.[action.sourceComponentId];
+                    if (openQuestion && action.surfaceId === msg.surface?.id && ['answer','revise'].includes(action.name) && typeof answer === 'string') {
+                      void onSendMessage({text:answer, interactionId:openQuestion, surfaceEvent:{version:'1.0', action}});
+                    }
+                  }}/>
+                </React.Suspense></SurfaceFallback>}
                 <RecoveredMessageBody messageId={msg.id} body={body} delivery={msg.recoveredDelivery}/>
               </div>
             );
@@ -426,11 +426,58 @@ export const ChatPanel: React.FC<ChatPanelProps> = ({
         </div>
       </div>
 
+        {/* Decision Gate Card (Permission Interception) */}
+        {permissionRequest && (
+          <div ref={consentCard} className="decision-gate-card" role="alertdialog" aria-labelledby={`permission-title-${permissionRequest.id}`}>
+            <div className="gate-header">
+              <span className="gate-badge">Decision Gate</span>
+              <span style={{ fontSize: 11, color: 'var(--muted)', fontFamily: 'var(--font-mono)' }}>
+                #{permissionRequest.id ? permissionRequest.id.slice(-6).toUpperCase() : 'AUTH'}
+              </span>
+            </div>
+            <h4 id={`permission-title-${permissionRequest.id}`}>{t('chat.permission.title')}</h4>
+            <p>{t('chat.permission.nextStep')}</p>
+            <div className="decision-gate-details">
+              <div><span>{t('chat.permission.label.action')}</span><strong>{permissionRequest.command.type === 'nativeTool' ? t(permissionRequest.command.data && typeof permissionRequest.command.data === 'object' && 'tool' in permissionRequest.command.data && permissionRequest.command.data.tool === 'tab_close' ? 'chat.permission.nativeCloseTab' : permissionRequest.command.data && typeof permissionRequest.command.data === 'object' && 'tool' in permissionRequest.command.data && permissionRequest.command.data.tool === 'tab_activate' ? 'chat.permission.nativeActivateTab' : permissionRequest.command.data && typeof permissionRequest.command.data === 'object' && 'tool' in permissionRequest.command.data && permissionRequest.command.data.tool === 'tab_create' ? 'chat.permission.nativeCreateTab' : 'chat.permission.nativeTool') : permissionRequest.command.type}</strong></div>
+              <div><span>{t('chat.permission.label.target')}</span><strong>{permissionRequest.target?.ariaLabel || permissionRequest.target?.text || permissionRequest.target?.name || permissionRequest.description}</strong></div>
+              {permissionRequest.currentUrl && <div className="decision-gate-page"><span>{t('chat.permission.label.page')}</span><strong>{permissionRequest.currentUrl}</strong></div>}
+              {permissionRequest.destinationOrigin && <div className="decision-gate-page"><span>{t('chat.permission.destination')}</span><strong>{permissionRequest.destinationOrigin}</strong></div>}
+              {permissionRequest.transferPurpose && <div><span>{t('chat.permission.purpose')}</span><strong>{t(`chat.permission.purpose.${permissionRequest.transferPurpose}`)}</strong></div>}
+              <div><span>{t('chat.permission.label.risk')}</span><strong className={`risk-${permissionRisk}`}>{t(permissionRiskLabels[permissionRisk])}</strong></div>
+              {permissionRequest.taskId && <div><span>{t('chat.permission.label.task')}</span><strong>{permissionRequest.taskId}</strong></div>}
+              {permissionRequest.actionId && <div><span>{t('chat.permission.label.reference')}</span><strong>{t('chat.permission.referenceValue', { actionId: permissionRequest.actionId, generation: permissionRequest.pageGeneration ?? '—' })}</strong></div>}
+              <div><span>{t('chat.permission.label.expires')}</span><strong>{new Date(permissionRequest.expiresAt).toLocaleTimeString(locale)}</strong></div>
+            </div>
+            <div className="decision-actions">
+              <button
+                type="button"
+                className="btn btn-primary"
+                onClick={() => onPermissionDecision?.(permissionRequest.id, true)}
+              >
+                {t('chat.permission.approve')}
+              </button>
+              <button
+                type="button"
+                className="btn btn-secondary"
+                onClick={() => onPermissionDecision?.(permissionRequest.id, false)}
+              >
+                {t('chat.permission.reject')}
+              </button>
+            </div>
+          </div>
+        )}
+
       {/* Docked Agent Input Box */}
       <div className="agent-input-dock">
         <ChatComposer key={JSON.stringify([profileKey, conversationKey])} modelKey={JSON.stringify([currentModel?.provider, currentModel?.model, currentModel?.endpoint ?? ''])}
           busy={agentBusy} abort={onAbortAgent}
-          send={input => { followLatest.current = true; return onSendMessage(input); }}/>
+          send={input => {
+            followLatest.current = true;
+            const pending = agentBusy && messages.find(message => message.interactionId)?.interactionId;
+            if (!pending && !currentSelection) return onSendMessage(input);
+            return onSendMessage({ ...(typeof input === 'string' ? {text:input} : input),
+              ...(pending ? {interactionId:pending} : {}), ...(currentSelection ? {selection:currentSelection} : {}) });
+          }}/>
         <div className="agent-input-meta">
           <div className="model-selector" title="Modelo de IA ativo">
             <svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">

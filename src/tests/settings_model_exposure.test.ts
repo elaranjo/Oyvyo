@@ -22,7 +22,7 @@ describe('global model configuration invalidates scoped image evaluations', () =
     ['Ollama credential', { apiKey: 'synthetic-key' }],
     ['Anthropic credential', { anthropicApiKey: 'synthetic-key' }],
     ['Gemini credential', { geminiApiKey: 'synthetic-key' }],
-    ...(['controller', 'perception', 'action', 'planning'] as const).map((role): [string, Partial<SettingsState>] =>
+    ...(['controller', 'action'] as const).map((role): [string, Partial<SettingsState>] =>
       [`${role} model`, { models: { ...baseline().models, [role]: 'new-model' } }]),
   ])('invalidates every partition on %s change without changing saved consent', async (_label, update) => {
     const policies = getAgentDataPolicies();

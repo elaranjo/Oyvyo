@@ -1,3 +1,9 @@
+import { sessionWindowId } from '../session/window_identity';
+import { mkdtempSync, rmSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { ProfileStorageFactory } from '../profiles/storage_factory';
+import { SessionCoordinator } from '../session/session_coordinator';
 import { describe, expect, it, vi, beforeEach } from 'vitest';
 
 const {
@@ -50,6 +56,7 @@ const {
       isDestroyed: isDestroyedWin,
     },
     mockApp: {
+      focus: vi.fn(),
       getPath: vi.fn(() => '/tmp/fake-user-data'),
       isReady: vi.fn(() => true),
       commandLine: { appendSwitch: vi.fn() },
@@ -66,6 +73,7 @@ const {
 
 vi.mock('electron', () => ({
   app: mockApp,
+  dialog: { showMessageBoxSync: () => 1 },
   safeStorage: mockSafeStorage,
   WebContentsView: mockWebContentsViewCtor,
   session: {
@@ -88,10 +96,13 @@ import {
   getBrowserTab,
   getWindowRefForTab,
   getActiveTabId,
-  getClosedTabsHistory,
   registerTabsRuntime,
   tabDomain,
   notifyTabsList,
+  notifySessionChanged,
+  captureSessionByProfile,
+  captureClosingWindow,
+  cancelClosingWindow,
   notifyNavigationState,
   setOverlayState,
   isOverlayActive,
@@ -109,11 +120,62 @@ describe('tabs reordering and shortcuts', () => {
     windowContextRegistry.clear();
     mockIsDestroyedWin.mockReturnValue(false);
     resetBrowserTabsForTests();
-    getClosedTabsHistory().length = 0;
     registerTabsRuntime({
       getMainWindow: () => mockMainWindow as any,
       isBusy: () => false,
     });
+  });
+
+  it('captures each live window in visual order even after the original primary closes', () => {
+    const context = { id: 'capture', name: 'Capture', partition: 'persist:capture', status: 'active', isDefault: true } as const;
+    const windows = [1, 2, 3].map(id => ({
+      ...mockMainWindow, id, isDestroyed: (): boolean => false,
+      webContents: { ...mockMainWindow.webContents, id },
+      getBounds: mockMainWindow.getContentBounds, isMaximized: () => false,
+    }));
+    const notifyTabsChanged = vi.fn();
+    registerTabsRuntime({
+      getMainWindow: () => windows[0].isDestroyed() ? null : windows[0] as any,
+      getWindowById: id => windows.find(win => id === `window-${win.id}`) as any,
+      getBrowserSession: () => ({ protocol: { handle: vi.fn() } } as any),
+      getSessionCoordinator: () => ({ notifyTabsChanged } as any), isBusy: () => false,
+    });
+    const expected = windows.map(win => {
+      windowContextRegistry.bindWindow(win as any, context);
+      const options = { targetWindowId: `window-${win.id}`, activation: 'background' as const };
+      const first = createTab('https://same.example/', context, options);
+      const second = createTab('https://same.example/', context, options);
+      switchToTab(second);
+      return { ids: [first, second], active: 1 };
+    });
+    function verifyCapture() {
+      notifySessionChanged();
+      const snapshot = captureSessionByProfile().get(context.id)!.windows;
+      expect(notifyTabsChanged.mock.lastCall).toEqual([context, snapshot]);
+      return snapshot.map(win => ({ ids: win.tabs.map(tab => tab.id), active: win.activeTabIndex }));
+    }
+    expect(verifyCapture()).toEqual(expected);
+    windowContextRegistry.unbindWindow(windows[0] as any);
+    windows[0].isDestroyed = () => true;
+    expect(verifyCapture()).toEqual(expected.slice(1));
+    const survivor = expected[1].ids[0];
+    expect(switchToTab(survivor)).toBe(true);
+    notifyTabsList();
+    expect(windows[1].webContents.send).toHaveBeenCalledWith('tabs-list', expect.objectContaining({ activeTabId: survivor }));
+  });
+
+  it('preserves the last window while draining and resumes live capture on a cancelled close', () => {
+    const context = { id: 'last', name: 'Last', partition: 'persist:last', isDefault: true, status: 'active' } as const;
+    const win = { ...mockMainWindow, id: 81, getBounds: mockMainWindow.getContentBounds, isMaximized: () => false };
+    windowContextRegistry.bindWindow(win as any, context);
+    registerTabsRuntime({ getMainWindow: () => win as any, isBusy: () => false,
+      getBrowserSession: () => ({ protocol: { handle: vi.fn() } } as any) });
+    const id = createTab('https://last.example/', context);
+    const before = captureClosingWindow(win as any, context);
+    getBrowserTab(id)!.url = 'https://after-cancel.example/';
+    expect(captureSessionByProfile().get(context.id)?.windows).toEqual([before]);
+    cancelClosingWindow(win as any);
+    expect(captureSessionByProfile().get(context.id)?.windows[0].tabs[0].url).toBe('https://after-cancel.example/');
   });
 
   it('returns a detached read-only view of registered tabs', () => {
@@ -333,25 +395,49 @@ describe('tabs reordering and shortcuts', () => {
     });
   });
 
-  describe('closedTabsHistory and reopenClosedTab', () => {
-    it('saves closed tabs in history and reopens them', () => {
-      createTab('https://example.com/one');
-      const tab2 = createTab('https://example.com/two');
-      switchToTab(tab2);
-
-      closeTab(tab2);
-      expect(getClosedTabsHistory()).toEqual([
-        expect.objectContaining({ url: 'https://example.com/two' }),
-      ]);
-
-      const reopenedId = reopenClosedTab();
-      expect(reopenedId).toBeTruthy();
-      expect(getClosedTabsHistory()).toHaveLength(0);
-      expect(getActiveTabId()).toBe(reopenedId);
+  async function withSession(run: (coordinator: SessionCoordinator, context: import('../profiles/schemas').ProfileContext, win: any) => Promise<void>) {
+    const dir = mkdtempSync(join(tmpdir(), 'oyvyo-closed-tabs-'));
+    const context = { id: 'profile-closed-tabs', name: 'Test', partition: 'persist:test', status: 'active', isDefault: true } as const;
+    const win = { ...mockMainWindow, id: 92010, getBounds: mockMainWindow.getContentBounds, isMaximized: () => false };
+    windowContextRegistry.bindWindow(win as any, context);
+    const coordinator = new SessionCoordinator({ storageFactory: new ProfileStorageFactory({ baseDir: dir }),
+      tabRestoreHandler: { openTab: (url, ctx, _active, options) => {
+        const id = createTab(url, ctx, { id: options?.id, activation: 'foreground' });
+        switchToTab(id);
+        return id;
+      } },
     });
+    registerTabsRuntime({ getMainWindow: () => win as any, isBusy: () => false,
+      getBrowserSession: () => ({ protocol: { handle: vi.fn() } } as any), getSessionCoordinator: () => coordinator });
+    try { await coordinator.initializeForProfile(context); await run(coordinator, context, win); }
+    finally { await coordinator.close(); rmSync(dir, { recursive: true, force: true }); }
+  }
 
-    it('returns null if no closed tabs are in history', () => {
-      expect(reopenClosedTab()).toBeNull();
+  it('records explicit web and new-tab closures, ignores refused and teardown closes, and honors clearing', async () => {
+    await withSession(async (coordinator, context, win) => {
+      const pinned = createTab('https://pinned.test/', context, { pinned: true });
+      expect(closeTab(pinned)).toBe(false);
+      const dirty = createTab('https://dirty.test/', context);
+      const contents = getBrowserTab(dirty)!.view.webContents;
+      const listeners: ReadonlyArray<[string, (...args: any[]) => void]> = vi.mocked(contents.on).mock.calls;
+      const [, veto] = listeners.find(([event]) => event === 'will-prevent-unload')!;
+      vi.mocked(contents.close).mockImplementationOnce(() => veto({ preventDefault: vi.fn() }));
+      expect(closeTab(dirty)).toBe(false);
+      expect(getBrowserTabs().has(dirty)).toBe(true);
+      expect(await coordinator.getRecentlyClosedTabs(context)).toEqual([]);
+      const page = createTab('https://example.com/two', context);
+      expect(closeTab(page)).toBe(true);
+      const blank = createTab('oyvyo://newtab', context);
+      expect(closeTab(blank)).toBe(true);
+      await vi.waitFor(async () => expect((await coordinator.getRecentlyClosedTabs(context)).map(tab => tab.url))
+        .toEqual(['oyvyo://newtab', 'https://example.com/two']));
+      const reopened = await reopenClosedTab();
+      expect(getActiveTabId()).toBe(reopened);
+      captureClosingWindow(win, context);
+      closeTab(reopened!);
+      expect((await coordinator.getRecentlyClosedTabs(context)).map(tab => tab.url)).toEqual(['https://example.com/two']);
+      await (await coordinator.getStoreForProfile(context)).clearRecentlyClosed();
+      expect(await reopenClosedTab()).toBeNull();
     });
   });
 
@@ -522,19 +608,37 @@ describe('tabs reordering and shortcuts', () => {
       expect(getBrowserTabs().has(tab1)).toBe(true);
     });
 
-    it('reopens closed tab with Cmd+Shift+T / Ctrl+Shift+T', () => {
-      const tab1 = createTab('https://tab1.com');
-      closeTab(tab1);
-
-      const handled = handleTabKeyboardShortcut({
-        type: 'keyDown',
-        key: 't',
-        shift: true,
-        meta: true,
-        control: true,
+    it('reopens closed tab with Cmd+Shift+T / Ctrl+Shift+T', async () => {
+      await withSession(async (coordinator, context) => {
+        const tab = createTab('https://tab1.com/', context);
+        closeTab(tab);
+        await vi.waitFor(async () => expect(await coordinator.getRecentlyClosedTabs(context)).toHaveLength(1));
+        expect(handleTabKeyboardShortcut({ type: 'keyDown', key: 't', shift: true, meta: process.platform === 'darwin', control: process.platform !== 'darwin' })).toBe(true);
+        await vi.waitFor(() => expect(getBrowserTabs().size).toBe(1));
+        expect(getBrowserTab(getActiveTabId()!)?.url).toBe('https://tab1.com/');
       });
-      expect(handled).toBe(true);
-      expect(getBrowserTabs().size).toBe(1);
+    });
+
+    it.each(['darwin', 'win32', 'linux'])('routes one reopen per press on %s', async platform => {
+      const primary = { ...mockMainWindow, id: 1461 };
+      const secondary = { ...mockMainWindow, id: 1462, webContents: { ...mockMainWindow.webContents, id: 1462 } };
+      const context = { id: 'profile-keys', name: 'Keys', partition: 'persist:keys', isDefault: true, status: 'active' } as const;
+      windowContextRegistry.bindWindow(primary as any, context);
+      windowContextRegistry.bindWindow(secondary as any, context);
+      const openRecentlyClosedTab = vi.fn(async () => null);
+      registerTabsRuntime({ getMainWindow: () => primary as any, getWindowById: id => id === 'window-1462' ? secondary as any : null,
+        getSessionCoordinator: () => ({ openRecentlyClosedTab } as any), isBusy: () => false });
+      const descriptor = Object.getOwnPropertyDescriptor(process, 'platform')!;
+      try {
+        Object.defineProperty(process, 'platform', { ...descriptor, value: platform });
+        const press = { type: 'keyDown', key: 'T', shift: true, meta: platform === 'darwin', control: platform !== 'darwin' };
+        expect(handleTabKeyboardShortcut({ ...press, meta: !press.meta, control: !press.control }, 'window-1462')).toBe(false);
+        expect(handleTabKeyboardShortcut(press, 'window-1462')).toBe(true);
+        expect(handleTabKeyboardShortcut({ ...press, isAutoRepeat: true }, 'window-1462')).toBe(true);
+        expect(handleTabKeyboardShortcut({ ...press, type: 'keyUp' }, 'window-1462')).toBe(false);
+      } finally { Object.defineProperty(process, 'platform', descriptor); }
+      expect(openRecentlyClosedTab.mock.calls).toEqual([[context, sessionWindowId(secondary as any), expect.any(Function)]]);
+      expect(sessionWindowId(primary as any)).not.toBe(sessionWindowId(secondary as any));
     });
 
     it('switches next tab with Ctrl+Tab', () => {

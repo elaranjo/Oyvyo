@@ -261,6 +261,10 @@ pub struct PriorAttempt {
     pub context: Option<crate::retry_justification::EvidenceContext>,
 }
 impl RepetitionGate {
+    pub fn retire_unapproved_proposal(&mut self, id: &str) {
+        self.entries.retain(|entry| entry.action_id != id);
+    }
+
     pub fn recovery_entries(&self) -> Vec<RecoveryEntry> {
         self.entries
             .iter()

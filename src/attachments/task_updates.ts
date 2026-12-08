@@ -31,6 +31,43 @@ export function deliverAttachmentOnce(
   return result;
 }
 
+/** Order independent chat turns so a follower sees the evidence committed by its
+ * predecessor. Live browser-task updates bypass this queue and use its inbox. */
+export class AttachmentChatQueue {
+  private tails = new WeakMap<object, Promise<void>>();
+  private cancellations = new Map<string, Set<AbortController>>();
+
+  submit<T>(conversation: object, windowId: string, activeTask: boolean, config: AbortSignal,
+    run: (signal: AbortSignal, waited: boolean) => Promise<T>): Promise<T> {
+    const previous = activeTask ? undefined : this.tails.get(conversation);
+    const cancel = new AbortController();
+    const group = this.cancellations.get(windowId) ?? new Set();
+    group.add(cancel);
+    this.cancellations.set(windowId,group);
+    const signal = AbortSignal.any([cancel.signal, config, AbortSignal.timeout(10 * 60_000)]);
+    const delivery = (async () => {
+      if (previous) await previous;
+      signal.throwIfAborted();
+      return run(signal, !!previous);
+    })();
+    const settled = delivery.then(()=>{},()=>{});
+    if (!activeTask) this.tails.set(conversation,settled);
+    void settled.then(() => {
+      group.delete(cancel);
+      if (!group.size && this.cancellations.get(windowId) === group) this.cancellations.delete(windowId);
+      if (this.tails.get(conversation) === settled) this.tails.delete(conversation);
+    });
+    return delivery;
+  }
+
+  abort(windowId: string): boolean {
+    const group = this.cancellations.get(windowId);
+    if (!group?.size) return false;
+    for (const controller of group) controller.abort();
+    return true;
+  }
+}
+
 /** Private queue. The wakeup can invalidate an unexecuted plan without exposing the file to it. */
 export class TaskAttachmentInbox {
   readonly wakeup = 'attachment-update-' + randomUUID();

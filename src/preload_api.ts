@@ -211,11 +211,12 @@ export function createPreloadApi(ipcRenderer: IpcRendererApi, allowSmokeDiagnost
     ipcRenderer.on('agent-permission-request', handler);
     return () => ipcRenderer.removeListener('agent-permission-request', handler);
   },
-  onPermissionSettled: (callback: (data: { requestId: string; approved: boolean; reason?: string }) => void) => {
-    const handler = (_event: any, data: { requestId: string; approved: boolean; reason?: string }) => callback(data);
+  onPermissionSettled: (callback: (data: import('./agents/agent_permissions').ConsentSettlement) => void) => {
+    const handler = (_event: any, data: import('./agents/agent_permissions').ConsentSettlement) => callback(data);
     ipcRenderer.on('agent-permission-settled', handler);
     return () => ipcRenderer.removeListener('agent-permission-settled', handler);
   },
+  acknowledgePermissionPresentation: (requestId: string) => ipcRenderer.invoke('agent-permission-presented', requestId),
   resolvePermission: (requestId: string, approved: boolean, reason?: string) =>
     ipcRenderer.invoke('agent-permission-resolve', { requestId, approved, reason }),
 

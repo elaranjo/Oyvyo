@@ -1,5 +1,6 @@
 import { EventEmitter } from 'node:events';
 import { describe, expect, it, vi } from 'vitest';
+import { PermissionManager } from '../agents/agent_permissions';
 import { AgentPermissionRouter } from '../main/agent_permission_router';
 
 function makeWindow(id: number) {
@@ -21,74 +22,88 @@ function makeWindow(id: number) {
 }
 
 function makeManager() {
-  let onRequest: ((request: any) => void) | undefined;
-  let onSettled: ((id: string, approved: boolean, reason?: string) => void) | undefined;
-  const pending = new Set<string>();
-  return {
-    setRequestHandler: (handler: (request: any) => void) => { onRequest = handler; },
-    setSettledHandler: (handler: (id: string, approved: boolean, reason?: string) => void) => { onSettled = handler; },
-    issue: (request: any) => { pending.add(request.id); onRequest?.(request); },
-    resolve: vi.fn((id: string, approved: boolean, reason?: string) => {
-      if (!pending.delete(id)) return false;
-      onSettled?.(id, approved, reason);
-      return true;
-    }),
-  };
+  const manager = new PermissionManager();
+  const issued = (tabId: string) => manager.requestDecision({ type: 'clickId', data: { id: 1 } }, { tabId });
+  return { manager, issued };
 }
 
 describe('AgentPermissionRouter', () => {
-  it('routes prompts and settlements only to the window owning the tab', () => {
+  it('routes prompts and settlements only to the window owning the tab', async () => {
     const router = new AgentPermissionRouter();
-    const manager = makeManager();
+    const { manager, issued } = makeManager();
     const primary = makeWindow(10);
     const owner = makeWindow(20);
-    router.attach(manager as any, (tabId) => tabId === 'tab-owner' ? owner : null, () => primary);
+    router.attach(manager, (tabId) => tabId === 'tab-owner' ? owner : null, () => primary);
 
-    manager.issue({ id: 'permission-1', tabId: 'tab-owner', currentUrl: 'https://example.test' });
+    const decision = issued('tab-owner');
+    const id = owner.webContents.sendMock.mock.calls[0][1].id;
 
-    expect(owner.webContents.sendMock).toHaveBeenCalledWith('agent-permission-request', expect.objectContaining({ id: 'permission-1' }));
+    expect(owner.webContents.sendMock).toHaveBeenCalledWith('agent-permission-request', expect.objectContaining({ id }));
     expect(primary.webContents.sendMock).not.toHaveBeenCalled();
-    expect(router.resolve(manager as any, primary.webContents.id, 'permission-1', true)).toBe(false);
-    expect(router.resolve(manager as any, owner.webContents.id, 'permission-1', true)).toBe(true);
-    expect(owner.webContents.sendMock).toHaveBeenLastCalledWith('agent-permission-settled', { requestId: 'permission-1', approved: true, reason: undefined });
+    expect(router.resolve(manager, primary.webContents.id, id, true)).toBe(false);
+    expect(router.acknowledgePresentation(manager, primary.webContents.id, id)).toBe(false);
+    expect(router.resolve(manager, owner.webContents.id, id, true)).toBe(false);
+    expect(router.acknowledgePresentation(manager, owner.webContents.id, id)).toBe(true);
+    expect(router.resolve(manager, owner.webContents.id, id, true)).toBe(true);
+    await expect(decision).resolves.toMatchObject({ outcome: 'approved' });
+    expect(owner.webContents.sendMock).toHaveBeenLastCalledWith('agent-permission-settled', { requestId: id, approved: true, outcome: 'approved' });
     expect(primary.webContents.sendMock).not.toHaveBeenCalled();
   });
 
-  it('denies a prompt when its tab owner is gone instead of falling back to the primary window', () => {
+  it.each([true, false])('classifies timeout using the owner presentation receipt (%s)', async presented => {
+    vi.useFakeTimers();
+    try {
+      const router = new AgentPermissionRouter();
+      const manager = new PermissionManager({ timeoutMs: 100 });
+      const owner = makeWindow(20);
+      router.attach(manager, () => owner, () => null);
+      const decision = manager.requestDecision({ type: 'clickId', data: { id: 1 } }, { tabId: 'tab' });
+      const id = owner.webContents.sendMock.mock.calls[0][1].id;
+      if (presented) expect(router.acknowledgePresentation(manager, 20, id)).toBe(true);
+      await vi.advanceTimersByTimeAsync(100);
+      await expect(decision).resolves.toMatchObject({ outcome: presented ? 'expired' : 'unavailable', approved: false });
+      expect(router.resolve(manager, 20, id, true)).toBe(false);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it('denies a prompt when its tab owner is gone instead of falling back to the primary window', async () => {
     const router = new AgentPermissionRouter();
-    const manager = makeManager();
+    const { manager, issued } = makeManager();
     const primary = makeWindow(10);
-    router.attach(manager as any, () => null, () => primary);
+    router.attach(manager, () => null, () => primary);
 
-    manager.issue({ id: 'permission-owner-gone', tabId: 'tab-gone' });
+    const decision = issued('tab-gone');
 
-    expect(manager.resolve).toHaveBeenCalledWith('permission-owner-gone', false, 'A janela dona da ação não está mais disponível.');
+    await expect(decision).resolves.toMatchObject({ outcome: 'unavailable', approved: false });
     expect(primary.webContents.sendMock).not.toHaveBeenCalled();
   });
 
-  it('rejects approval when the tab closed or changed owner while consent was pending', () => {
+  it('rejects approval when the tab closed or changed owner while consent was pending', async () => {
     const router = new AgentPermissionRouter();
-    const manager = makeManager();
+    const { manager, issued } = makeManager();
     const owner = makeWindow(20);
     let currentOwner: ReturnType<typeof makeWindow> | null = owner;
-    router.attach(manager as any, () => currentOwner, () => null);
-    manager.issue({ id: 'permission-stale-tab', tabId: 'tab-owner' });
+    router.attach(manager, () => currentOwner, () => null);
+    const decision = issued('tab-owner');
+    const id = owner.webContents.sendMock.mock.calls[0][1].id;
     currentOwner = null;
 
-    expect(router.resolve(manager as any, owner.webContents.id, 'permission-stale-tab', true)).toBe(false);
-    expect(manager.resolve).toHaveBeenCalledWith('permission-stale-tab', false, 'A aba da solicitação mudou de janela ou foi fechada.');
+    expect(router.resolve(manager, owner.webContents.id, id, true)).toBe(false);
+    await expect(decision).resolves.toMatchObject({ outcome: 'invalidated', approved: false });
   });
 
-  it('cancels pending consent when the owning window closes', () => {
+  it('cancels pending consent when the owning window closes', async () => {
     const router = new AgentPermissionRouter();
-    const manager = makeManager();
+    const { manager, issued } = makeManager();
     const owner = makeWindow(20);
-    router.attach(manager as any, () => owner, () => null);
-    manager.issue({ id: 'permission-window-close', tabId: 'tab-owner' });
+    router.attach(manager, () => owner, () => null);
+    const decision = issued('tab-owner');
 
     owner.destroy();
 
-    expect(manager.resolve).toHaveBeenCalledWith('permission-window-close', false, 'A janela dona da ação foi fechada.');
+    await expect(decision).resolves.toMatchObject({ outcome: 'unavailable', approved: false });
     expect(owner.webContents.sendMock).toHaveBeenCalledTimes(1);
   });
 });

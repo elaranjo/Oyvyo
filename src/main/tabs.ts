@@ -1,4 +1,3 @@
-import type { WindowInput } from '../session/session_serializer';
 import { chatAttachments } from '../attachments/store';
 import type { HumanActivitySnapshot } from '../core/human_quiet';
 import path from 'node:path';
@@ -19,6 +18,8 @@ import {
 import type { ProfileContext } from '../profiles/schemas';
 import type { BrowserManager } from '../core/browser_manager';
 import type { HistoryService } from '../history/history_service';
+import { sessionWindowId } from '../session/window_identity';
+import type { WindowInput } from '../session/session_serializer';
 import type { SessionCoordinator } from '../session/session_coordinator';
 import type { PageToolsDispatcher } from '../tools/page_tools_dispatcher';
 import { windowContextRegistry } from '../profiles/window_context_registry';
@@ -39,7 +40,6 @@ import { classifyOriginSecurity } from '../navigation/origin_security';
 import { findSessionManager } from '../tools/find_session';
 import { internalPageRegistry } from '../security/internal_page_registry';
 import { getNavigableUrl, resolveOmniboxInput } from '../navigation/input_resolver';
-import { isEligibleForHistory } from '../history/url_sanitizer';
 import {
   TabDomain,
   type TabClosingPolicy,
@@ -53,6 +53,12 @@ import { diffTabSnapshots } from './tab_projector';
 import { BeforeUnloadCoordinator } from './tab_close_coordinator';
 
 export interface ChatMessage {
+  content?: string;
+  surface?: import('../agents/chat_surface').ChatSurface;
+  taskTurnId?: string;
+  entryKind?: 'discovery' | 'question' | 'answer' | 'guidance' | 'decision' | 'review' | 'effect';
+  interactionId?: string;
+  consentOutcome?: import('../agents/agent_permissions').ConsentOutcome;
   taskOutcome?: import('../agents/chat_outcome').ChatTaskOutcome;
   goal?: { id: string; text: string };
   failureDiagnostic?: import('../agents/task_contracts').AgentFailureDiagnostic;
@@ -746,7 +752,7 @@ export function getWindowSessionInput(ownerWindow: BrowserWindow, context: Profi
     .map((id) => byId.get(id)).filter((tab): tab is NonNullable<typeof tab> => Boolean(tab));
   const activeTabId = domainWindow?.activeTabId ?? getActiveTabIdForWindow(windowId);
   return {
-    id: `win-${ownerWindow.id}`,
+    id: sessionWindowId(ownerWindow),
     partition: context.partition,
     tabs: orderedTabs.map((tab) => ({
       id: tab.id, url: tab.url, title: tab.title, favicon: tab.favicon,
@@ -778,92 +784,24 @@ export function cancelClosingWindow(window: BrowserWindow): void {
   notifySessionChanged();
 }
 
+export function captureSessionByProfile() {
+  const profiles = new Map<string, { context: ProfileContext; windows: WindowInput[] }>();
+  for (const win of windowContextRegistry.getAllBrowserWindows()) {
+    const context = windowContextRegistry.getContextForWindow(win);
+    if (!context || context.partition.startsWith('private:')) continue;
+    const bucket = profiles.get(context.id) ?? { context, windows: [] };
+    bucket.windows.push(closingWindowSnapshots.get(win) ?? getWindowSessionInput(win, context));
+    profiles.set(context.id, bucket);
+  }
+  return profiles;
+}
+
 export function notifySessionChanged(): void {
-  const sc = tabsRuntime.getSessionCoordinator?.();
-  const mainWindow = getMainWindow();
-  if (!sc || !mainWindow || mainWindow.isDestroyed()) return;
-
-  const mainContext = windowContextRegistry.getContextForWindow(mainWindow);
-  if (!mainContext) return;
-
-  // Session writes are profile-scoped. Build one bucket per trusted owner
-  // context instead of serializing every live window under the main profile;
-  // otherwise a secondary window from another profile could leak its tabs
-  // into the default session snapshot.
-  const profileBuckets = new Map<string, {
-    context: ProfileContext;
-    windows: Map<string, BrowserTab[]>;
-  }>();
-  const mainWindowId = getTabWindowId(mainWindow);
-  for (const tab of browserTabs.values()) {
-    const windowId = tab.windowId ?? mainWindowId;
-    const ownerWindow = tabsRuntime.getWindowById?.(windowId) ?? (windowId === mainWindowId ? mainWindow : null);
-    const ownerContext = ownerWindow ? windowContextRegistry.getContextForWindow(ownerWindow) : undefined;
-    const context = ownerContext ?? (windowId === mainWindowId ? mainContext : undefined);
-    if (context?.partition.startsWith('private:')) continue;
-    if (!context) continue;
-    // Runtime metadata is never allowed to override the trusted window
-    // context. A mismatched record is omitted rather than persisted under the
-    // wrong profile or partition.
-    if (tab.profileId && tab.profileId !== context.id) continue;
-    if (tab.partition && tab.partition !== context.partition) continue;
-    const bucket = profileBuckets.get(context.id) ?? { context, windows: new Map<string, BrowserTab[]>() };
-    bucket.windows.set(windowId, [...(bucket.windows.get(windowId) ?? []), tab]);
-    profileBuckets.set(context.id, bucket);
+  const coordinator = tabsRuntime.getSessionCoordinator?.();
+  if (!coordinator) return;
+  for (const { context, windows } of captureSessionByProfile().values()) {
+    coordinator.notifyTabsChanged(context, windows);
   }
-
-  for (const { context, windows } of profileBuckets.values()) {
-    const domainSnapshot = tabDomain.snapshot(context.id);
-    sc.notifyTabsChanged(context, [...windows.entries()].map(([windowId, tabList]) => {
-      const ownerWindow = tabsRuntime.getWindowById?.(windowId) ?? (windowId === mainWindowId ? mainWindow : null);
-      const ownerContext = ownerWindow ? windowContextRegistry.getContextForWindow(ownerWindow) : undefined;
-      const domainWindow = domainSnapshot.windows.find((window) => window.id === windowId);
-      const runtimeById = new Map(tabList.map((tab) => [tab.id, tab]));
-      const orderedTabList = (domainWindow?.orderedTabIds ?? tabList.map((tab) => tab.id))
-        .map((id) => runtimeById.get(id))
-        .filter((tab): tab is BrowserTab => Boolean(tab));
-      const activeId = domainWindow?.activeTabId ?? (activeTabId && tabList.some((tab) => tab.id === activeTabId) ? activeTabId : null);
-      const activeIndex = activeId ? orderedTabList.findIndex((tab) => tab.id === activeId) : 0;
-      return {
-        id: `win-${windowId.replace(/^window-/, '')}`,
-        tabs: orderedTabList.map((t) => ({
-          id: t.id,
-          url: t.url,
-          title: t.title,
-          favicon: t.favicon,
-          pinned: Boolean(t.isPinned),
-          groupId: t.groupId,
-          muted: Boolean(t.muted),
-          attachmentConversationId:chatAttachments.savedConversation(t.messages),
-          ...(chatAttachments.hasFiles(t.messages) ? {reattachFiles: true} : {}),
-          lastAccessed: t.lastAccessed,
-          partition: t.partition ?? ownerContext?.partition ?? context.partition,
-        })),
-        activeTabIndex: activeIndex >= 0 ? activeIndex : 0,
-        bounds: ownerWindow && !ownerWindow.isDestroyed() ? ownerWindow.getBounds() : mainWindow.getBounds(),
-        isMaximized: ownerWindow && !ownerWindow.isDestroyed() ? ownerWindow.isMaximized() : mainWindow.isMaximized(),
-        partition: ownerContext?.partition ?? context.partition,
-        groups: domainWindow?.groups,
-        mruTabIds: domainWindow?.mruTabIds,
-        closingPolicy: domainWindow?.closingPolicy,
-      };
-    }));
-  }
-}
-
-export interface ClosedTabInfo {
-  url: string;
-  title: string;
-  windowId?: string;
-  profileId?: string;
-  partition?: string;
-}
-
-
-const closedTabsHistory: ClosedTabInfo[] = [];
-
-export function getClosedTabsHistory(): ClosedTabInfo[] {
-  return closedTabsHistory;
 }
 
 export function reorderTabs(orderedIds: string[], requestedWindowId?: string): boolean {
@@ -932,14 +870,13 @@ export function projectTabList(visibleTabs: BrowserTab[], orderedIds: string[] =
 
 export function notifyTabsList(): void {
   const mainWindow = getMainWindow();
-  if (!mainWindow || mainWindow.isDestroyed()) return;
   const mainContext = windowContextRegistry.getContextForWindow(mainWindow);
   // A shell can belong to any active profile. Publish a per-window projection
   // to every registered owner instead of limiting events to the primary
   // window's profile; each projection below is still filtered by its exact
   // profile, partition, and window ID.
   const targetWindows = windowContextRegistry.getAllBrowserWindows();
-  if (!targetWindows.some((window) => window === mainWindow)) targetWindows.push(mainWindow);
+  if (mainWindow && !mainWindow.isDestroyed() && !targetWindows.includes(mainWindow)) targetWindows.push(mainWindow);
 
   for (const targetWindow of targetWindows) {
     if (targetWindow.isDestroyed()) continue;
@@ -973,36 +910,15 @@ export function notifyTabsList(): void {
   }
 }
 
-export function reopenClosedTab(requestedWindowId?: string): string | null {
-  if (closedTabsHistory.length === 0) return null;
-  let index = closedTabsHistory.length - 1;
-  if (requestedWindowId) {
-    index = -1;
-    for (let candidate = closedTabsHistory.length - 1; candidate >= 0; candidate -= 1) {
-      const closed = closedTabsHistory[candidate];
-      if (!closed.windowId || closed.windowId === requestedWindowId) {
-        index = candidate;
-        break;
-      }
-    }
-  }
-  if (index < 0) return null;
-  const lastClosed = closedTabsHistory[index];
-  if (!lastClosed?.url) return null;
-  const targetWindowId = requestedWindowId ?? lastClosed.windowId ?? getTabWindowId();
-  const targetWindow = tabsRuntime.getWindowById?.(targetWindowId) ?? (targetWindowId === getTabWindowId() ? getMainWindow() : null);
-  if (!targetWindow || targetWindow.isDestroyed()) return null;
-  const context = windowContextRegistry.getContextForWindow(targetWindow);
-  if (context && ((lastClosed.profileId && lastClosed.profileId !== context.id) || (lastClosed.partition && lastClosed.partition !== context.partition))) return null;
-  closedTabsHistory.splice(index, 1);
-  const newTabId = createTab(lastClosed.url, context, { targetWindowId, activation: 'foreground' });
-  if (newTabId) {
-    switchToTab(newTabId);
-    notifyTabsList();
-  } else {
-    closedTabsHistory.splice(index, 0, lastClosed);
-  }
-  return newTabId;
+export async function reopenClosedTab(requestedWindowId?: string): Promise<string | null> {
+  const win = requestedWindowId ? tabsRuntime.getWindowById?.(requestedWindowId)
+    ?? (requestedWindowId === getTabWindowId() ? getMainWindow() : null) : getMainWindow();
+  const context = windowContextRegistry.getContextForWindow(win);
+  const coordinator = tabsRuntime.getSessionCoordinator?.();
+  if (!win || !context || context.partition.startsWith('private:') || !coordinator) return null;
+  const current = () => !win.isDestroyed() && windowContextRegistry.getContextForWindow(win) === context;
+  const result = await coordinator.openRecentlyClosedTab(context, sessionWindowId(win), current);
+  return result?.tabId ?? null;
 }
 
 export function switchNextTab(useRecentlyUsed = false, requestedWindowId?: string): boolean {
@@ -1106,8 +1022,11 @@ export function handleTabKeyboardShortcut(input: {
   }
 
   // 2. Cmd+Shift+T / Ctrl+Shift+T -> Reopen closed tab
-  if (primaryModifier && input.shift && !input.alt && key === 't') {
-    return !!reopenClosedTab(requestedWindowId);
+  if (primaryModifier && !(isMac ? input.control : input.meta) && input.shift && !input.alt && key === 't') {
+    if (!ownerWindow || ownerWindow.isDestroyed()) return false;
+    if (!input.isAutoRepeat) void reopenClosedTab(requestedWindowId).catch(error =>
+      console.warn('[Tabs] Could not reopen tab:', safeErrorNameForLog(error)));
+    return true;
   }
 
   // 3. Cmd+W / Ctrl+W -> Close active tab
@@ -1543,7 +1462,6 @@ export function setCanvasBounds(bounds: { x: number; y: number; width: number; h
 
 export function updateAllTabsBounds(targetWindowId?: string): void {
   const mainWindow = getMainWindow();
-  if (!mainWindow || mainWindow.isDestroyed()) return;
   const boundsByWindow = new Map<number, { x: number; y: number; width: number; height: number }>();
   const getBounds = (owner: BrowserWindow): { x: number; y: number; width: number; height: number } => {
     const ownerWindowId = getTabWindowId(owner);
@@ -2967,8 +2885,6 @@ export function getTabMediaState(tabId: string): Readonly<{ tabId: string; docum
 
 export function switchToTab(tabId: string): boolean {
   const mainWindow = getMainWindow();
-  if (!mainWindow) return false;
-
   const tab = browserTabs.get(tabId);
   if (!tab) {
     // eslint-disable-next-line no-console
@@ -3389,35 +3305,15 @@ export function closeTab(tabId: string, options: TabMutationOptions & { skipDoma
       }
     }
 
-    if (tab.url && isEligibleForHistory(tab.url, tab.partition)) {
-      const ownerContext = owningWindow && !owningWindow.isDestroyed()
-        ? windowContextRegistry.getContextForWindow(owningWindow)
-        : undefined;
-      closedTabsHistory.push({
-        url: tab.url,
-        title: tab.title,
-        windowId: owningWindowId,
-        profileId: ownerContext?.id,
-        partition: tab.partition,
-      });
-      if (closedTabsHistory.length > 50) closedTabsHistory.shift();
-
-      const sc = tabsRuntime.getSessionCoordinator?.();
-      if (sc && owningWindow && !owningWindow.isDestroyed()) {
-        const context = windowContextRegistry.getContextForWindow(owningWindow);
-        if (context && context.partition === tab.partition) {
-          sc.recordClosedTab(context, {
-            url: tab.url,
-            title: tab.title,
-            favicon: tab.favicon,
-            partition: tab.partition,
-            pinned: Boolean(tab.isPinned),
-            groupId: tab.groupId,
-            windowId: tab.windowId,
-            muted: Boolean(tab.muted),
-          }).catch(() => {});
-        }
-      }
+    const coordinator = tabsRuntime.getSessionCoordinator?.();
+    const context = windowContextRegistry.getContextForWindow(owningWindow);
+    if (coordinator && owningWindow && context && context.id === tab.profileId && context.partition === tab.partition &&
+        !context.partition.startsWith('private:') && !closingWindowSnapshots.has(owningWindow)) {
+      void coordinator.recordClosedTab(context, {
+        url: tab.url, title: tab.title, favicon: tab.favicon, partition: tab.partition,
+        pinned: Boolean(tab.isPinned), groupId: tab.groupId, muted: Boolean(tab.muted),
+        windowId: sessionWindowId(owningWindow),
+      }).catch(error => console.warn('[Tabs] Could not persist closed tab:', safeErrorNameForLog(error)));
     }
 
     releaseTabAttachments(tab, !!owningWindow && !closingWindowSnapshots.has(owningWindow));

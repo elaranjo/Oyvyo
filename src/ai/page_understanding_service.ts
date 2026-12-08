@@ -1,4 +1,4 @@
-import { randomUUID } from 'node:crypto';
+import { createObservationId } from '../core/observation_id';
 import { FOCUSED_CONTROL_SOURCE } from './focused_control';
 import type { StructureCaptureHint } from '../core/structure_read';
 import type { BrowserManager } from '../core/browser_manager';
@@ -333,7 +333,7 @@ export class PageUnderstandingService {
       // A página continua utilizável quando Accessibility não está disponível.
     }
     if (agent && (!client || !document || !await this.browserManager.isAgentDocumentCurrent(client, document) || !scopeCurrent())) return null;
-    const observationId = randomUUID();
+    const observationId = createObservationId();
     const regionIds = raw.regions.map((_, index) => `region-${observationId}-${index + 1}`);
     const regions = raw.regions.map((region, index) => ({ ...region, id: regionIds[index] }));
     const contentBlocks = raw.contentBlocks.map((block, index) => ({ ...block, id: `block-${observationId}-${index + 1}`, regionId: typeof block.regionIndex === 'number' ? regionIds[block.regionIndex] : undefined })) as ContentBlock[];

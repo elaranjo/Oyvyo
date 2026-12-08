@@ -8,6 +8,7 @@ import { AGENT_PRESENTATION_SOURCE } from './agent_presentation';
 
 import { safeAgentFailure } from '../security/agent_failure';
 import { randomUUID } from 'node:crypto';
+import { createObservationId } from '../core/observation_id';
 import type { BrowserManager } from '../core/browser_manager';
 import { sanitizeAgentMarks } from '../security/agent_context_privacy';
 import { ACTIONABILITY_SOURCE, type TargetOperation } from './actionability';
@@ -90,7 +91,7 @@ export class VisualPerceptionLayer {
     const epoch = ++this.observationEpoch;
     const scopeRevision = this.browserManager.getAgentScopeRevision?.();
     const current = () => epoch === this.observationEpoch && this.scopeRevisionIsCurrent(scopeRevision);
-    const observationId = randomUUID();
+    const observationId = createObservationId();
     this.markScopeKnown = false;
     this.currentMarks.clear();
     try {

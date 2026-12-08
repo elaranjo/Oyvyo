@@ -36,6 +36,9 @@ try {
   for (const name of ['dados.txt', 'ficha-final.pdf', 'retificacao.txt'])
     fs.renameSync(path.join(root, name), path.join(root, 'moved-' + name));
   assert.notEqual(run('second').pid, first.pid);
+  const routing = run('routing-first');
+  fs.renameSync(path.join(root,'relatorio.pdf'),path.join(root,'moved-relatorio.pdf'));
+  assert.notEqual(run('routing-second').pid,routing.pid);
   run('private-first');
   run('private-second');
   const marker = fs.readFileSync(path.join(root, 'private-check'));

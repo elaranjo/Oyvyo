@@ -33,7 +33,7 @@ try { for (const [relative, expected] of Object.entries(pins)) {
   execFileSync('python3', ['-c', "import ctypes,os,sys;lib=ctypes.CDLL('/usr/lib/libSystem.B.dylib',use_errno=True);lib.clonefile.argtypes=[ctypes.c_char_p,ctypes.c_char_p,ctypes.c_uint32];lib.clonefile.restype=ctypes.c_int;r=lib.clonefile(os.fsencode(sys.argv[1]),os.fsencode(sys.argv[2]),0);assert r==0,os.strerror(ctypes.get_errno())", source, target]);
 } } catch (error) { fs.rmSync(root, { recursive: true, force: true }); throw error; }
 fs.writeFileSync(path.join(userData, 'settings.json'), JSON.stringify({ provider: 'embedded', useEmbeddedModels: true, ollamaUrl: 'http://localhost:11434',
-  models: { controller: 'qwen2.5-0.5b', planning: 'qwen2.5-0.5b', action: 'showui-2b', perception: 'showui-2b' },
+  models: { controller: 'qwen2.5-0.5b', action: 'showui-2b' },
   simulateHuman: false, aiControlEnabled: false, allowRemoteScreenshotAnalysis: false, language: 'en' }), { mode: 0o600 });
 const frozen = { ...predecessor.compiledSha256, [path.resolve(candidatePath)]: sha(candidatePath), [__filename]: sha(__filename), [corpusPath]: sha(corpusPath),
   'build-resources/llama-runtime/llama-server': sha('build-resources/llama-runtime/llama-server') };

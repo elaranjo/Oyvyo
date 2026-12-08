@@ -7,6 +7,17 @@ use oyvyo_core::types::{
 use serde::{Deserialize, Serialize};
 use zeroize::Zeroize;
 
+#[derive(Debug, Clone, Copy, Deserialize, PartialEq, Eq)]
+#[serde(rename_all = "snake_case")]
+pub enum ConsentOutcome {
+    Approved,
+    Declined,
+    Expired,
+    Unavailable,
+    Invalidated,
+    Cancelled,
+}
+
 pub const PROTOCOL_VERSION: u16 = 2;
 // Keep false until typed runtime, private/native resources, recovery and real
 // acceptance gates are complete. The same gate controls advertisement and use.
@@ -344,6 +355,7 @@ pub enum Request {
         generation: u64,
         action_id: String,
         approved: bool,
+        outcome: Option<ConsentOutcome>,
         reason: Option<String>,
     },
     AgentDiscardAction {
@@ -2256,6 +2268,15 @@ pub fn validate_request(envelope: &RequestEnvelope) -> Result<(), ErrorEnvelope>
             ));
         }
     }
+    if let Request::AgentPermissionResolve { approved, outcome: Some(outcome), .. } = &envelope.request {
+        if *approved != (*outcome == ConsentOutcome::Approved) {
+            return Err(ErrorEnvelope::new(
+                Some(envelope.request_id.clone()),
+                "invalid_consent_outcome",
+                "permission decision and consent outcome disagree",
+            ));
+        }
+    }
     let action_reference = match &envelope.request {
         Request::AgentPermissionResolve {
             action_id, reason, ..
@@ -2648,6 +2669,18 @@ fn valid_profile_store_scope(profile_id: &str, kind: &str) -> bool {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn consent_outcomes_only_authorize_explicit_approval() {
+        for outcome in ["approved", "declined", "expired", "unavailable", "invalidated", "cancelled"] {
+            for approved in [true, false] {
+                let row = serde_json::json!({"protocol_version": 2, "request_id":"consent", "type":"agent_permission_resolve",
+                    "payload":{"task_id":"task","generation":1,"action_id":"action","approved":approved,"outcome":outcome}});
+                let request: RequestEnvelope = serde_json::from_value(row).unwrap();
+                assert_eq!(validate_request(&request).is_ok(), approved == (outcome == "approved"));
+            }
+        }
+    }
 
     #[test]
     fn malformed_request_id_requires_complete_unambiguous_bounded_json() {

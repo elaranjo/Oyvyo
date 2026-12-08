@@ -3,7 +3,7 @@ import { rendererSettingsJson } from '../ui/settings_storage';
 import type { SettingsState } from '../ui/SettingsPanel';
 import { isValidOllamaEndpoint } from '../security/ollama_endpoint';
 
-const settings = { provider: 'ollama', ollamaUrl: 'http://localhost:11434', models: { controller: 'm', perception: 'm', action: 'm', planning: 'm' },
+const settings = { provider: 'ollama', ollamaUrl: 'http://localhost:11434', models: { controller: 'm', action: 'm' },
   simulateHuman: true, aiControlEnabled: false, apiKey: 'NEW_OLLAMA', anthropicApiKey: 'NEW_ANTHROPIC', geminiApiKey: 'NEW_GEMINI', openaiApiKey: 'NEW_OPENAI' } as SettingsState;
 
 describe('renderer settings credential migration', () => {

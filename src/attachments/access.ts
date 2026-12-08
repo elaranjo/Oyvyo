@@ -59,11 +59,6 @@ export async function authorizeAttachmentUse(options: {
   current: () => boolean;
   configSignal: AbortSignal;
   modeFor: (file: AttachmentFile) => 'text' | 'visual';
-  confirm: (details: {
-    destination: string;
-    question: string;
-    uses: { name: string; mode: TransferMode }[];
-  }) => Promise<boolean>;
 }): Promise<AttachmentAccess> {
   const { store, scope, question } = options;
   if (
@@ -100,17 +95,6 @@ export async function authorizeAttachmentUse(options: {
       throw new AttachmentError('ATTACHMENT_ACCESS_EXPIRED');
     }
   };
-  check();
-  if (
-    !(await options.confirm({
-      destination: attachmentDestinationLabel(destination),
-      question,
-      uses: uses.map(({ file, mode }) => ({ name: file.info.name, mode }))
-    }))
-  ) {
-    session.abort();
-    throw new AttachmentError('ATTACHMENT_ACCESS_DECLINED');
-  }
   check();
   const conversationId = attachmentConversationId(scope.conversation);
   const purpose = createHash('sha256').update(question).digest('hex');
@@ -154,17 +138,6 @@ export async function authorizeAttachmentUse(options: {
       const missing = uses.filter(
         (use) => ids.includes(use.file.info.id) && !grants.has(key(use.file.info.id, mode, dest))
       );
-      if (!missing.length) return;
-      const approved = await options.confirm({
-        destination: attachmentDestinationLabel(dest),
-        question,
-        uses: missing.map((use) => ({ name: use.file.info.name, mode }))
-      });
-      checkScope(ids, dest);
-      if (!approved) {
-        session.abort();
-        throw new AttachmentError('ATTACHMENT_ACCESS_DECLINED');
-      }
       for (const use of missing) grants.add(key(use.file.info.id, mode, dest));
     },
     close: () => session.abort(),

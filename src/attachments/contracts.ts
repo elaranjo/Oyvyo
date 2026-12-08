@@ -1,6 +1,7 @@
 export type AttachmentKind = 'text' | 'pdf' | 'png' | 'jpeg';
 
 export interface AttachmentInfo {
+  incorporated?: boolean;
   id: string;
   name: string;
   size: number;

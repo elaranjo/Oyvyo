@@ -153,8 +153,7 @@ process.on('uncaughtException', failFixture); process.on('unhandledRejection', f
     assert.equal(pageToolsDispatcher.isAgentControlActive(), false);
     settingsCache.provider = realOpenAI ? 'openai' : 'ollama'; settingsCache.ollamaUrl = endpoint;
     settingsCache.models.controller = realOpenAI ? 'gpt-5-mini' : 'native-chat-fixture';
-    settingsCache.models.planning = settingsCache.models.controller; settingsCache.models.action = settingsCache.models.controller;
-    settingsCache.models.perception = settingsCache.models.controller;
+    settingsCache.models.action = settingsCache.models.controller;
     registerChatRuntime({ operationalCheckpointsEnabled:process.env.OYVYO_AUTO_CAPTURE_FIXTURE==='1', getExtensions: () => extensions, getSidecar: () => client, appendSessionLog: item => diagnostics.push(item) });
     let approved = true, approvalRequests = 0, manualCloseBlocks = 0;
     sharedPermissionManager.setRequestHandler(request => {

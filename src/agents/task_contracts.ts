@@ -107,6 +107,10 @@ export interface AgentProgressSummary {
 export type AgentStatusProgress = InteractionWaitProgress | { type: 'activity'; activity: AgentActivity };
 
 export type AssistantProgressEvent =
+  | { type: 'formOutcome'; result:'prepared'|'dispatched'|'confirmed'|'uncertain' }
+  | { type: 'pageSettling'; waiting: boolean }
+  | { type: 'sourceRead'; title: string; partial: boolean; url?: string; excerpt?: string }
+  | { type: 'guidanceApplied'; objective: string; changed: boolean }
   | InteractionWaitProgress
   | { type: 'phase'; phase: AssistantPhase; round: number }
   | { type: 'compacted'; before: number; after: number }
@@ -120,7 +124,7 @@ export type AssistantProgressEvent =
   | { type: 'waitingForHelp'; message: string }
   | { type: 'narration'; stage: AgentProgressSummary['stage']; issue?: AgentProgressIssue; retryAttempt?: number; retryLimit?: number; waitFor?: 'page_change_or_guidance' | 'provider_retry' | 'planning_correction_retry' }
   | { type: 'waitingForRecovery'; issue: AgentProgressIssue; waitFor: 'page_change_or_guidance' | 'provider_retry' | 'planning_correction_retry' }
-  | { type: 'suspended'; taskId: string; objective: string; strategy: string; objectiveRevision: number; stepCount: number; reason: string }
+  | { type: 'suspended'; actionBudgetLimit?: number; taskId: string; objective: string; strategy: string; objectiveRevision: number; stepCount: number; reason: string }
   | { type: 'aborted'; reason: 'fallback' | 'no-commands'; raw: string };
 
 type AssistantProgressCallback = (event: AssistantProgressEvent) => void;
@@ -155,6 +159,7 @@ export interface AssistantInteractionResult {
   execution: CommandExecutionSummary[];
   success: boolean;
   authorizationDenied?: boolean;
+  consentOutcome?: import('./agent_permissions').ConsentOutcome;
   taskId?: string;
   suspended?: boolean;
   plan?: PlanStep[];
@@ -196,7 +201,7 @@ export interface AssistantExecutionDeps {
   progress?: AssistantProgressCallback;
   navigationTimeoutMs?: number;
   authorizeCommand?: (command: ActionCommand, context?: import('../agents/agent_permissions').PermissionContext) => Promise<{ allowed: boolean; reason?: string }>;
-  requestApproval?: (command: ActionCommand, context?: import('../agents/agent_permissions').PermissionContext, metadata?: import('../agents/agent_permissions').PermissionApprovalMetadata) => Promise<{ approved: boolean; reason?: string }>;
+  requestApproval?: (command: ActionCommand, context?: import('../agents/agent_permissions').PermissionContext, metadata?: import('../agents/agent_permissions').PermissionApprovalMetadata) => Promise<{ approved: boolean; outcome?: import('./agent_permissions').ConsentOutcome; reason?: string }>;
   isCancelled?: () => boolean;
   signal?: AbortSignal;
   pageUnderstanding?: PageUnderstandingService;

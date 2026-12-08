@@ -3,13 +3,7 @@ import { BookmarkManager } from './BookmarkManager';
 import { useTranslation, type Locale } from './i18n';
 import type { ProfileMetadata } from '../profiles/schemas';
 import { isValidOllamaEndpoint } from '../security/ollama_endpoint';
-
-export interface AgentModelConfig {
-  controller: string;
-  perception: string;
-  action: string;
-  planning: string;
-}
+import { AGENT_MODEL_ROLES, type AgentModelConfig } from '../ai/model_roles';
 
 export interface LayaSettings {
   mode: 'off' | 'shadow' | 'active';
@@ -382,14 +376,7 @@ export const SettingsPanel: React.FC<SettingsPanelProps> = ({
             )}
 
             <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '16px' }}>
-              {(
-                [
-                  { key: 'controller', label: '1. Controller (Orquestrador / Chat)' },
-                  { key: 'perception', label: '2. Perception (Visão & DOM)' },
-                  { key: 'action', label: '3. Action (Execução de Interações)' },
-                  { key: 'planning', label: '4. Planning (Decomposição)' },
-                ] as const
-              ).map(({ key, label }) => {
+              {AGENT_MODEL_ROLES.map((key) => {
                 const currentValue = settings.models[key] || '';
                 const isCustom = customModelMode[key];
                 const hasOptions = detectedModels.length > 0;
@@ -397,7 +384,7 @@ export const SettingsPanel: React.FC<SettingsPanelProps> = ({
                 return (
                   <div className="form-group" key={key}>
                     <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 4 }}>
-                      <label className="form-label" style={{ margin: 0 }}>{label}</label>
+                      <label className="form-label" htmlFor={`agent-model-${key}`} style={{ margin: 0 }}>{t(`settings.models.role.${key}`)}</label>
                       {hasOptions && (
                         <button
                           type="button"
@@ -411,6 +398,7 @@ export const SettingsPanel: React.FC<SettingsPanelProps> = ({
                     </div>
                     {hasOptions && !isCustom ? (
                       <select
+                        id={`agent-model-${key}`}
                         className="form-input"
                         value={currentValue}
                         onChange={(e) => {
@@ -433,6 +421,7 @@ export const SettingsPanel: React.FC<SettingsPanelProps> = ({
                       </select>
                     ) : (
                       <input
+                        id={`agent-model-${key}`}
                         type="text"
                         className="form-input"
                         value={currentValue}

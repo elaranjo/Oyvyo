@@ -1,3 +1,6 @@
+import { selectBoundSources } from '../attachments/relevance';
+import { AgentPrivateInputs } from '../security/agent_private_input';
+import { isProtectedAuthUrl } from '../security/protected_auth';
 import { AgentPanelResidency } from './agent_panel_residency';
 import { getAgentDataPolicies } from '../security/agent_data_policy';
 import { dialog, ipcMain } from 'electron';
@@ -14,7 +17,7 @@ import { isTrustedBrowserCallerCurrent, resolveTrustedBrowserCaller } from '../s
 import { attachmentConfiguration, settingsCache, getSettingsCache, applyAgentSettings, coerceSettings, waitForApiKeysLoaded, verifiedPersistedApiKeyFields, migrateLegacyApiKeys, ProtectedCredentialStorageError } from './settings';
 import { isValidOllamaEndpoint } from '../security/ollama_endpoint';
 import type { RustSidecarClient } from '../core/rust_sidecar_client';
-import { deliverAttachmentOnce, finishedBeforeUpdate } from '../attachments/task_updates';
+import { AttachmentChatQueue, deliverAttachmentOnce, finishedBeforeUpdate } from '../attachments/task_updates';
 import { attachmentVault } from './attachment_continuity';
 import { revokeAttachmentCheckpoint, captureAttachmentTask, suspendedSourceIds, handleChatInput, abortCurrentChat, getChatStatusProgress } from './chat';
 import {
@@ -318,7 +321,7 @@ export function registerIpcHandlers(deps: IpcDeps): void {
   ipcMain.handle('tab-reopen-closed', async (_event) => {
     const owner = getAuthorizedDomainWindow(_event, undefined);
     if (!owner) return { success: false, tabId: '' };
-    const tabId = reopenClosedTab(owner.windowId);
+    const tabId = await reopenClosedTab(owner.windowId);
     return { success: !!tabId, tabId: tabId ?? '' };
   });
 
@@ -1021,6 +1024,7 @@ export function registerIpcHandlers(deps: IpcDeps): void {
     return !!owner && typeof id === 'string' && (mode === 'text' || mode === 'visual') && chatAttachments.setPdfMode(owner.scope, id, mode);
   });
 
+  const attachmentQueue = new AttachmentChatQueue();
   ipcMain.handle('agent-send-chat', async (event, payload: unknown) => {
     const owner = getAuthorizedDomainWindow(event, undefined);
     if (!owner) return { success: false, error: 'UNAUTHORIZED_SENDER' };
@@ -1039,14 +1043,21 @@ export function registerIpcHandlers(deps: IpcDeps): void {
     const initialCaller = resolveTrustedBrowserCaller(event);
     const initialTab = activeTab;
     const question = validation.text;
-    const target = validation.attachmentIds?.length ? captureAttachmentTask(tabId) : undefined;
-    const deliver = async () => {
+    if (validation.surfaceEvent) return { ...await handleChatInput({text:question, interactionId:validation.interactionId,
+      surfaceEvent:validation.surfaceEvent}, initialTab.id), requestId };
+    const attachmentOwner = chatAttachments.hasFiles(initialTab.messages) ? captureAttachmentOwner(event) : null;
+    const originalFiles = attachmentOwner ? chatAttachments.list(attachmentOwner.scope).map(file=>file.id) : [];
+    const target = originalFiles.length || validation.attachmentIds?.length ? captureAttachmentTask(tabId) : undefined;
+    const configAtSend = attachmentConfiguration();
+    const deliver = async (signal: AbortSignal = configAtSend.signal, waited = false) => {
       let access: AttachmentAccess | undefined;
       streamLifecycleManager.startStream(requestId, tabId, event.sender.id);
       try {
-        const input = validation.attachmentIds?.length
-          ? { text: question, attachmentIds: validation.attachmentIds }
-          : question;
+        signal.throwIfAborted();
+        if (attachmentOwner && !attachmentOwner.current()) throw new AttachmentError('ATTACHMENT_ACCESS_EXPIRED');
+        const deliveryTarget = waited ? captureAttachmentTask(tabId) : target;
+        const incorporated = attachmentOwner ? originalFiles.filter(id =>
+          chatAttachments.resolve(attachmentOwner.scope,id)?.info.incorporated) : [];
         const authorize = async (ids: string[], purpose: string) => {
           const attachmentOwner = captureAttachmentOwner(event);
           if (!attachmentOwner || attachmentOwner.scope.conversation !== initialTab.messages || !attachmentOwner.current()) throw new AttachmentError('ATTACHMENT_UNAVAILABLE');
@@ -1059,29 +1070,46 @@ export function registerIpcHandlers(deps: IpcDeps): void {
             unavailableFiles: validation.unavailableFiles,
             report: progress => {
               const file = chatAttachments.resolve(attachmentOwner.scope,progress.id);
-              if (!file || !attachmentOwner.current()) return;
+              if (!file || !attachmentOwner.current() || configuration.signal.aborted) return;
               file.progress = progress;
               attachmentOwner.window.webContents.send('agent-attachment-progress',progress);
             },
-            question: purpose, destination, current: attachmentOwner.current, configSignal: configuration.signal,
+            question: purpose, destination, configSignal: AbortSignal.any([signal, configuration.signal]),
+            current: () => attachmentOwner.current() && !configuration.signal.aborted &&
+              settingsCache.provider === destination.provider && settingsCache.models.controller === destination.model &&
+              (destination.provider !== 'ollama' || settingsCache.ollamaUrl === destination.endpoint),
             modeFor: file => file.info.mode,
-            confirm: async details => {
-              const listing = details.uses.map(use => use.name + ' · ' + (use.mode === 'derived' ? 'dados extraídos' : use.mode === 'text' ? 'texto e dados extraídos' : 'imagem e dados extraídos')).join('\n');
-              const choice = await dialog.showMessageBox(attachmentOwner.window, {
-                type: 'question', message: 'Compartilhar estes dados com o modelo para este pedido?',
-                detail: [details.destination, listing, details.question, attachmentOwner.scope.partition.startsWith('persist:')
-                  ? 'A cópia protegida ficará neste perfil até a retirada do arquivo ou exclusão da tarefa ou conversa.'
-                  : 'Neste perfil privado, o arquivo ficará disponível somente durante a sessão.'].join('\n\n'),
-                buttons: ['Compartilhar', 'Cancelar'], defaultId: 1, cancelId: 1, noLink: true,
-              });
-              return choice.response === 0;
-            },
           });
         };
-        if (validation.attachmentIds?.length) access = await authorize(validation.attachmentIds, question);
-        if (access && !target?.current()) throw new AttachmentError(finishedBeforeUpdate);
+        const fresh = validation.attachmentIds ?? [];
+        let previous = incorporated.filter(id => !fresh.includes(id));
+        // An update to an active task installs only its new sources. Confirmed fields
+        // and their lifetimes already belong to the running task.
+        if (fresh.length && deps.getExtensions()?.isBusy) previous = [];
+        if (previous.length && attachmentOwner && settingsCache.provider !== 'embedded') {
+          const config = attachmentConfiguration();
+          const sidecar = deps.getSidecar?.();
+          if (!sidecar || !attachmentOwner.current()) throw new AttachmentError('ATTACHMENT_UNAVAILABLE');
+          const dest = selectedAttachmentDestination(attachmentOwner.scope.profileId, config.revision);
+          const catalog = previous.map(id => chatAttachments.resolve(attachmentOwner.scope,id)!);
+          if (isProtectedAuthUrl(initialTab.url)) throw new AttachmentError('ATTACHMENT_ACCESS_EXPIRED');
+          const preview = new AgentPrivateInputs({profileId:dest.profile_id, tabId, url:initialTab.url});
+          try {
+            const routingSignal = AbortSignal.any([signal, config.signal, ...catalog.map(file=>file.lifetime.signal)]);
+            previous = await selectBoundSources(sidecar, dest, preview.prepare(question).display, fresh.length, catalog, routingSignal);
+            routingSignal.throwIfAborted();
+            if (!attachmentOwner.current() || deps.getSidecar?.() !== sidecar)
+              throw new AttachmentError('ATTACHMENT_ACCESS_EXPIRED');
+          } finally { preview.clear(); }
+        }
+        const ids = [...new Set([...fresh, ...previous])];
+        const input = ids.length || validation.interactionId || validation.selection
+          ? { text: question, ...(validation.selection ? {selection:validation.selection} : {}), ...(ids.length ? { attachmentIds: ids } : {}), ...(validation.interactionId ? { interactionId: validation.interactionId } : {}) }
+          : question;
+        if (ids.length) access = await authorize(ids, question);
+        if (access && !deliveryTarget?.current()) throw new AttachmentError(finishedBeforeUpdate);
         const result = access
-          ? await handleChatInput(input, initialTab.id, undefined, undefined, access)
+          ? await handleChatInput(input, initialTab.id, undefined, undefined, access, authorize)
           : suspendedSourceIds(initialTab.id).length
             ? await handleChatInput(input, initialTab.id, undefined, undefined, undefined, authorize)
             : await handleChatInput(input, initialTab.id);
@@ -1095,8 +1123,17 @@ export function registerIpcHandlers(deps: IpcDeps): void {
         access?.close();
       }
     };
-    const result = validation.attachmentIds?.length
-      ? await deliverAttachmentOnce(initialTab.messages, requestId, validation.attachmentIds, question, deliver)
+    const schedule = async () => {
+      if (!target) return deliver();
+      try {
+        return await attachmentQueue.submit(initialTab.messages, owner.windowId, target.activeTask,
+          configAtSend.signal, deliver);
+      } catch {
+        return {success:false, error:'ATTACHMENT_ACCESS_EXPIRED', requestId};
+      }
+    };
+    const result = target
+      ? await deliverAttachmentOnce(initialTab.messages, requestId, validation.attachmentIds ?? [], question, schedule)
       : await deliver();
     if (!initialCaller || !isTrustedBrowserCallerCurrent(event, initialCaller)) return { success: false, error: 'UNAUTHORIZED_CONTEXT', requestId };
     const currentTab = getBrowserTab(tabId);
@@ -1107,8 +1144,9 @@ export function registerIpcHandlers(deps: IpcDeps): void {
   ipcMain.handle('agent-abort', async (event) => {
     const owner = getAuthorizedDomainWindow(event, undefined);
     if (!owner) return { success: false, error: 'UNAUTHORIZED_CONTEXT' };
+    const pending = attachmentQueue.abort(owner.windowId);
     const aborted = abortCurrentChat(owner.windowId);
-    return { success: aborted };
+    return { success: aborted || pending };
   });
 
   ipcMain.handle('agent-check-cdp', async (event) => {
@@ -1129,6 +1167,11 @@ export function registerIpcHandlers(deps: IpcDeps): void {
       mode: ext?.aiControl.getMode() ?? 'USER',
       ...(progress ? { progress } : {}),
     };
+  });
+
+  ipcMain.handle('agent-permission-presented', (event, requestId: unknown) => {
+    if (!resolveTrustedBrowserCaller(event) || typeof requestId !== 'string' || !requestId || requestId.length > 128) return { success: false };
+    return { success: agentPermissionRouter.acknowledgePresentation(sharedPermissionManager, event.sender.id, requestId) };
   });
 
   ipcMain.handle('agent-permission-resolve', async (event, payload: { requestId?: string; approved?: boolean; reason?: string }) => {

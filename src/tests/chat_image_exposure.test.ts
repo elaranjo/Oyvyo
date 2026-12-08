@@ -194,7 +194,7 @@ describe('chat image exposure boundary', () => {
       options.deps.progress({ type: 'waitingForRecovery', issue: 'invalid_model_output', waitFor: 'page_change_or_guidance' });
       const message = fixture.tab.messages.at(-1)!;
       expect(message.taskOutcome).toBe('waiting');
-      expect(message.text).toBe('The configured model did not return a next step I could validate. Would you like to reformulate the instruction or check the model configuration?');
+      expect(fixture.tab.messages.find(m => m.entryKind === 'question')?.text).toBe('The configured model did not return a next step I could validate. Would you like to reformulate the instruction or check the model configuration?');
       expect(message.progressLog).toEqual([
         { stage: 'recovery', issue: 'invalid_model_output' },
         { stage: 'waiting', issue: 'invalid_model_output' }
@@ -346,7 +346,7 @@ describe('chat image exposure boundary', () => {
       options.deps.progress({ type: 'waitingForRecovery', issue: 'repeated_action', waitFor: 'page_change_or_guidance' });
       const message = fixture.tab.messages.at(-1)!;
       expect(message.taskOutcome).toBe('waiting');
-      expect(message.text).toBe('A mesma ação foi proposta novamente e não encontrei outro passo sustentado pela página. Não vou repeti-la. O que mudou na página ou qual alternativa você quer que eu considere?');
+      expect(fixture.tab.messages.find(m => m.entryKind === 'question')?.text).toBe('A mesma ação foi proposta novamente e não encontrei outro passo sustentado pela página. Não vou repeti-la. O que mudou na página ou qual alternativa você quer que eu considere?');
       expect(message.progressLog?.at(-1)).toEqual({ stage: 'waiting', issue: 'repeated_action' });
       return { reply: 'Pending', mode: 'parsed', execution: [], success: false, parsed: null };
     });
@@ -470,6 +470,20 @@ describe('chat image exposure boundary', () => {
     });
     await handleChatInput(nextMessage, fixture.tab.id);
     expect(fixture.run.mock.calls[1]?.[0].resumeTaskId).toBe(resume ? 'same-execution' : undefined);
+  });
+
+  it('keeps a suspended turn scoped to its original conversation even in the same tab', async () => {
+    fixture.run.mockImplementationOnce(async options => {
+      options.deps.progress({ type:'suspended', taskId:'original-task', objective:'Original objective',
+        strategy:'Inspect', objectiveRevision:1, stepCount:1, reason:'consent_pending' });
+      return { reply:'Paused', mode:'suspended', execution:[], success:false, suspended:true };
+    });
+    await handleChatInput('Inspect the page', fixture.tab.id);
+    fixture.tab.messages = [];
+    defaultIntentProvider.mockClear();
+    await handleChatInput('Inspect another course', fixture.tab.id);
+    expect(fixture.run.mock.calls[1][0].resumeTaskId).toBeUndefined();
+    expect(JSON.stringify(defaultIntentProvider.mock.calls)).not.toContain('Original objective');
   });
 
   it('resumes the exact suspended task even when its identifier matches a protected value', async () => {

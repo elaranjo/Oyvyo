@@ -151,7 +151,7 @@ describe('settings.coerceSettings', () => {
   it('rejects invalid providers and language', () => {
     const base = {
       ollamaUrl: 'http://localhost:11434',
-      models: { controller: 'a', perception: 'b', action: 'c', planning: 'd' },
+      models: { controller: 'a', action: 'c' },
       simulateHuman: true,
       aiControlEnabled: false,
       provider: 'unknown',
@@ -164,7 +164,7 @@ describe('settings.coerceSettings', () => {
   it('accepts a valid payload and preserves key fields', () => {
     const result = coerceSettings({
       ollamaUrl: 'http://localhost:11434',
-      models: { controller: 'm1', perception: 'm2', action: 'm3', planning: 'm4' },
+      models: { controller: 'm1', action: 'm3' },
       simulateHuman: true,
       aiControlEnabled: false,
       provider: 'ollama',
@@ -180,7 +180,7 @@ describe('settings.coerceSettings', () => {
     expect(result!.allowRemoteScreenshotAnalysis).toBe(false);
     expect(coerceSettings({
       ollamaUrl: 'http://localhost:11434',
-      models: { controller: 'm1', perception: 'm2', action: 'm3', planning: 'm4' },
+      models: { controller: 'm1', action: 'm3' },
       simulateHuman: true,
       aiControlEnabled: false,
       provider: 'gemini',
@@ -188,7 +188,7 @@ describe('settings.coerceSettings', () => {
     })?.allowRemoteScreenshotAnalysis).toBe(true);
     expect(coerceSettings({
       ollamaUrl: 'http://localhost:11434',
-      models: { controller: 'm1', perception: 'm2', action: 'm3', planning: 'm4' },
+      models: { controller: 'm1', action: 'm3' },
       simulateHuman: true,
       aiControlEnabled: false,
       provider: 'gemini',
@@ -196,10 +196,19 @@ describe('settings.coerceSettings', () => {
     })).toBeNull();
   });
 
+  it('loads the two active roles from legacy settings without routing a local model to the cloud', () => {
+    const result = coerceSettings({
+      ...DEFAULT_AGENT_SETTINGS,
+      models: { controller: 'local-chat', action: 'local-action', perception: 'old-cloud', planning: 'unused-cloud' },
+    });
+    expect(result?.models).toEqual({ controller: 'local-chat', action: 'local-action' });
+    expect(result?.ollamaUrl).toBe('http://localhost:11434');
+  });
+
   it('preserves the explicit Ollama Cloud endpoint instead of rewriting it to localhost', () => {
     const result = coerceSettings({
       ollamaUrl: 'https://ollama.com',
-      models: { controller: 'm1', perception: 'm2', action: 'gemma4:31b-cloud', planning: 'm4' },
+      models: { controller: 'm1', action: 'gemma4:31b-cloud' },
       simulateHuman: true,
       aiControlEnabled: false,
       provider: 'ollama',
@@ -218,9 +227,7 @@ describe('settings.coerceSettings', () => {
       ollamaUrl: 'http://localhost:11434',
       models: {
         controller: 'gemma4:31b-cloud',
-        perception: 'gemma4:31b-cloud',
         action: 'gemma4:31b-cloud',
-        planning: 'gemma4:31b-cloud',
       },
       simulateHuman: true,
       aiControlEnabled: false,
@@ -233,7 +240,7 @@ describe('settings.coerceSettings', () => {
   it('preserves legacy off/shadow Laya modes and rejects invalid thresholds', () => {
     const base = {
       ollamaUrl: 'http://localhost:11434',
-      models: { controller: 'a', perception: 'b', action: 'c', planning: 'd' },
+      models: { controller: 'a', action: 'c' },
       simulateHuman: true,
       aiControlEnabled: false,
       provider: 'ollama',
@@ -246,7 +253,7 @@ describe('settings.coerceSettings', () => {
   it('defaults provider to embedded when useEmbeddedModels is set', () => {
     const result = coerceSettings({
       ollamaUrl: 'http://x',
-      models: { controller: 'a', perception: 'b', action: 'c', planning: 'd' },
+      models: { controller: 'a', action: 'c' },
       simulateHuman: false,
       aiControlEnabled: false,
       useEmbeddedModels: true,
@@ -691,7 +698,7 @@ describe('settings.applyAgentSettings', () => {
     await applyAgentSettings({
       provider: 'ollama',
       ollamaUrl: 'http://localhost:1234',
-      models: { controller: 'x', perception: 'y', action: 'z', planning: 'w' },
+      models: { controller: 'x', action: 'z' },
       simulateHuman: true,
       aiControlEnabled: false,
       language: 'en',
@@ -755,9 +762,7 @@ describe('settings.configureModelsOnStartup', () => {
       ollamaUrl: 'http://localhost:11434',
       models: {
         controller: 'llama3.2',
-        perception: 'gemma4:31b-cloud',
         action: 'mistral:7b-custom',
-        planning: 'deepseek-r1:remote',
       },
       simulateHuman: true,
       aiControlEnabled: false,
@@ -768,9 +773,7 @@ describe('settings.configureModelsOnStartup', () => {
 
     expect(getSettingsCache().models).toEqual({
       controller: 'llama3.2:latest',
-      perception: 'gemma4:31b-cloud',
       action: 'mistral:7b-custom',
-      planning: 'deepseek-r1:remote',
     });
   });
 

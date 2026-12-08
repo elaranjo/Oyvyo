@@ -44,7 +44,7 @@ export async function routeAttachment(
   file: AttachmentFile,
   need: ReadingNeed,
   capabilities: AttachmentCapability[],
-  options: { destination: AttachmentDestination; pages?: number[]; question?: string; signal: AbortSignal }
+  options: { destination: AttachmentDestination; pages?: number[]; question?: string; incremental?: boolean; signal: AbortSignal }
 ): Promise<AttachmentRoute & { coverage: AttachmentCoverage }> {
   const signal = AbortSignal.any([file.lifetime.signal, options.signal]);
   signal.throwIfAborted();
@@ -69,6 +69,19 @@ export async function routeAttachment(
   const coverage: AttachmentCoverage = { partial: false };
   function selectPassages(passages: Array<{ text: string; page?: number }>) {
     const limit = attachmentLimits.partsPerTurnPerFile;
+    if (options.incremental && options.question && passages.length > 1) {
+      const words = new Set(options.question.toLowerCase().match(/[\p{L}\p{N}]{3,}/gu) ?? []);
+      const ranked = passages.map(passage => {
+        const tokens = new Set(passage.text.toLowerCase().match(/[\p{L}\p{N}]{3,}/gu));
+        return {passage, score:[...words].reduce((n, word) => n + Number(tokens.has(word)),0)};
+      });
+      const best = ranked.reduce((max, entry) => Math.max(max, entry.score), 0);
+      const relevant = ranked.filter(entry => entry.score === best && best > 0).slice(0,limit);
+      if (relevant.length && relevant.length < passages.length) {
+        coverage.partial = coverage.truncated = true;
+        return relevant.map(entry=>entry.passage);
+      }
+    }
     if (passages.length <= limit || !options.question) return passages;
     coverage.partial = coverage.truncated = true;
     const terms = [...new Set(options.question.toLowerCase().match(/[\p{L}\p{N}]{3,}/gu) ?? [])].slice(0, 64);
@@ -86,7 +99,11 @@ export async function routeAttachment(
   async function* parts(): AsyncGenerator<AttachmentPart> {
     signal.throwIfAborted();
     if (kind === 'text') {
-      const passages = Array.from(splitText(new TextDecoder().decode(file.data)), (text) => ({ text }));
+      const decoded = new TextDecoder().decode(file.data);
+      const passages = Array.from(splitText(decoded)).flatMap(chunk => {
+        const sections = options.incremental ? chunk.split(/\r?\n+/u, 65) : [chunk];
+        return (sections.length <= 64 ? sections : [chunk]).filter(text => text.trim()).map(text => ({text}));
+      });
       for (const passage of selectPassages(passages)) {
         signal.throwIfAborted();
         yield { source_id, ...passage };

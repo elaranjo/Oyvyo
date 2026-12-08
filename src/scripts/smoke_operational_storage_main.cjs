@@ -32,7 +32,7 @@ function processRows(){return execFileSync('ps',['-axo','pid=,ppid=,command='],{
   fs.writeFileSync(path.join(userData,'models','fixture-weight'),'preserve');
   fs.writeFileSync(path.join(userData,'settings.json'),JSON.stringify({
    provider:legacyMode==='embedded'?'embedded':'ollama',ollamaUrl:modelEndpoint||'http://localhost:11434',
-   models:{controller:'fixture',perception:'fixture',action:'fixture',planning:'fixture'},
+   models:{controller:'fixture',action:'fixture'},
    laya:{mode:'off'},simulateHuman:true,aiControlEnabled:false,useEmbeddedModels:legacyMode==='embedded'
   }));
  }

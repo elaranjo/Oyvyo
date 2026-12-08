@@ -70,6 +70,7 @@ pub enum SuspensionReason {
     GlobalActionBudget,
     GlobalPlanningBudget,
     ResourceUnavailable,
+    ConsentPending,
     UserRequested,
 }
 

@@ -1,3 +1,4 @@
+import { sessionWindowId, bindSessionWindow, resolveLegacyClosedWindow } from '../session/window_identity';
 import { describe, expect, it } from 'vitest';
 import { migrateSessionSnapshot, validateSessionSnapshot, validateRecentlyClosedData } from '../session/types';
 import { CURRENT_BROWSER_SETTINGS_SCHEMA_VERSION, migrateBrowserDefaultSettings, validateTabSettings } from '../profiles/settings_schemas';
@@ -36,4 +37,17 @@ describe('tab/session migrations and privacy contracts', () => {
     expect(migrated.tabs.openLinksInBackground).toBe(false);
     expect(() => validateTabSettings({ maxRecentlyClosed: 501 })).toThrow();
   });
+});
+
+it('retains a saved identity across Electron renumbering and resolves only unambiguous old window records', () => {
+  const first = { id: 2 } as any;
+  const saved = sessionWindowId(first);
+  const restored = { id: 8 } as any;
+  expect(sessionWindowId(restored)).not.toBe(saved);
+  bindSessionWindow(restored, saved);
+  expect(sessionWindowId(restored)).toBe(saved);
+  expect(sessionWindowId({ id: 2 } as any)).not.toBe(saved);
+  expect(resolveLegacyClosedWindow('window-2', [{ id: 'win-2' }])).toBe('win-2');
+  expect(resolveLegacyClosedWindow('window-2', [{ id: 'win-2' }, { id: 'window-2' }])).toBeUndefined();
+  expect(resolveLegacyClosedWindow('window-2', [{ id: 'win-8' }])).toBeUndefined();
 });

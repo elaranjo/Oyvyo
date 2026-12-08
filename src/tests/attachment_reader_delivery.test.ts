@@ -28,6 +28,7 @@ it.each([true, false])(
       data: Buffer.from('private-text'),
       lifetime: new AbortController()
     }));
+    const policy = new AbortController();
     const access = await authorizeAttachmentUse({
       scope: { profileId: 'p', windowId: 'w', partition: 'p', conversation: [] },
       ids: files.map((f) => f.info.id),
@@ -37,9 +38,8 @@ it.each([true, false])(
       } as ChatAttachmentStore,
       destination: dest,
       current: () => true,
-      configSignal: new AbortController().signal,
-      modeFor: (f) => f.info.mode,
-      confirm: async (d) => d.destination.includes('controller-text') || approve
+      configSignal: policy.signal,
+      modeFor: (f) => f.info.mode
     });
     const calls: { model: string; part: AttachmentPart }[] = [];
     const planWithProvider = vi.fn(
@@ -62,7 +62,7 @@ it.each([true, false])(
     );
     const client = {
       planWithProvider,
-      listProviderModels: async () => ['alternate'],
+      listProviderModels: async () => { if (!approve) policy.abort(); return ['alternate']; },
       getAttachmentCapability: () => undefined,
       probeAttachmentCapability: async (d: AttachmentDestination, mode: AttachmentCapability['mode']) => {
         const verified = d.model === 'alternate' || mode === 'text';
@@ -104,7 +104,7 @@ it.each([true, false])(
         ['controller-text', 'private-text']
       ]);
     } else {
-      await expect(pending).rejects.toThrow('ATTACHMENT_ACCESS_DECLINED');
+      await expect(pending).rejects.toThrow('ATTACHMENT_ACCESS_EXPIRED');
       expect(calls).toHaveLength(0);
       expect(planWithProvider).toHaveBeenCalledTimes(1);
     }

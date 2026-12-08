@@ -128,7 +128,8 @@ declare global {
             onAgentStatus: (callback: (data: { busy?: boolean; mode?: string; lastAction?: string; progress?: { type?: string; phase?: import('./agents/task_contracts').AssistantPhase; activity?: import('./agents/task_contracts').AgentActivity; round?: number; taskId?: string; reason?: string; stepCount?: number; objectiveRevision?: number; generation?: number; waiting?: boolean } }) => void) => () => void;
             onCdpStatus: (callback: (data: { connected: boolean }) => void) => () => void;
             onPermissionRequest: (callback: (data: import('./agents/agent_permissions').PermissionRequest) => void) => () => void;
-            onPermissionSettled: (callback: (data: { requestId: string; approved: boolean; reason?: string }) => void) => () => void;
+            onPermissionSettled: (callback: (data: import('./agents/agent_permissions').ConsentSettlement) => void) => () => void;
+            acknowledgePermissionPresentation: (requestId: string) => Promise<{ success: boolean }>;
             resolvePermission: (requestId: string, approved: boolean, reason?: string) => Promise<{ success: boolean }>;
 
             // Site Permissions & Privacy Controls

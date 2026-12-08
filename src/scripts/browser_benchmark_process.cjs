@@ -62,7 +62,7 @@ function seedInstalledModelProfile(userData, source) {
     provider: 'embedded', useEmbeddedModels: true, aiControlEnabled: false,
     ollamaUrl: 'http://127.0.0.1:11434', simulateHuman: true,
     allowRemoteScreenshotAnalysis: false, language: 'en',
-    models: { controller: 'qwen2.5-0.5b', planning: 'qwen2.5-0.5b', action: 'showui-2b', perception: 'showui-2b' },
+    models: { controller: 'qwen2.5-0.5b', action: 'showui-2b' },
   }), { mode: 0o600 });
   return true;
 }

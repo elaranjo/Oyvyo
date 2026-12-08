@@ -153,7 +153,7 @@ const plannerServer = http.createServer((request, response) => {
           const data=JSON.parse(prompt.split('\nDATA: ')[1]);
           action={schema_version:1,task_id:data.task_id,profile_id:data.profile_id,tab_id:data.tab_id,objective_revision:data.objective_revision,generation:data.generation,
             observation_fingerprint:data.observation_fingerprint,verdict:'human_only',dependency:'human_decision',quote:'Escolha sua preferência de entrega',
-            question:'Qual opção de entrega você prefere?',next_action:null,explanation:'Synthetic reviewer establishes a public preference dependency for the cumulative-budget fixture.'};
+            question:{"ask": "Qual opção de entrega você prefere?", "reason": "As duas opções estão disponíveis.", "next_step": "Com a escolha, vou preparar a entrega."},next_action:null,explanation:'Synthetic reviewer establishes a public preference dependency for the cumulative-budget fixture.'};
         } else action={action_type:'request_help',target_id:null,x:null,y:null,value:'Preciso da preferência de entrega do usuário.',thought:'Uma decisão pessoal ainda não foi fornecida.',effect_dependency:'independent'};
       } else if (payload.model.startsWith('assistance-')) {
         const terminal=payload.model.startsWith('assistance-terminal-');
@@ -168,7 +168,7 @@ const plannerServer = http.createServer((request, response) => {
           action = { schema_version: 1, task_id: data.task_id, profile_id: data.profile_id, tab_id: data.tab_id,
             objective_revision: data.objective_revision, generation: data.generation, observation_fingerprint: data.observation_fingerprint,
             verdict: choice === 'human' ? 'human_only' : choice === 'uncertain' ? 'uncertain' : 'investigate', dependency: choice === 'human' ? 'human_decision' : null,
-            quote: choice === 'uncertain' ? null : 'Escolha sua preferência de entrega', question: choice === 'human' ? 'Qual opção de entrega você prefere?' : null,
+            quote: choice === 'uncertain' ? null : 'Escolha sua preferência de entrega', question: choice === 'human' ? {"ask": "Qual opção de entrega você prefere?", "reason": "As duas opções estão disponíveis.", "next_step": "Com a escolha, vou preparar a entrega."} : null,
             next_action: null, explanation: 'Synthetic independent review of current evidence and pending delivery, not a real-model quality judgment.' };
           if (choice === 'investigate') {
             const target = data.current_controls.match(/"target_id":(\d+),[^}]*"name":"Inspecionar entrega"/);
@@ -1000,7 +1000,7 @@ server.listen(0, "127.0.0.1", () => {
                 progress: event => { if(event.type==='waitingForHelp') {helpMessages.push(event.message);fixtureCancelled=true;} } } });
             assert.equal(assistanceFixture[mode].plans, mode.startsWith('terminal-') ? 2 : 1);assert.equal(assistanceFixture[mode].reviews, 1);
             if(mode.endsWith('human')) {
-              assert.equal(reviewed.success,false);assert.deepEqual(helpMessages,['Qual opção de entrega você prefere?']);
+              assert.equal(reviewed.success,false);assert.deepEqual(helpMessages,['Qual opção de entrega você prefere?\nAs duas opções estão disponíveis. Com a escolha, vou preparar a entrega.']);
               assert.equal(await manager.evaluate('window.assistanceClicks'),0);
             } else if(mode==='terminal-uncertain') {
               assert.equal(reviewed.success,false);assert.equal(reviewed.suspended,true);assert.deepEqual(helpMessages,[]);

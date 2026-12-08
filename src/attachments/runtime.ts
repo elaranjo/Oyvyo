@@ -1,3 +1,4 @@
+import { createHash } from 'node:crypto';
 import { awaitModelPreparation } from '../ai/model_abort';
 import type { RustSidecarClient } from '../core/rust_sidecar_client';
 import type { AttachmentAccess, AttachmentUse } from './access';
@@ -88,7 +89,8 @@ export async function* readAuthorizedAttachment(
   pages?: number[],
   earlierQuestions: string[] = [],
   fields: string[] = [],
-  destination = access.destination
+  destination = access.destination,
+  incremental = false
 ) {
   const signal = AbortSignal.any([turn, access.signal]);
   const proof = () => effectiveAttachmentCapability(client, destination, use.mode, signal, access.check);
@@ -96,7 +98,8 @@ export async function* readAuthorizedAttachment(
     destination,
     signal,
     pages,
-    question: [access.question, ...earlierQuestions].join(' ')
+    incremental,
+    question: incremental ? access.question : [access.question, ...earlierQuestions].join(' ')
   });
   for await (const item of route.parts) {
     const part = {
@@ -113,6 +116,7 @@ export async function* readAuthorizedAttachment(
     access.check();
     yield {
       text,
+      partDigest: createHash('sha256').update(part.text ?? part.png!).digest('hex'),
       sourceText: part.text,
       sourceId: part.source_id,
       page: part.page,

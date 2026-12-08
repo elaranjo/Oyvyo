@@ -88,7 +88,7 @@ describe('BrowserDefaultSettings Schemas & Foundation Integration', () => {
       // Read default settings
       const settings = await service.getSettings(ctx);
       expect(settings.schemaVersion).toBe(CURRENT_BROWSER_SETTINGS_SCHEMA_VERSION);
-      expect(settings.startup.mode).toBe('new-tab');
+      expect(settings.startup.mode).toBe('restore');
       expect(settings.search.defaultProviderId).toBe('google');
 
       // Update settings for default profile
@@ -291,7 +291,7 @@ describe('BrowserDefaultSettings Schemas & Foundation Integration', () => {
     it('validates and round-trips complete settings', () => {
       const validated = validateBrowserDefaultSettings(DEFAULT_BROWSER_SETTINGS);
       expect(validated.schemaVersion).toBe(CURRENT_BROWSER_SETTINGS_SCHEMA_VERSION);
-      expect(validated.startup.mode).toBe('new-tab');
+      expect(validated.startup.mode).toBe('restore');
       expect(validated.search.providers.length).toBeGreaterThan(0);
       expect(validated.downloads.askEveryTime).toBe(true);
       expect(validated.appearance.defaultZoomLevel).toBe(1.0);

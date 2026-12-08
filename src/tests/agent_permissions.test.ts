@@ -194,7 +194,7 @@ describe('agent_permissions', () => {
       expect(request.currentUrl).toBeUndefined();
       manager.resolve(request.id, true);
       await expect(pending).resolves.toBe(true);
-      expect(onSettled).toHaveBeenCalledWith(request.id, true, undefined);
+      expect(onSettled).toHaveBeenCalledWith(request.id, { approved: true, outcome: 'approved' });
     });
 
     it('includes the current URL and visible target in the renderer consent payload', async () => {
@@ -214,6 +214,32 @@ describe('agent_permissions', () => {
       await expect(pending).resolves.toBe(false);
     });
 
+    it('keeps one typed decision when a late click races expiry or cancellation', async () => {
+      vi.useFakeTimers();
+      try {
+        const onRequest = vi.fn(), settled = vi.fn();
+        const manager = new PermissionManager({ timeoutMs: 100, onRequest });
+        manager.setSettledHandler(settled);
+        const command = { type: 'clickId', data: { id: 1 } } as const;
+        const first = manager.requestDecision(command);
+        const expired = onRequest.mock.calls[0][0];
+        vi.setSystemTime(expired.expiresAt);
+        expect(manager.resolve(expired.id, true)).toBe(false);
+        await expect(first).resolves.toMatchObject({ outcome: 'expired', approved: false });
+        const second = manager.requestDecision(command);
+        manager.cancelAll();
+        expect(manager.resolve(onRequest.mock.calls[1][0].id, true)).toBe(false);
+        await expect(second).resolves.toMatchObject({ outcome: 'cancelled', approved: false });
+        const third = manager.requestDecision(command);
+        expect(manager.resolve(onRequest.mock.calls[2][0].id, false)).toBe(true);
+        await vi.advanceTimersByTimeAsync(101);
+        await expect(third).resolves.toMatchObject({ outcome: 'declined', approved: false });
+        expect(settled).toHaveBeenCalledTimes(3);
+      } finally {
+        vi.useRealTimers();
+      }
+    });
+
     it('settles expired requests and notifies the renderer instead of leaving a pending promise', async () => {
       vi.useFakeTimers();
       try {
@@ -225,7 +251,7 @@ describe('agent_permissions', () => {
         const request = onRequest.mock.calls[0][0];
         await vi.advanceTimersByTimeAsync(100);
         await expect(pending).resolves.toBe(false);
-        expect(onSettled).toHaveBeenCalledWith(request.id, false, 'A autorização expirou.');
+        expect(onSettled).toHaveBeenCalledWith(request.id, { approved: false, outcome: 'expired', reason: 'A autorização expirou.' });
       } finally {
         vi.useRealTimers();
       }
@@ -239,9 +265,9 @@ describe('agent_permissions', () => {
       const controller = new AbortController();
       const pending = manager.request({ type: 'clickId', data: { id: 4 } }, undefined, { signal: controller.signal });
       const request = onRequest.mock.calls[0][0];
-      controller.abort('Page changed while permission was pending.');
+      controller.abort('invalidated');
       await expect(pending).resolves.toBe(false);
-      expect(onSettled).toHaveBeenCalledWith(request.id, false, 'Page changed while permission was pending.');
+      expect(onSettled).toHaveBeenCalledWith(request.id, expect.objectContaining({ approved: false, outcome: 'invalidated' }));
       expect(manager.resolve(request.id, true)).toBe(false);
     });
   });

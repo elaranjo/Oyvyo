@@ -82,13 +82,9 @@ describe('chat IPC failure boundary', () => {
       const input = { text: 'Leia a ficha', attachmentIds: [files[0].id] };
       mocks.handleChatInput.mockResolvedValue({ success: true });
       await expect(handler(event, 'Olá')).resolves.toMatchObject({ success: true });
-      mocks.showMessageBox.mockResolvedValueOnce({ response: 1 });
-      await expect(handler(event, input)).resolves.toMatchObject({ success: false, error: 'ATTACHMENT_ACCESS_DECLINED' });
-      expect(mocks.handleChatInput).toHaveBeenCalledTimes(1);
-      mocks.showMessageBox.mockResolvedValueOnce({ response: 0 });
       await expect(handler(event, input)).resolves.toMatchObject({ success: true });
       expect(mocks.handleChatInput.mock.calls[0]).toEqual(['Olá', mocks.tab.id]);
-      expect(mocks.handleChatInput.mock.calls[1]).toMatchObject([input, mocks.tab.id, undefined, undefined, {question: input.text}]);
+      expect(mocks.handleChatInput.mock.calls[1]).toMatchObject([input, mocks.tab.id, undefined, undefined, {question: input.text}, expect.any(Function)]);
       await expect(handler(event, { ...input, attachmentIds: ['/tmp/ficha.pdf'] })).resolves.toMatchObject({
         success: false, error: 'INVALID_ATTACHMENT_REFERENCES',
       });
@@ -96,7 +92,7 @@ describe('chat IPC failure boundary', () => {
     } finally { await rm(root, {recursive: true, force: true}); }
   });
 
-  it.each([true, false])('deduplicates a delivery and checks the original task after consent (%s)', async survives => {
+  it.each([true, false])('deduplicates a delivery and checks the original task before acceptance (%s)', async survives => {
     const event = { sender: mocks.sender, senderFrame: mocks.frame };
     const root = await mkdtemp(join(tmpdir(), 'oyvyo-update-ipc-'));
     try {
@@ -105,17 +101,15 @@ describe('chat IPC failure boundary', () => {
       mocks.showOpenDialog.mockResolvedValueOnce({ canceled: false, filePaths: [path] });
       const { files } = await mocks.handlers.get('agent-select-attachments')!(event);
       const input = { text: 'Use o anexo nesta tarefa', attachmentIds: [files[0].id], requestId: 'update-' + survives };
-      mocks.showMessageBox.mockClear().mockImplementationOnce(async () => {
-        mocks.taskCurrent.mockReturnValue(survives);
-        return { response: 0 };
-      });
+      mocks.showMessageBox.mockClear();
+      mocks.taskCurrent.mockReturnValue(survives);
       mocks.handleChatInput.mockResolvedValue({ success: true });
       const send = mocks.handlers.get('agent-send-chat')!;
       const [first, retry] = await Promise.all([send(event, input), send(event, input)]);
       expect(first).toEqual(retry);
       expect(first.success).toBe(survives);
       if (!survives) expect(first.error).toContain('terminou ou foi cancelada');
-      expect(mocks.showMessageBox).toHaveBeenCalledTimes(1);
+      expect(mocks.showMessageBox).not.toHaveBeenCalled();
       expect(mocks.handleChatInput).toHaveBeenCalledTimes(survives ? 1 : 0);
       expect((await send(event, { ...input, text: 'different' })).success).toBe(false);
     } finally { await rm(root, { recursive: true, force: true }); }

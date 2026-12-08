@@ -1,4 +1,3 @@
-import { chatAttachments } from './attachments/store';
 import { agentRuntimePaths } from './main/agent_runtime_paths';
 import { startSidecarAndDeferCredentialSync } from './main/sidecar_startup';
 import { RecoveredTaskDeliveryStore, registerRecoveredTaskDeliveryIpc } from './main/recovered_task_delivery';
@@ -47,9 +46,10 @@ import {
   getActiveTab,
   getBrowserTabs,
   getTabsForContext,
-  getWindowSessionInput,
   captureClosingWindow,
   cancelClosingWindow,
+  captureSessionByProfile,
+  notifySessionChanged,
   getWindowRefForTab,
   getActiveTabIdForWindow,
   getTabInteractionSnapshot,
@@ -68,6 +68,7 @@ import {
 } from './main/tabs';
 export { suspendInactiveTabs };
 import { attachmentVault } from './main/attachment_continuity';
+import { chatAttachments } from './attachments/store';
 import { retireAttachmentTasks, restoreAttachmentChat, handleTerminalChatContinuation, handleOperationalChatRecovery, registerChatRuntime } from './main/chat';
 import { registerIpcHandlers } from './main/ipc';
 import { migrateLegacyUserData } from './main/user_data_migration';
@@ -101,8 +102,8 @@ import { BrowserSessionRegistry } from './security/browser_session_registry';
 import { HistoryService } from './history/history_service';
 import { registerHistoryStoreManifest } from './history/history_store';
 import { registerHistoryIpc } from './history/history_ipc';
+import { sessionWindowId, bindSessionWindow } from './session/window_identity';
 import { SessionCoordinator } from './session/session_coordinator';
-import type { WindowInput } from './session/session_serializer';
 import { registerSessionStoreManifests } from './session/session_store';
 import { registerSessionIpc } from './session/session_ipc';
 import { DownloadCoordinator } from './downloads/download_coordinator';
@@ -289,24 +290,13 @@ function registerShellShortcuts(win: BrowserWindow): void {
 
 const windowCloseState = new WeakMap<BrowserWindow, { handling: boolean; allowClose: boolean }>();
 
-function captureSessionByProfile() {
-  const profiles = new Map<string, { context: ProfileContext; windows: WindowInput[] }>();
-  for (const win of windowContextRegistry.getAllBrowserWindows()) {
-    const context = windowContextRegistry.getContextForWindow(win);
-    if (!context || context.partition.startsWith('private:')) continue;
-    const bucket = profiles.get(context.id) ?? { context, windows: [] };
-    bucket.windows.push(getWindowSessionInput(win, context));
-    profiles.set(context.id, bucket);
-  }
-  return profiles;
-}
-
 // Electron closes windows asynchronously. All saves for one quit must see
 // the same tabs, even after another window has already drained its views.
 let quitSession: ReturnType<typeof captureSessionByProfile> | undefined;
 
 function cancelQuitSession(): void {
   quitSession = undefined;
+  quitWasRequested = false;
 }
 
 function attachWindowCloseCoordinator(ownerWindow: BrowserWindow, context: ProfileContext): void {
@@ -324,12 +314,8 @@ function attachWindowCloseCoordinator(ownerWindow: BrowserWindow, context: Profi
           await sessionCoordinator.saveSnapshotNow(context, quitting.windows);
           return;
         }
-        const profileWindows: WindowInput[] = windowContextRegistry.getBrowserWindowsForProfile(context.id)
-          .filter(candidate => candidate !== ownerWindow && !candidate.isDestroyed())
-          .map(candidate => {
-            const ownerContext = windowContextRegistry.getContextForWindow(candidate);
-            return ownerContext ? getWindowSessionInput(candidate, ownerContext) : null;
-          }).filter((window): window is WindowInput => Boolean(window));
+        const windows = captureSessionByProfile().get(context.id)?.windows ?? [];
+        const profileWindows = windows.filter(window => window.id !== originalSnapshot.id);
         profileWindows.push(originalSnapshot);
         await sessionCoordinator.saveSnapshotNow(context, profileWindows);
       } };
@@ -349,6 +335,34 @@ function attachWindowCloseCoordinator(ownerWindow: BrowserWindow, context: Profi
     },
   });
   windowCloseState.set(ownerWindow, state);
+}
+
+async function dispatchWindowStartup(
+  win: BrowserWindow, context: ProfileContext, settings: import('./profiles/settings_schemas').BrowserDefaultSettings,
+  isCurrent: () => boolean = () => !win.isDestroyed(),
+): Promise<void> {
+  const coordinator = sessionCoordinator;
+  if (!coordinator) throw new Error('Session coordinator unavailable at startup');
+  await coordinator.withProtectedSnapshot(context.id, async () => {
+    const store = await coordinator.getStoreForProfile(context);
+    let startupSettings = settings;
+    if (store.wasUncleanShutdown() && store.getRecoverableSnapshot()?.windows.length && isCurrent()) {
+      const choice = await dialog.showMessageBox(win, {
+        type: 'question', message: 'Restaurar as janelas e abas da sessão interrompida?',
+        buttons: ['Restaurar sessão', 'Iniciar nova sessão'], defaultId: 0, cancelId: 0,
+      });
+      if (!isCurrent()) return;
+      if (choice.response === 0) {
+        startupSettings = { ...settings, startup: { ...settings.startup, mode: 'restore' } };
+      } else {
+        await store.discardCrashSnapshot();
+      }
+    }
+    if (!isCurrent()) return;
+    await startupCoordinator.dispatchStartup(context, startupSettings, `window-${win.id}`, isCurrent);
+    if (isCurrent()) store.clearCrashState();
+  });
+  if (isCurrent()) notifySessionChanged();
 }
 
 async function createMainWindow(): Promise<void> {
@@ -426,7 +440,7 @@ async function createMainWindow(): Promise<void> {
   if (profileSettingsService && defaultProfileContext) {
     try {
       const browserSettings = await profileSettingsService.getSettings(defaultProfileContext);
-      await startupCoordinator.dispatchStartup(defaultProfileContext, browserSettings, `window-${mainWindow.id}`);
+      await dispatchWindowStartup(mainWindow, defaultProfileContext, browserSettings);
       const active = getActiveTab();
       initialTabId = active?.id || null;
     } catch (startupErr) {
@@ -800,10 +814,14 @@ async function bootstrap(): Promise<void> {
     const mainContext = mainWindow ? windowContextRegistry.getContextForWindow(mainWindow) : undefined;
     const canClaimPrimary = mainContext?.id === context.id && mainContext.partition === context.partition;
     const restoreKey = `${context.id}:${context.partition}:${persistedWindowId ?? 'window-primary'}`;
+    const liveWindow = windowContextRegistry.getBrowserWindowsForProfile(context.id).find(win =>
+      windowContextRegistry.getContextForWindow(win)?.partition === context.partition && sessionWindowId(win) === persistedWindowId);
+    if (liveWindow) return `window-${liveWindow.id}`;
     const mapped = restoredWindowIds.get(restoreKey);
     if (mapped && BrowserWindow.fromId(Number(mapped.replace(/^window-/, '')))) return mapped;
     if (canClaimPrimary && (!persistedWindowId || persistedWindowId === 'window-primary' || persistedWindowId === mainWindowId || !restoredPrimaryClaimed)) {
       if (persistedWindowId) {
+        if (mainWindow) bindSessionWindow(mainWindow, persistedWindowId);
         restoredPrimaryClaimed = true;
         restoredWindowIds.set(restoreKey, mainWindowId);
       }
@@ -818,6 +836,7 @@ async function bootstrap(): Promise<void> {
         webPreferences: { preload: path.join(__dirname, 'preload.js') },
       })
     );
+    if (persistedWindowId) bindSessionWindow(restoredWindow, persistedWindowId);
     registerShellShortcuts(restoredWindow);
     const actualWindowId = `window-${restoredWindow.id}`;
     restoredWindowIds.set(restoreKey, actualWindowId);
@@ -838,18 +857,24 @@ async function bootstrap(): Promise<void> {
   sessionCoordinator = new SessionCoordinator({
     tabRestoreHandler: {
       bindPrimaryWindow: (context, savedId, targetId) => {
+        const target = BrowserWindow.fromId(Number(targetId.replace(/^window-/, '')));
+        if (target) bindSessionWindow(target, savedId);
         restoredWindowIds.set(`${context.id}:${context.partition}:${savedId}`, targetId);
         if (targetId === `window-${mainWindow?.id}`) restoredPrimaryClaimed = true;
       },
       openTab: async (url, ctx, activate, options) => {
         const targetWindowId = resolveRestoredWindowId(options?.windowId, ctx);
+        const existing = options?.reopening && options.id ? getBrowserTabs().get(options.id) : undefined;
+        if (existing?.windowId === targetWindowId && existing.profileId === ctx.id && existing.partition === ctx.partition) {
+          return switchToTab(existing.id) ? existing.id : null;
+        }
         if (options?.closingPolicy) tabDomain.setClosingPolicy(targetWindowId, options.closingPolicy);
         const tabId = createTab(url, ctx, {
           id: options?.id,
           openerTabId: undefined,
           activation: activate ? 'foreground' : 'background',
           pinned: options?.pinned,
-          groupId: options?.groupId,
+          groupId: options?.groupId && tabDomain.getGroup(options.groupId)?.windowId === targetWindowId ? options.groupId : undefined,
           muted: options?.muted,
           targetWindowId,
         });
@@ -1384,7 +1409,7 @@ async function bootstrap(): Promise<void> {
         return { success: false, message: 'A troca de perfil foi substituída por uma solicitação mais recente.' };
       }
 
-      await startupCoordinator.dispatchStartup(context, settings, ownedWindowId, () => profileSwitchSequence.isCurrent(switchGeneration));
+      await dispatchWindowStartup(ownedWindow, context, settings, () => !ownedWindow.isDestroyed() && profileSwitchSequence.isCurrent(switchGeneration));
       if (profileSwitchSequence.isCurrent(switchGeneration) && !tabDomain.getWindow(ownedWindowId)?.orderedTabIds.length) {
         throw new Error('Não foi possível criar a aba inicial do perfil.');
       }
@@ -1531,8 +1556,9 @@ async function bootstrap(): Promise<void> {
     registerHistoryIpc({
       historyService,
       getSessionStoreForProfile: async (pId) => {
-        const pCtx = profileRegistry.getProfileContext(pId) || defaultProfileContext;
-        return sessionCoordinator ? await sessionCoordinator.getStoreForProfile(pCtx) : null;
+        const context = profileRegistry.getProfileContext(pId);
+        const coordinator = sessionCoordinator;
+        return context && coordinator ? { clearRecentlyClosed: () => coordinator.clearRecentlyClosed(context) } : null;
       },
     });
   }
@@ -1599,7 +1625,7 @@ async function bootstrap(): Promise<void> {
 
   app.on('before-quit', () => {
     quitWasRequested = true;
-    if (process.platform === 'darwin' && !finalQuitAllowed && !quitSession) {
+    if (!finalQuitAllowed && !quitSession) {
       quitSession = captureSessionByProfile();
     }
   });
